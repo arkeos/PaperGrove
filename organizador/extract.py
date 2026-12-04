@@ -1,0 +1,181 @@
+"""Extração de texto e metadados de PDFs com PyMuPDF.
+
+Os metadados obtidos aqui são heurísticos: servem de fallback quando o artigo
+não tem DOI ou quando a consulta ao CrossRef não é possível.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pymupdf as fitz
+
+from .models import Article, Metadata
+
+# Número de páginas lidas para análise temática (o início do artigo chega e é rápido).
+MAX_PAGES_FOR_TEXT = 12
+# Abaixo deste número de caracteres por página o PDF é provavelmente digitalizado.
+MIN_CHARS_PER_PAGE = 200
+
+DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"<>]+)", re.IGNORECASE)
+YEAR_RE = re.compile(r"\b(19[5-9]\d|20[0-4]\d)\b")
+KEYWORDS_RE = re.compile(
+    r"^\s*(?:key\s*-?\s*words?|index terms|palavras[\s-]*chave|palabras[\s-]*clave|mots[\s-]*cl[ée]s)"
+    r"\s*[:.\-—–]?\s*(.+)$",
+    re.IGNORECASE | re.MULTILINE,
+)
+ABSTRACT_RE = re.compile(
+    r"(?:^|\n)\s*(?:abstract|resumo|resumen|r[ée]sum[ée]|summary)\s*[:.\-—–]?\s*\n?(.{80,2500}?)"
+    r"(?=\n\s*(?:key\s*-?\s*words?|index terms|palavras[\s-]*chave|palabras[\s-]*clave|"
+    r"1\.?\s+introdu|introdu[cç]|\n\n))",
+    re.IGNORECASE | re.DOTALL,
+)
+
+# Linhas que quase nunca são o título de um artigo.
+_NOT_TITLE = re.compile(
+    r"(journal|vol\.|volume|issn|doi|http|www\.|©|copyright|received|accepted|"
+    r"published|elsevier|springer|wiley|taylor|licen[cs]e|downloaded|university|"
+    r"universidade|department|abstract|resumo|article|artigo|pp\.)",
+    re.IGNORECASE,
+)
+
+
+def clean_doi(raw: str) -> str:
+    doi = raw.strip().rstrip(".,;:)]}>'\"")
+    # Ex.: "10.1000/xyz)." ou um DOI colado a texto seguinte
+    if doi.count("(") < doi.count(")"):
+        doi = doi[: doi.rfind(")")]
+    return doi.lower()
+
+
+def find_doi(text: str) -> str:
+    """Devolve o primeiro DOI plausível encontrado no texto."""
+    for match in DOI_RE.finditer(text):
+        doi = clean_doi(match.group(1))
+        if len(doi) > 10:
+            return doi
+    return ""
+
+
+def _normalise_space(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _title_from_layout(page: "fitz.Page") -> str:
+    """O título é normalmente o texto de maior tamanho na metade superior da 1.ª página."""
+    try:
+        data = page.get_text("dict")
+    except Exception:
+        return ""
+    height = page.rect.height or 1
+    lines: list[tuple[float, float, str]] = []  # (tamanho, y, texto)
+    for block in data.get("blocks", []):
+        for line in block.get("lines", []):
+            spans = [s for s in line.get("spans", []) if s.get("text", "").strip()]
+            if not spans:
+                continue
+            text = _normalise_space("".join(s["text"] for s in spans))
+            size = max(s["size"] for s in spans)
+            y = line["bbox"][1]
+            if y < height * 0.6 and len(text) >= 3:
+                lines.append((round(size, 1), y, text))
+    if not lines:
+        return ""
+    candidates = sorted({size for size, _, _ in lines}, reverse=True)
+    for size in candidates[:4]:
+        chunk = [t for s, _, t in sorted(lines, key=lambda l: l[1]) if s == size]
+        title = _normalise_space(" ".join(chunk))
+        if 15 <= len(title) <= 300 and not _NOT_TITLE.search(title) and sum(c.isalpha() for c in title) > 10:
+            return title
+    return ""
+
+
+def _authors_from_metadata(raw: str) -> list[str]:
+    if not raw:
+        return []
+    parts = re.split(r";|\band\b|\be\b|&|,(?=\s*[A-ZÀ-Ý][a-zà-ÿ]+\s+[A-ZÀ-Ý])", raw)
+    authors = []
+    for p in parts:
+        name = _normalise_space(p)
+        if len(name) < 3 or any(ch.isdigit() for ch in name):
+            continue
+        authors.append(to_last_first(name))
+    return authors
+
+
+def to_last_first(name: str) -> str:
+    """'Maria João Silva' -> 'Silva, Maria João' (formato preferido pelo RIS)."""
+    name = _normalise_space(name)
+    if "," in name or " " not in name:
+        return name
+    first, _, last = name.rpartition(" ")
+    return f"{last}, {first}"
+
+
+def _year_from_pdf_date(raw: str) -> str:
+    # Formato PDF: "D:20190314120000+01'00'"
+    m = re.search(r"(19|20)\d{2}", raw or "")
+    return m.group(0) if m else ""
+
+
+def heuristic_metadata(doc: "fitz.Document", text: str) -> Metadata:
+    meta = Metadata(source="heurística")
+    info = doc.metadata or {}
+
+    first_page_text = doc[0].get_text() if doc.page_count else ""
+
+    meta.doi = find_doi(first_page_text) or find_doi(text[:20000])
+    if meta.doi:
+        meta.url = f"https://doi.org/{meta.doi}"
+
+    pdf_title = _normalise_space(info.get("title") or "")
+    layout_title = _title_from_layout(doc[0]) if doc.page_count else ""
+    # O título dos metadados do PDF é muitas vezes lixo ("Microsoft Word - doc1.docx").
+    if pdf_title and len(pdf_title) > 15 and not re.search(r"\.(docx?|pdf|tex|dvi)$|^untitled|microsoft word", pdf_title, re.I):
+        meta.title = pdf_title
+    else:
+        meta.title = layout_title
+
+    meta.authors = _authors_from_metadata(info.get("author") or "")
+
+    years = YEAR_RE.findall(first_page_text)
+    meta.year = years[0] if years else _year_from_pdf_date(info.get("creationDate", ""))
+
+    kw = KEYWORDS_RE.search(text[:15000])
+    if kw:
+        raw = kw.group(1)
+        meta.keywords = [
+            _normalise_space(k) for k in re.split(r"[;,·•]", raw) if 2 <= len(k.strip()) <= 60
+        ][:12]
+    elif info.get("keywords"):
+        meta.keywords = [k.strip() for k in re.split(r"[;,]", info["keywords"]) if k.strip()]
+
+    ab = ABSTRACT_RE.search(text[:20000])
+    if ab:
+        meta.abstract = _normalise_space(ab.group(1))
+    return meta
+
+
+def extract_article(path: Path) -> Article:
+    """Lê um PDF e devolve o texto inicial e metadados heurísticos."""
+    article = Article(path=path)
+    try:
+        with fitz.open(path) as doc:
+            if doc.needs_pass:
+                article.error = "PDF protegido por palavra-passe"
+                return article
+            article.page_count = doc.page_count
+            pages = min(doc.page_count, MAX_PAGES_FOR_TEXT)
+            article.text = "\n".join(doc[i].get_text() for i in range(pages))
+            if pages and len(article.text.strip()) < MIN_CHARS_PER_PAGE * pages:
+                article.needs_ocr = True
+            article.metadata = heuristic_metadata(doc, article.text)
+    except Exception as exc:  # PDFs corrompidos não devem parar a análise
+        article.error = f"Não foi possível ler o PDF: {exc}"
+    return article
+
+
+def find_pdfs(folder: Path, recursive: bool = True) -> list[Path]:
+    pattern = "**/*" if recursive else "*"
+    return sorted(p for p in folder.glob(pattern) if p.is_file() and p.suffix.lower() == ".pdf")

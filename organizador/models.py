@@ -1,0 +1,51 @@
+"""Estruturas de dados partilhadas."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+@dataclass
+class Metadata:
+    """Metadados bibliográficos de um artigo (o necessário para um registo RIS)."""
+
+    title: str = ""
+    authors: list[str] = field(default_factory=list)  # "Apelido, Nome"
+    year: str = ""
+    journal: str = ""
+    volume: str = ""
+    issue: str = ""
+    pages: str = ""  # "123-145"
+    doi: str = ""
+    url: str = ""
+    abstract: str = ""
+    keywords: list[str] = field(default_factory=list)
+    publisher: str = ""
+    issn: str = ""
+    ris_type: str = "JOUR"
+    source: str = "heurística"  # "crossref", "heurística" ou "manual"
+
+
+@dataclass
+class Article:
+    path: Path
+    text: str = ""
+    page_count: int = 0
+    metadata: Metadata = field(default_factory=Metadata)
+    needs_ocr: bool = False
+    error: str = ""
+    top_terms: list[str] = field(default_factory=list)
+    cluster: int = -1
+
+    @property
+    def display_title(self) -> str:
+        return self.metadata.title or self.path.stem
+
+
+@dataclass
+class Cluster:
+    id: int
+    label: str
+    terms: list[str]
+    articles: list[Article] = field(default_factory=list)

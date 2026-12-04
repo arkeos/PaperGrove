@@ -1,0 +1,250 @@
+"""Painel de pré-visualização do PDF e edição dos metadados."""
+
+from __future__ import annotations
+
+import pymupdf as fitz
+from PySide6.QtCore import QUrl, Qt, Signal
+from PySide6.QtGui import QDesktopServices, QImage, QPixmap
+from PySide6.QtWidgets import (
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QTabWidget,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..models import Article
+
+
+class PageView(QScrollArea):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWidgetResizable(True)
+        self.setAlignment(Qt.AlignCenter)
+        self.label = QLabel("Selecione um artigo para ver a pré-visualização.")
+        self.label.setAlignment(Qt.AlignCenter)
+        self.label.setObjectName("placeholder")
+        self.setWidget(self.label)
+
+    def show_image(self, image: QImage | None, message: str = "") -> None:
+        if image is None:
+            self.label.setPixmap(QPixmap())
+            self.label.setText(message)
+        else:
+            self.label.setPixmap(QPixmap.fromImage(image))
+
+
+class PreviewPanel(QWidget):
+    """Mostra páginas do PDF selecionado e permite corrigir os metadados."""
+
+    metadata_changed = Signal(object)  # Article
+    export_requested = Signal(object)  # Article
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.article: Article | None = None
+        self.doc: fitz.Document | None = None
+        self.page_no = 0
+        self.zoom = 1.0
+
+        self.title = QLabel("Pré-visualização")
+        self.title.setObjectName("panelTitle")
+        self.title.setWordWrap(True)
+
+        # Barra de navegação
+        self.prev_btn = QToolButton(text="◀")
+        self.next_btn = QToolButton(text="▶")
+        self.page_lbl = QLabel("–")
+        self.zoom_out = QToolButton(text="−")
+        self.zoom_in = QToolButton(text="+")
+        self.open_btn = QPushButton("Abrir PDF")
+        for w, slot in ((self.prev_btn, lambda: self.go(-1)), (self.next_btn, lambda: self.go(1)),
+                        (self.zoom_out, lambda: self.set_zoom(self.zoom / 1.2)),
+                        (self.zoom_in, lambda: self.set_zoom(self.zoom * 1.2)),
+                        (self.open_btn, self.open_external)):
+            w.clicked.connect(slot)
+        nav = QHBoxLayout()
+        nav.addWidget(self.prev_btn)
+        nav.addWidget(self.page_lbl)
+        nav.addWidget(self.next_btn)
+        nav.addStretch()
+        nav.addWidget(self.zoom_out)
+        nav.addWidget(self.zoom_in)
+        nav.addWidget(self.open_btn)
+
+        self.view = PageView()
+
+        # Separador de metadados
+        self.f_title = QLineEdit()
+        self.f_authors = QPlainTextEdit()
+        self.f_authors.setPlaceholderText("Um autor por linha: Apelido, Nome")
+        self.f_year = QLineEdit()
+        self.f_journal = QLineEdit()
+        self.f_volume = QLineEdit()
+        self.f_issue = QLineEdit()
+        self.f_pages = QLineEdit()
+        self.f_doi = QLineEdit()
+        self.f_keywords = QLineEdit()
+        self.f_keywords.setPlaceholderText("separadas por ;")
+        self.f_abstract = QPlainTextEdit()
+        self.source_lbl = QLabel()
+        self.source_lbl.setObjectName("hint")
+        self.terms_lbl = QLabel()
+        self.terms_lbl.setWordWrap(True)
+        self.terms_lbl.setObjectName("hint")
+        form = QFormLayout()
+        form.addRow("Título", self.f_title)
+        form.addRow("Autores", self.f_authors)
+        form.addRow("Ano", self.f_year)
+        form.addRow("Revista", self.f_journal)
+        vip = QHBoxLayout()
+        for lbl, w in (("Vol.", self.f_volume), ("N.º", self.f_issue), ("Págs.", self.f_pages)):
+            vip.addWidget(QLabel(lbl))
+            vip.addWidget(w)
+        form.addRow("", vip)
+        form.addRow("DOI", self.f_doi)
+        form.addRow("Palavras-chave", self.f_keywords)
+        form.addRow("Resumo", self.f_abstract)
+        form.addRow("", self.source_lbl)
+        form.addRow("Termos", self.terms_lbl)
+        self.save_btn = QPushButton("Guardar alterações")
+        self.save_btn.clicked.connect(self.save_metadata)
+        self.ris_btn = QPushButton("Exportar RIS deste artigo…")
+        self.ris_btn.setObjectName("primary")
+        self.ris_btn.clicked.connect(lambda: self.article and self.export_requested.emit(self.article))
+        btns = QHBoxLayout()
+        btns.addWidget(self.save_btn)
+        btns.addStretch()
+        btns.addWidget(self.ris_btn)
+        meta_widget = QWidget()
+        meta_layout = QVBoxLayout(meta_widget)
+        meta_layout.addLayout(form)
+        meta_layout.addLayout(btns)
+        meta_scroll = QScrollArea()
+        meta_scroll.setWidgetResizable(True)
+        meta_scroll.setWidget(meta_widget)
+
+        page_widget = QWidget()
+        pl = QVBoxLayout(page_widget)
+        pl.setContentsMargins(0, 0, 0, 0)
+        pl.addLayout(nav)
+        pl.addWidget(self.view)
+
+        self.tabs = QTabWidget()
+        self.tabs.addTab(page_widget, "Pré-visualização")
+        self.tabs.addTab(meta_scroll, "Metadados / RIS")
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.title)
+        layout.addWidget(self.tabs)
+        self.set_article(None)
+
+    # ------------------------------------------------------------ PDF
+    def set_article(self, article: Article | None) -> None:
+        if self.doc is not None:
+            self.doc.close()
+            self.doc = None
+        self.article = article
+        self.page_no = 0
+        enabled = article is not None
+        for w in (self.prev_btn, self.next_btn, self.zoom_in, self.zoom_out, self.open_btn,
+                  self.save_btn, self.ris_btn):
+            w.setEnabled(enabled)
+        if article is None:
+            self.title.setText("Pré-visualização")
+            self.view.show_image(None, "Selecione um artigo para ver a pré-visualização.")
+            self._fill_form()
+            return
+        self.title.setText(article.display_title)
+        try:
+            self.doc = fitz.open(article.path)
+        except Exception as exc:
+            self.view.show_image(None, f"Não foi possível abrir o PDF:\n{exc}")
+        self._fill_form()
+        self.render()
+
+    def render(self) -> None:
+        if self.doc is None or not self.doc.page_count:
+            return
+        page = self.doc[self.page_no]
+        # Ajusta à largura disponível; o zoom do utilizador multiplica.
+        avail = max(300, self.view.viewport().width() - 24)
+        scale = avail / page.rect.width * self.zoom
+        pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+        img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888).copy()
+        self.view.show_image(img)
+        self.page_lbl.setText(f"Página {self.page_no + 1} de {self.doc.page_count}")
+        self.prev_btn.setEnabled(self.page_no > 0)
+        self.next_btn.setEnabled(self.page_no < self.doc.page_count - 1)
+
+    def go(self, delta: int) -> None:
+        if self.doc is None:
+            return
+        self.page_no = max(0, min(self.doc.page_count - 1, self.page_no + delta))
+        self.render()
+
+    def set_zoom(self, zoom: float) -> None:
+        self.zoom = max(0.3, min(4.0, zoom))
+        self.render()
+
+    def open_external(self) -> None:
+        if self.article:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.article.path)))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.doc is not None:
+            self.render()
+
+    # ------------------------------------------------------------ metadados
+    def _fill_form(self) -> None:
+        a = self.article
+        m = a.metadata if a else None
+        self.f_title.setText(m.title if m else "")
+        self.f_authors.setPlainText("\n".join(m.authors) if m else "")
+        self.f_year.setText(m.year if m else "")
+        self.f_journal.setText(m.journal if m else "")
+        self.f_volume.setText(m.volume if m else "")
+        self.f_issue.setText(m.issue if m else "")
+        self.f_pages.setText(m.pages if m else "")
+        self.f_doi.setText(m.doi if m else "")
+        self.f_keywords.setText("; ".join(m.keywords) if m else "")
+        self.f_abstract.setPlainText(m.abstract if m else "")
+        if a is None:
+            self.source_lbl.setText("")
+            self.terms_lbl.setText("")
+            return
+        src = {"crossref": "Metadados confirmados no CrossRef.",
+               "manual": "Metadados editados manualmente."}.get(
+            m.source, "Metadados estimados a partir do PDF: convém rever antes de exportar.")
+        if a.needs_ocr:
+            src += " O PDF parece digitalizado (sem texto): precisa de OCR."
+        self.source_lbl.setText(src)
+        self.terms_lbl.setText(", ".join(a.top_terms))
+
+    def save_metadata(self) -> None:
+        if not self.article:
+            return
+        m = self.article.metadata
+        m.title = self.f_title.text().strip()
+        m.authors = [l.strip() for l in self.f_authors.toPlainText().splitlines() if l.strip()]
+        m.year = self.f_year.text().strip()
+        m.journal = self.f_journal.text().strip()
+        m.volume = self.f_volume.text().strip()
+        m.issue = self.f_issue.text().strip()
+        m.pages = self.f_pages.text().strip()
+        m.doi = self.f_doi.text().strip().lower()
+        if m.doi:
+            m.url = f"https://doi.org/{m.doi}"
+        m.keywords = [k.strip() for k in self.f_keywords.text().split(";") if k.strip()]
+        m.abstract = self.f_abstract.toPlainText().strip()
+        m.source = "manual"
+        self.title.setText(self.article.display_title)
+        self._fill_form()
+        self.metadata_changed.emit(self.article)

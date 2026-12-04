@@ -1,0 +1,38 @@
+name: Organizador de Artigos (Windows)
+
+on:
+  push:
+    paths: ["pdf-organizer/**", ".github/workflows/organizador-windows.yml"]
+  pull_request:
+    paths: ["pdf-organizer/**", ".github/workflows/organizador-windows.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: pdf-organizer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependências
+        run: python -m pip install -r requirements-dev.txt
+      - name: Testes
+        run: python -m pytest -q
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - name: Executável (PyInstaller)
+        run: pyinstaller packaging/organizador.spec --noconfirm
+      - name: Instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          $version = (python -c "import organizador; print(organizador.__version__)").Trim()
+          choco install innosetup --no-progress -y | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging\installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrganizadorArtigos-Setup
+          path: pdf-organizer/dist/installer/*.exe
