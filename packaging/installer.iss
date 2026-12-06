@@ -4,7 +4,7 @@
 
 #define AppName "Organizador de Artigos"
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.3.0"
 #endif
 #define AppExe "OrganizadorArtigos.exe"
 #define AppURL "https://github.com/arkeos/Test01"

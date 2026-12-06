@@ -1,6 +1,7 @@
 """Dados guardados neste computador entre sessões.
 
 - ``edicoes.json``: metadados corrigidos à mão (sobrepõem-se aos do PDF e do CrossRef);
+- ``grupos.json``: nomes dados à mão aos grupos temáticos;
 - ``ocr/<chave>.json``: texto obtido por OCR (o OCR é lento, só se faz uma vez por PDF).
 
 Cada PDF é identificado por uma impressão digital do conteúdo (tamanho + início + fim
@@ -43,6 +44,23 @@ def metadata_from_dict(data: dict) -> Metadata:
     return Metadata(**{k: v for k, v in data.items() if k in known})
 
 
+def _read_json(path: Path, default):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, type(default)) else default
+    except (OSError, ValueError):
+        return default
+
+
+def jaccard(a: set, b: set) -> float:
+    return len(a & b) / len(a | b) if a and b else 0.0
+
+
+# Um grupo renomeado é reconhecido numa nova análise se partilhar pelo menos
+# metade dos artigos (os grupos mudam um pouco quando se juntam PDFs à pasta).
+GROUP_MATCH_THRESHOLD = 0.5
+
+
 def _write_json_atomic(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -54,12 +72,10 @@ class LocalStore:
     def __init__(self, folder: Path):
         self.folder = Path(folder)
         self.edits_file = self.folder / "edicoes.json"
+        self.groups_file = self.folder / "grupos.json"
         self._lock = threading.Lock()
-        self._edits: dict[str, dict] = {}
-        try:
-            self._edits = json.loads(self.edits_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            self._edits = {}
+        self._edits: dict[str, dict] = _read_json(self.edits_file, {})
+        self._groups: list[dict] = _read_json(self.groups_file, [])
 
     # ------------------------------------------------------------ edições manuais
     def get_edit(self, key: str) -> Metadata | None:
@@ -95,6 +111,52 @@ class LocalStore:
             return True
         except OSError:
             return False
+
+    # ------------------------------------------------------------ nomes dos grupos
+    def _find_group(self, members: set[str]) -> int:
+        best, best_i = 0.0, -1
+        for i, g in enumerate(self._groups):
+            score = jaccard(members, set(g.get("membros", [])))
+            if score > best:
+                best, best_i = score, i
+        return best_i if best >= GROUP_MATCH_THRESHOLD else -1
+
+    def save_group_name(self, members: set[str], name: str) -> bool:
+        """Guarda (ou, com ``name`` vazio, apaga) o nome dado a um grupo com estes artigos."""
+        members = {m for m in members if m}
+        if not members:
+            return False
+        with self._lock:
+            i = self._find_group(members)
+            if i >= 0:
+                self._groups.pop(i)
+            if name.strip():
+                self._groups.append({"nome": name.strip(), "membros": sorted(members),
+                                     "guardado": datetime.now().isoformat(timespec="seconds")})
+            try:
+                _write_json_atomic(self.groups_file, self._groups)
+                return True
+            except OSError:
+                return False
+
+    def group_names(self, clusters: list[set[str]]) -> list[str | None]:
+        """Para cada grupo (conjunto de chaves), o nome guardado que lhe corresponde.
+
+        Cada nome guardado é atribuído no máximo a um grupo: o que mais se lhe assemelha.
+        """
+        pairs = []
+        for ci, members in enumerate(clusters):
+            for gi, g in enumerate(self._groups):
+                score = jaccard(members, set(g.get("membros", [])))
+                if score >= GROUP_MATCH_THRESHOLD:
+                    pairs.append((score, ci, gi))
+        result: list[str | None] = [None] * len(clusters)
+        used: set[int] = set()
+        for _, ci, gi in sorted(pairs, reverse=True):
+            if result[ci] is None and gi not in used:
+                result[ci] = self._groups[gi]["nome"]
+                used.add(gi)
+        return result
 
     # ------------------------------------------------------------ cache de OCR
     def _ocr_file(self, key: str, language: str) -> Path:

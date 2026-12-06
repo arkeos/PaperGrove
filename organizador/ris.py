@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
-from .models import Article, Metadata
+from .models import Article, Cluster, Metadata
 
 
 def _clean(value: str) -> str:
@@ -19,7 +19,7 @@ def _split_pages(pages: str) -> tuple[str, str]:
     return (parts[0], parts[1] if len(parts) > 1 else "")
 
 
-def metadata_to_ris(meta: Metadata, file_path: Path | None = None) -> str:
+def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = "") -> str:
     lines: list[tuple[str, str]] = [("TY", meta.ris_type or "JOUR")]
     for author in meta.authors:
         lines.append(("AU", author))
@@ -38,6 +38,9 @@ def metadata_to_ris(meta: Metadata, file_path: Path | None = None) -> str:
     lines.append(("AB", meta.abstract))
     for kw in meta.keywords:
         lines.append(("KW", kw))
+    if group:
+        # LB = «Label» no EndNote: permite criar grupos inteligentes pelo tema.
+        lines.append(("LB", group))
     if file_path is not None:
         # L1 = ficheiro anexo; o EndNote associa o PDF ao importar.
         lines.append(("L1", f"file:///{file_path.resolve().as_posix().lstrip('/')}"))
@@ -46,14 +49,51 @@ def metadata_to_ris(meta: Metadata, file_path: Path | None = None) -> str:
     return "\r\n".join(out) + "\r\n"
 
 
-def articles_to_ris(articles: Iterable[Article], attach_pdf: bool = True) -> str:
+GroupOf = Callable[[Article], str]
+
+
+def articles_to_ris(articles: Iterable[Article], attach_pdf: bool = True, group_of: GroupOf | None = None) -> str:
     return "\r\n".join(
-        metadata_to_ris(a.metadata, a.path if attach_pdf else None) for a in articles if not a.error
+        metadata_to_ris(a.metadata, a.path if attach_pdf else None, group_of(a) if group_of else "")
+        for a in articles if not a.error
     )
 
 
-def write_ris(articles: Iterable[Article], target: Path, attach_pdf: bool = True) -> int:
+def write_ris(articles: Iterable[Article], target: Path, attach_pdf: bool = True,
+              group_of: GroupOf | None = None) -> int:
     """Escreve o ficheiro RIS (UTF-8) e devolve o número de registos."""
     articles = [a for a in articles if not a.error]
-    target.write_text(articles_to_ris(articles, attach_pdf), encoding="utf-8", newline="")
+    target.write_text(articles_to_ris(articles, attach_pdf, group_of), encoding="utf-8", newline="")
     return len(articles)
+
+
+_INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
+
+def safe_filename(name: str, default: str = "grupo", max_len: int = 80) -> str:
+    """Nome de ficheiro válido no Windows a partir do nome de um grupo."""
+    name = _INVALID.sub(" ", name.replace(" · ", " - "))
+    name = re.sub(r"\s+", " ", name).strip(" .")[:max_len].strip(" .")
+    if not name or name.lower() in _RESERVED:
+        return default
+    return name
+
+
+def write_ris_per_group(clusters: Iterable[Cluster], folder: Path, attach_pdf: bool = True) -> list[tuple[Path, int]]:
+    """Um ficheiro RIS por grupo temático. Devolve [(ficheiro, n.º de registos)]."""
+    folder.mkdir(parents=True, exist_ok=True)
+    written: list[tuple[Path, int]] = []
+    used: set[str] = set()
+    for i, cluster in enumerate(clusters, 1):
+        if not any(not a.error for a in cluster.articles):
+            continue
+        base = safe_filename(cluster.label, f"grupo {i}")
+        name, n = base, 2
+        while name.lower() in used:
+            name, n = f"{base} ({n})", n + 1
+        used.add(name.lower())
+        target = folder / f"{name}.ris"
+        count = write_ris(cluster.articles, target, attach_pdf, group_of=lambda _a, c=cluster: c.label)
+        written.append((target, count))
+    return written

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSettings, QThread, Qt, Signal
+from PySide6.QtCore import QObject, QSettings, QThread, QTimer, Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -13,11 +13,13 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -27,6 +29,7 @@ from PySide6.QtWidgets import (
     QTableView,
     QTabWidget,
     QToolBar,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -35,10 +38,12 @@ from .. import APP_NAME, __version__
 from ..models import Article, Cluster
 from ..ocr import find_tessdata, language_choices
 from ..pipeline import analyse_folder, default_cache_dir
-from ..ris import write_ris
+from ..ris import safe_filename, write_ris, write_ris_per_group
+from ..search import SearchIndex, highlight_terms
 from ..store import LocalStore
 from .models import ArticleFilterModel, ArticleTableModel
 from .preview import PreviewPanel
+from .search_panel import SearchResultsPanel
 
 
 # --------------------------------------------------------------------- análise em 2.º plano
@@ -69,12 +74,14 @@ class ThemePanel(QWidget):
     article_selected = Signal(object)
     detach_requested = Signal(object)  # ThemePanel
     export_requested = Signal(list, str)  # artigos, nome sugerido
+    rename_requested = Signal(object)  # ThemePanel
 
     def __init__(self, cluster: Cluster, parent=None):
         super().__init__(parent)
         self.cluster = cluster
-        header = QLabel(cluster.label)
+        self.header = header = QLabel(cluster.label)
         header.setObjectName("panelTitle")
+        header.setWordWrap(True)
         terms = QLabel("Termos característicos: " + (", ".join(cluster.terms) or "—"))
         terms.setObjectName("hint")
         terms.setWordWrap(True)
@@ -83,10 +90,14 @@ class ThemePanel(QWidget):
         group_btn = QPushButton("Exportar grupo (RIS)")
         group_btn.clicked.connect(
             lambda: self.export_requested.emit(cluster.articles, cluster.label.replace(" · ", "_")))
+        rename_btn = QPushButton("Renomear…")
+        rename_btn.setToolTip("Dar um nome próprio a este grupo (fica guardado). Atalho: F2")
+        rename_btn.clicked.connect(lambda: self.rename_requested.emit(self))
         sel_btn = QPushButton("Exportar seleção")
         sel_btn.clicked.connect(self._export_selection)
         top = QHBoxLayout()
         top.addWidget(header, 1)
+        top.addWidget(rename_btn)
         top.addWidget(sel_btn)
         top.addWidget(group_btn)
         top.addWidget(self.detach_btn)
@@ -141,9 +152,12 @@ class ThemeWindow(QMainWindow):
         super().__init__(parent, Qt.Window)
         self.panel = panel
         panel.detach_btn.hide()
-        self.setWindowTitle(f"{panel.cluster.label} — {APP_NAME}")
+        self.update_title()
         self.setCentralWidget(panel)
         self.resize(900, 600)
+
+    def update_title(self) -> None:
+        self.setWindowTitle(f"{self.panel.cluster.label} — {APP_NAME}")
 
     def closeEvent(self, event):
         self.takeCentralWidget()
@@ -180,11 +194,22 @@ class MainWindow(QMainWindow):
 
         self.open_act = QAction("📂  Abrir pasta…", self, shortcut=QKeySequence.Open, triggered=self.choose_folder)
         self.reload_act = QAction("⟳  Reanalisar", self, shortcut=QKeySequence.Refresh, triggered=self.start_analysis)
-        self.export_all_act = QAction("⇩  Exportar RIS (tudo)", self, triggered=self.export_all)
+        self.export_all_act = QAction("Tudo num só ficheiro…", self, triggered=self.export_all)
+        self.export_groups_act = QAction("Um ficheiro por grupo…", self, triggered=self.export_per_group)
+        export_menu = QMenu(self)
+        export_menu.addAction(self.export_all_act)
+        export_menu.addAction(self.export_groups_act)
+        self.export_btn = QToolButton()
+        self.export_btn.setText("⇩  Exportar RIS")
+        self.export_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.export_btn.setPopupMode(QToolButton.InstantPopup)
+        self.export_btn.setMenu(export_menu)
+        rename_act = QAction("Renomear grupo", self, shortcut=QKeySequence(Qt.Key_F2), triggered=self.rename_current)
+        self.addAction(rename_act)
         for act in (self.open_act, self.reload_act):
             tb.addAction(act)
         tb.addSeparator()
-        tb.addAction(self.export_all_act)
+        tb.addWidget(self.export_btn)
         tb.addSeparator()
 
         self.online_cb = QCheckBox("Metadados online (CrossRef)")
@@ -226,12 +251,27 @@ class MainWindow(QMainWindow):
         spacer.setObjectName("spacer")
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         tb.addWidget(spacer)
+        self.search_mode = QComboBox()
+        self.search_mode.addItem("Filtrar metadados", "meta")
+        self.search_mode.addItem("Pesquisar no texto", "text")
+        self.search_mode.setToolTip("Filtrar metadados: título, autores, revista, palavras-chave.\n"
+                                    "Pesquisar no texto: procura em todas as páginas dos artigos\n"
+                                    "(use \"aspas\" para expressões exatas).")
+        self.search_mode.currentIndexChanged.connect(self._on_search_mode)
+        tb.addWidget(self.search_mode)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Filtrar por título, autor, palavra-chave…")
         self.search.setClearButtonEnabled(True)
-        self.search.setFixedWidth(300)
-        self.search.textChanged.connect(self._apply_filter)
+        self.search.setFixedWidth(280)
+        self.search.textChanged.connect(self._on_search_text)
+        self.search.returnPressed.connect(self.run_text_search)
         tb.addWidget(self.search)
+        self.search_timer = QTimer(self)
+        self.search_timer.setSingleShot(True)
+        self.search_timer.setInterval(450)
+        self.search_timer.timeout.connect(self.run_text_search)
+        self.search_index: SearchIndex | None = None
+        self.results_panel: SearchResultsPanel | None = None
+        self._on_search_mode()
         self._set_actions_enabled(False)
 
     def _build_body(self) -> None:
@@ -241,6 +281,8 @@ class MainWindow(QMainWindow):
         self.groups.setTextElideMode(Qt.ElideRight)
         self.groups.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.groups.currentRowChanged.connect(self._on_group_row)
+        self.groups.itemDoubleClicked.connect(lambda item: self.rename_group(self.panels[self.groups.row(item)]))
+        self.groups.setToolTip("Duplo clique para renomear o grupo")
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -345,6 +387,8 @@ class MainWindow(QMainWindow):
             win.close()
         self.windows.clear()
         self.tabs.clear()
+        self.results_panel = None
+        self.search_index = SearchIndex(articles)
         self.groups.clear()
         self.panels = []
         self.preview.set_article(None)
@@ -357,12 +401,13 @@ class MainWindow(QMainWindow):
             panel.article_selected.connect(self.preview.set_article)
             panel.detach_requested.connect(self.detach)
             panel.export_requested.connect(self._export)
+            panel.rename_requested.connect(self.rename_group)
             panel.set_filter(self.search.text())
             self.panels.append(panel)
-            self.tabs.addTab(panel, f"{c.label}  ({len(c.articles)})")
-            item = QListWidgetItem(f"{c.label}\n{len(c.articles)} artigos")
-            item.setToolTip(f"{c.label}\n" + ", ".join(c.terms))
+            self.tabs.addTab(panel, self._tab_text(panel))
+            item = QListWidgetItem()
             self.groups.addItem(item)
+            self._refresh_group_item(len(self.panels) - 1)
         self.groups.setCurrentRow(0)
         self._set_actions_enabled(True)
         n_ok = sum(1 for a in articles if a.metadata.source == "crossref")
@@ -374,9 +419,99 @@ class MainWindow(QMainWindow):
             msg += f" · {n_ocr} lido{'s' if n_ocr > 1 else ''} por OCR"
         if n_manual:
             msg += f" · {n_manual} com correções guardadas"
+        n_named = sum(1 for c in clusters if c.renamed)
+        if n_named:
+            msg += f" · {n_named} grupo{'s' if n_named > 1 else ''} com nome próprio"
         if n_bad:
             msg += f" · {n_bad} sem texto legível"
         self.statusBar().showMessage(msg)
+        if self.search_mode.currentData() == "text" and self.search.text().strip():
+            self.run_text_search()
+
+    # ------------------------------------------------------------ grupos
+    @staticmethod
+    def _tab_text(panel: ThemePanel) -> str:
+        return f"{panel.cluster.label}  ({len(panel.cluster.articles)})"
+
+    def _refresh_group_item(self, row: int) -> None:
+        c = self.panels[row].cluster
+        item = self.groups.item(row)
+        item.setText(f"{'✎ ' if c.renamed else ''}{c.label}\n{len(c.articles)} artigos")
+        tip = f"{c.label}\n" + ", ".join(c.terms)
+        if c.renamed:
+            tip += f"\n(nome automático: {c.auto_label})"
+        item.setToolTip(tip + "\n\nDuplo clique para renomear")
+
+    def rename_current(self) -> None:
+        row = self.groups.currentRow()
+        if 0 <= row < len(self.panels):
+            self.rename_group(self.panels[row])
+
+    def rename_group(self, panel: ThemePanel, name: str | None = None) -> None:
+        """Muda o nome de um grupo. Um nome vazio repõe o nome automático."""
+        c = panel.cluster
+        if name is None:
+            name, ok = QInputDialog.getText(
+                self, "Renomear grupo",
+                f"Nome do grupo (deixe vazio para repor o automático):\n«{c.auto_label or c.label}»",
+                text=c.label)
+            if not ok:
+                return
+        name = " ".join(name.split())
+        auto = c.auto_label or c.label
+        c.auto_label = auto
+        c.label = name or auto
+        keys = {a.key for a in c.articles if a.key}
+        if not self.store.save_group_name(keys, c.label if c.renamed else ""):
+            QMessageBox.warning(self, APP_NAME, "Não foi possível guardar o nome do grupo em disco.")
+        panel.header.setText(c.label)
+        idx = self.tabs.indexOf(panel)
+        if idx >= 0:
+            self.tabs.setTabText(idx, self._tab_text(panel))
+        if panel in self.windows:
+            self.windows[panel].update_title()
+        self._refresh_group_item(self.panels.index(panel))
+        if self.results_panel is not None:
+            self.results_panel.refresh_groups()
+
+    def group_of(self, article: Article) -> str:
+        for c in self.clusters:
+            if article in c.articles:
+                return c.label
+        return ""
+
+    # ------------------------------------------------------------ pesquisa
+    def _on_search_mode(self) -> None:
+        text_mode = self.search_mode.currentData() == "text"
+        self.search.setPlaceholderText("Palavras ou \"expressão exata\"… (Enter)" if text_mode
+                                       else "Filtrar por título, autor, palavra-chave…")
+        self._apply_filter("" if text_mode else self.search.text())
+        if text_mode:
+            self.run_text_search()
+        elif self.results_panel is not None:
+            self.tabs.removeTab(self.tabs.indexOf(self.results_panel))
+            self.results_panel.deleteLater()
+            self.results_panel = None
+
+    def _on_search_text(self, text: str) -> None:
+        if self.search_mode.currentData() == "text":
+            self.search_timer.start()
+        else:
+            self._apply_filter(text)
+
+    def run_text_search(self) -> None:
+        self.search_timer.stop()
+        if self.search_mode.currentData() != "text" or self.search_index is None:
+            return
+        query = self.search.text().strip()
+        if self.results_panel is None:
+            self.results_panel = SearchResultsPanel(self.group_of)
+            self.results_panel.page_requested.connect(self.preview.show_page)
+            self.tabs.insertTab(0, self.results_panel, "🔍  Pesquisa")
+        hits = self.search_index.search(query) if query else []
+        self.results_panel.show_results(query, hits, highlight_terms(query))
+        self.tabs.setTabText(self.tabs.indexOf(self.results_panel), f"🔍  Pesquisa ({len(hits)})")
+        self.tabs.setCurrentWidget(self.results_panel)
 
     # ------------------------------------------------------------ navegação
     def _on_group_row(self, row: int) -> None:
@@ -409,7 +544,7 @@ class MainWindow(QMainWindow):
         idx = self.panels.index(panel)
         # Repõe o separador na posição original.
         pos = sum(1 for p in self.panels[:idx] if p not in self.windows)
-        self.tabs.insertTab(pos, panel, f"{panel.cluster.label}  ({len(panel.cluster.articles)})")
+        self.tabs.insertTab(pos, panel, self._tab_text(panel))
         panel.show()
 
     def _apply_filter(self, text: str) -> None:
@@ -424,6 +559,39 @@ class MainWindow(QMainWindow):
     def export_all(self) -> None:
         self._export(self.articles, "artigos")
 
+    def export_per_group(self, folder: Path | None = None) -> list:
+        """Um ficheiro RIS por grupo. Com ``folder`` dado não mostra diálogos (uso programático)."""
+        if not self.clusters:
+            return []
+        interactive = folder is None
+        if interactive:
+            start = self.settings.value("ris_folder", str(self.folder or Path.home()))
+            chosen = QFileDialog.getExistingDirectory(self, "Pasta para os ficheiros RIS (um por grupo)", start)
+            if not chosen:
+                return []
+            folder = Path(chosen)
+            self.settings.setValue("ris_folder", str(folder))
+            existing = sorted({f"{safe_filename(c.label)}.ris" for c in self.clusters
+                               if (folder / f"{safe_filename(c.label)}.ris").exists()})
+            if existing and QMessageBox.question(
+                    self, APP_NAME, f"{len(existing)} ficheiro(s) RIS com o mesmo nome já existem nesta pasta "
+                    "e serão substituídos:\n" + "\n".join(existing[:8]) + "\n\nContinuar?") != QMessageBox.Yes:
+                return []
+        try:
+            written = write_ris_per_group(self.clusters, folder)
+        except OSError as exc:
+            if interactive:
+                QMessageBox.critical(self, APP_NAME, f"Não foi possível escrever os ficheiros:\n{exc}")
+            return []
+        if interactive:
+            lines = "\n".join(f"• {p.name}  ({n})" for p, n in written)
+            QMessageBox.information(
+                self, APP_NAME,
+                f"{len(written)} ficheiros RIS criados em:\n{folder}\n\n{lines}\n\n"
+                "Cada referência leva o nome do grupo no campo «Label» do EndNote. Pode importar cada "
+                "ficheiro para um grupo do EndNote (File › Import › File…, com «Reference Manager (RIS)»).")
+        return written
+
     def _export(self, articles: list[Article], suggested: str) -> None:
         if not articles:
             return
@@ -432,7 +600,7 @@ class MainWindow(QMainWindow):
         target, _ = QFileDialog.getSaveFileName(self, "Exportar RIS", start, "RIS (*.ris)")
         if not target:
             return
-        n = write_ris(articles, Path(target))
+        n = write_ris(articles, Path(target), group_of=self.group_of)
         unchecked = sum(1 for a in articles if a.metadata.source == "heurística" and not a.error)
         msg = f"{n} referências exportadas para:\n{target}"
         if unchecked:
@@ -442,8 +610,9 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, APP_NAME, msg)
 
     def _set_actions_enabled(self, on: bool) -> None:
-        for act in (self.reload_act, self.export_all_act):
+        for act in (self.reload_act, self.export_all_act, self.export_groups_act):
             act.setEnabled(on)
+        self.export_btn.setEnabled(on)
 
     def closeEvent(self, event):
         if self.thread is not None:

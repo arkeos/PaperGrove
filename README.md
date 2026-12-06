@@ -33,6 +33,18 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
    fica em cache (`%LOCALAPPDATA%\OrganizadorArtigos\ocr\`), por isso só demora na primeira
    análise. O idioma escolhe-se na barra de ferramentas.
 
+10. **Grupos com nome próprio:** botão *Renomear…*, duplo clique no grupo ou F2. O nome fica
+    guardado (`grupos.json`) e é reconhecido na análise seguinte mesmo que o grupo mude um pouco
+    (basta partilhar metade dos artigos). Um nome vazio repõe o automático.
+11. **RIS por grupo:** *Exportar RIS › Um ficheiro por grupo…* cria um `.ris` por tema numa pasta.
+    Todas as exportações levam o nome do grupo no campo `LB` (*Label* no EndNote), útil para
+    criar grupos inteligentes.
+12. **Pesquisa no texto integral:** escolher *Pesquisar no texto* ao lado da caixa de pesquisa.
+    Procura em todas as páginas, ignora maiúsculas e acentos, aceita `"expressões exatas"` e só
+    mostra artigos com todos os termos. Clicar numa página abre-a na pré-visualização com os
+    termos destacados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
+    há destaque na imagem.
+
 Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
 à parte, «Sem texto», em vez de interromperem a análise.
 
@@ -80,6 +92,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/clustering.py` | TF-IDF + LSA + KMeans e rótulos dos grupos |
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
 | `organizador/store.py` | Correções de metadados e cache de OCR guardadas entre sessões |
+| `organizador/search.py` | Pesquisa no texto integral (sem acentos/maiúsculas, excertos por página) |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |
 | `organizador/gui/` | Interface PySide6: janela principal, janelas temáticas, pré-visualização |

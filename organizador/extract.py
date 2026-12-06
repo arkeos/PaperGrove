@@ -16,6 +16,8 @@ from .store import file_key
 
 # Número de páginas lidas para análise temática (o início do artigo chega e é rápido).
 MAX_PAGES_FOR_TEXT = 12
+# Páginas guardadas para a pesquisa no texto integral (limite para livros muito longos).
+MAX_PAGES_FOR_SEARCH = 600
 # Abaixo deste número de caracteres por página o PDF é provavelmente digitalizado.
 MIN_CHARS_PER_PAGE = 200
 
@@ -188,6 +190,7 @@ def apply_ocr(article: Article, result: dict) -> None:
     except Exception:
         info = {}
     article.text = text
+    article.pages = list(pages)
     article.metadata = metadata_from_text(info, pages[0] if pages else "", text, result.get("title", ""))
     article.needs_ocr = False
     article.ocr_used = True
@@ -203,8 +206,9 @@ def extract_article(path: Path) -> Article:
                 article.error = "PDF protegido por palavra-passe"
                 return article
             article.page_count = doc.page_count
+            article.pages = [doc[i].get_text() for i in range(min(doc.page_count, MAX_PAGES_FOR_SEARCH))]
             pages = min(doc.page_count, MAX_PAGES_FOR_TEXT)
-            article.text = "\n".join(doc[i].get_text() for i in range(pages))
+            article.text = "\n".join(article.pages[:pages])
             if pages and len(article.text.strip()) < MIN_CHARS_PER_PAGE * pages:
                 article.needs_ocr = True
             article.metadata = heuristic_metadata(doc, article.text)

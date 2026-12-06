@@ -5,8 +5,8 @@ from __future__ import annotations
 import copy
 
 import pymupdf as fitz
-from PySide6.QtCore import QUrl, Qt, Signal
-from PySide6.QtGui import QDesktopServices, QImage, QPixmap
+from PySide6.QtCore import QRectF, QUrl, Qt, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QFormLayout,
     QMessageBox,
@@ -58,6 +58,7 @@ class PreviewPanel(QWidget):
         self.doc: fitz.Document | None = None
         self.page_no = 0
         self.zoom = 1.0
+        self.highlights: list[str] = []
 
         self.title = QLabel("Pré-visualização")
         self.title.setObjectName("panelTitle")
@@ -163,7 +164,18 @@ class PreviewPanel(QWidget):
         self.set_article(None)
 
     # ------------------------------------------------------------ PDF
+    def show_page(self, article: Article, page_no: int, highlights: list[str] | None = None) -> None:
+        """Abre o artigo numa página concreta, destacando os termos pesquisados."""
+        if article is not self.article:
+            self.set_article(article)
+        self.highlights = list(highlights or [])
+        self.tabs.setCurrentIndex(0)
+        if self.doc is not None:
+            self.page_no = max(0, min(self.doc.page_count - 1, page_no))
+            self.render()
+
     def set_article(self, article: Article | None) -> None:
+        self.highlights = []
         if self.doc is not None:
             self.doc.close()
             self.doc = None
@@ -195,6 +207,13 @@ class PreviewPanel(QWidget):
         scale = avail / page.rect.width * self.zoom
         pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
         img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888).copy()
+        if self.highlights:
+            painter = QPainter(img)
+            color = QColor(255, 200, 0, 110)
+            for term in self.highlights:
+                for r in page.search_for(term):
+                    painter.fillRect(QRectF(r.x0 * scale, r.y0 * scale, r.width * scale, r.height * scale), color)
+            painter.end()
         self.view.show_image(img)
         self.page_lbl.setText(f"Página {self.page_no + 1} de {self.doc.page_count}")
         self.prev_btn.setEnabled(self.page_no > 0)

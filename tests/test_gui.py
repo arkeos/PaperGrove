@@ -75,3 +75,48 @@ def test_metadata_edits_persist(app, pdf_folder: Path, tmp_path: Path):
     assert art.metadata.title == auto_title
     assert LocalStore(tmp_path / "dados").get_edit(art.key) is None
     win.close()
+
+
+def test_rename_export_and_search(app, pdf_folder: Path, tmp_path: Path):
+    from organizador.store import LocalStore
+
+    store = LocalStore(tmp_path / "dados")
+    win = MainWindow(store=store)
+    win.folder = pdf_folder
+    win._on_finished(*analyse_folder(pdf_folder, online=False, store=store))
+
+    # Renomear
+    panel: ThemePanel = win.panels[0]
+    win.rename_group(panel, "  O meu   grupo ")
+    assert panel.cluster.label == "O meu grupo" and panel.cluster.renamed
+    assert win.tabs.tabText(win.tabs.indexOf(panel)).startswith("O meu grupo")
+    assert "O meu grupo" in win.groups.item(0).text()
+    _, clusters = analyse_folder(pdf_folder, online=False, store=LocalStore(tmp_path / "dados"))
+    assert "O meu grupo" in [c.label for c in clusters]
+    win.rename_group(panel, "")
+    assert not panel.cluster.renamed
+
+    # RIS por grupo
+    written = win.export_per_group(tmp_path / "ris")
+    assert written and all(p.exists() for p, _ in written)
+
+    # Pesquisa no texto
+    win.search_mode.setCurrentIndex(win.search_mode.findData("text"))
+    win.search.setText("medieval")
+    win.run_text_search()
+    rp = win.results_panel
+    assert rp is not None and win.tabs.currentWidget() is rp
+    assert rp.tree.topLevelItemCount() >= 3
+    first = rp.tree.topLevelItem(0)
+    rp.tree.setCurrentItem(first.child(0))
+    from organizador.gui.search_panel import ROLE
+    assert win.preview.article is first.data(0, ROLE)[0]
+    assert win.preview.page_no == first.child(0).data(0, ROLE)[1]
+    assert win.preview.highlights == ["medieval"]
+    assert not win.preview.view.label.pixmap().isNull()
+    for p in win.panels:  # no modo «texto» as tabelas não são filtradas
+        assert p.proxy.rowCount() == p.model.rowCount()
+
+    win.search_mode.setCurrentIndex(win.search_mode.findData("meta"))
+    assert win.results_panel is None
+    win.close()

@@ -34,6 +34,7 @@ class Article:
     page_count: int = 0
     metadata: Metadata = field(default_factory=Metadata)
     needs_ocr: bool = False
+    pages: list[str] = field(default_factory=list)  # texto de todas as páginas (pesquisa)
     ocr_used: bool = False
     key: str = ""  # impressão digital do ficheiro (ver store.file_key)
     auto_metadata: Metadata | None = None  # metadados antes das correções manuais
@@ -52,3 +53,8 @@ class Cluster:
     label: str
     terms: list[str]
     articles: list[Article] = field(default_factory=list)
+    auto_label: str = ""  # nome automático, guardado quando o utilizador renomeia o grupo
+
+    @property
+    def renamed(self) -> bool:
+        return bool(self.auto_label) and self.label != self.auto_label

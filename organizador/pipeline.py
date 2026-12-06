@@ -48,6 +48,18 @@ def apply_saved_edits(articles: list[Article], store: LocalStore) -> int:
     return n
 
 
+def apply_group_names(clusters: list[Cluster], store: LocalStore) -> int:
+    """Repõe os nomes que o utilizador deu aos grupos em sessões anteriores."""
+    names = store.group_names([{a.key for a in c.articles if a.key} for c in clusters])
+    n = 0
+    for cluster, name in zip(clusters, names):
+        cluster.auto_label = cluster.label
+        if name:
+            cluster.label = name
+            n += 1
+    return n
+
+
 def run_ocr(articles: list[Article], store: LocalStore, language: str, tessdata: Path,
             report: Progress) -> None:
     pending = [a for a in articles if a.needs_ocr and not a.error]
@@ -107,4 +119,5 @@ def analyse_folder(
 
     report(1, 1, "A agrupar por tema")
     clusters = cluster_articles(articles, n_clusters=n_clusters)
+    apply_group_names(clusters, store)
     return articles, clusters
