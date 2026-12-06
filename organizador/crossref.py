@@ -21,7 +21,7 @@ from . import __version__
 from .models import Metadata
 
 API = "https://api.crossref.org/works"
-USER_AGENT = f"OrganizadorArtigos/{__version__} (https://github.com/arkeos/Test01)"
+USER_AGENT = f"OrganizadorArtigos/{__version__} (https://github.com/arkeos/organizador-de-artigos)"
 TIMEOUT = 15
 TITLE_MATCH_THRESHOLD = 0.9
 

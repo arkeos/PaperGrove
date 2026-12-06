@@ -1,6 +1,6 @@
 """Gera o ícone da aplicação e as imagens do instalador (requer Pillow).
 
-Uso, a partir da pasta pdf-organizer:   python packaging/make_icon.py
+Uso, a partir da raiz do repositório:   python packaging/make_icon.py
 
 Cria:
   organizador/assets/icon.png        ícone da janela (256 px)

@@ -1,8 +1,8 @@
 """Gera as estatísticas sobre a IA usada no desenvolvimento (janela «Sobre» da app).
 
-Uso, a partir da pasta pdf-organizer (precisa do histórico git completo):
+Uso, a partir da raiz do repositório (precisa do histórico git completo):
     python packaging/dev_stats.py                  # só git, sem internet
-    python packaging/dev_stats.py --github arkeos/Test01   # junta os pull requests (GITHUB_TOKEN)
+    python packaging/dev_stats.py --github arkeos/organizador-de-artigos   # junta os pull requests (GITHUB_TOKEN)
 
 Resultado: organizador/assets/dev_stats.json, incluído no executável. A app só lê
 este ficheiro; nunca consulta a internet para o mostrar.
@@ -27,7 +27,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "organizador" / "assets" / "dev_stats.json"
-SCOPE = ["pdf-organizer", ".github/workflows/organizador-windows.yml"]
+SCOPE = ["."]  # o repositório é só da aplicação
+# Até 6/12/2026 a app viveu na pasta pdf-organizer/ do repositório arkeos/Test01 (privado, com outro projeto);
+# o histórico foi trazido com git filter-repo, mas os pull requests ficaram lá e registam-se aqui.
+LEGACY_PRS = [
+    {"number": 1, "title": "Organizador de Artigos: MVP da app Windows para agrupar PDFs e exportar RIS",
+     "state": "closed", "merged": True, "by_ai": True, "repo": "arkeos/Test01"},
+    {"number": 2, "title": "Organizador 0.7.0: correções, OCR, grupos, RIS por grupo, pesquisa, 3 métodos, inglês, "
+     "estatísticas da IA e Markdown", "state": "closed", "merged": True, "by_ai": True, "repo": "arkeos/Test01"},
+    {"number": 3, "title": "Organizador 0.8.0: notas, duplicados, atualizações automáticas (+ correções 0.7.1)",
+     "state": "closed", "merged": True, "by_ai": True, "repo": "arkeos/Test01"},
+]
 SEP = "\x1e"  # separa commits na saída do git
 
 CO_AUTHOR_RE = re.compile(r"^Co-Authored-By:\s*(.+?)\s*<([^>]*)>", re.I | re.M)
@@ -48,7 +58,7 @@ def ai_model(body: str) -> str:
 
 def collect_commits() -> list[dict]:
     top = Path(git("rev-parse", "--show-toplevel").strip())
-    scope = [ROOT.resolve().relative_to(top.resolve()).as_posix(), SCOPE[1]]
+    scope = [ROOT.resolve().relative_to(top.resolve()).as_posix() or "."]
     raw = git("log", "--reverse", "--no-merges", "--numstat", f"--format={SEP}%H%x1f%aI%x1f%an%x1f%s%x1f%B%x1f", "--", *scope,
               cwd=top)
     commits = []
@@ -104,10 +114,11 @@ def github_prs(repo: str) -> dict | None:
         found = []
         for pr in prs:
             files = get(f"https://api.github.com/repos/{repo}/pulls/{pr['number']}/files?per_page=100")
-            if any(f["filename"].startswith("pdf-organizer/") for f in files):
+            if files:
                 found.append({"number": pr["number"], "title": pr["title"], "state": pr["state"],
                               "merged": bool(pr.get("merged_at")),
-                              "by_ai": pr["head"]["ref"].startswith("claude/")})
+                              "by_ai": pr["head"]["ref"].startswith("claude/"), "repo": repo})
+        found = LEGACY_PRS + found
         return {"total": len(found), "by_ai": sum(p["by_ai"] for p in found),
                 "merged": sum(p["merged"] for p in found), "list": found}
     except (OSError, ValueError, KeyError) as exc:

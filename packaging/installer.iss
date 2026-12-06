@@ -4,10 +4,10 @@
 
 #define AppName "Organizador de Artigos"
 #ifndef AppVersion
-  #define AppVersion "0.8.0"
+  #define AppVersion "0.8.1"
 #endif
 #define AppExe "OrganizadorArtigos.exe"
-#define AppURL "https://github.com/arkeos/Test01"
+#define AppURL "https://github.com/arkeos/organizador-de-artigos"
 
 [Setup]
 AppId={{7B0B4F6E-3C1D-4C3A-9F0B-2E7A3D5C9A11}

@@ -275,13 +275,12 @@ EN: dict[str, str] = {
     "Como se mede": "How it is measured",
     "Os números vêm do histórico git do projeto, lido quando o instalador é criado; a aplicação não usa a internet "
     "para os mostrar. Um commit conta como feito com IA quando tem a linha «Co-Authored-By» de um modelo Claude, que "
-    "o Claude Code acrescenta a cada commit seu; as sessões contam-se pelas linhas «Claude-Session». Contam-se só os "
-    "ficheiros da aplicação (pasta pdf-organizer e o workflow do instalador). Estatísticas geradas em {date}.":
+    "o Claude Code acrescenta a cada commit seu; as sessões contam-se pelas linhas «Claude-Session». Contam-se todos os "
+    "ficheiros do repositório da aplicação. Estatísticas geradas em {date}.":
         "The figures come from the project's git history, read when the installer is built; the application does "
         "not use the internet to show them. A commit counts as made with AI when it has a Claude model's "
         "“Co-Authored-By” line, which Claude Code adds to each of its commits; sessions are counted from the "
-        "“Claude-Session” lines. Only the application's files are counted (the pdf-organizer folder and the "
-        "installer workflow). Statistics generated on {date}.",
+        "“Claude-Session” lines. All files in the application's repository are counted. Statistics generated on {date}.",
     "O que não está disponível": "What is not available",
     "Tokens consumidos, custo, duração das conversas e número de mensagens trocadas com a IA não ficam registados "
     "no repositório, por isso não são mostrados aqui em vez de serem estimados. Esses dados podem ser consultados "

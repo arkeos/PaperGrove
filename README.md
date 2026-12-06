@@ -108,7 +108,6 @@ O instalador não pede privilégios de administrador. Opcionalmente, acrescenta
 ## Desenvolvimento
 
 ```bash
-cd pdf-organizer
 python -m venv .venv && .venv\Scripts\activate      # Linux/macOS: source .venv/bin/activate
 pip install -r requirements-dev.txt
 python packaging/get_tessdata.py                   # ficheiros de idioma do OCR (opcional)

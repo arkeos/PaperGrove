@@ -1,6 +1,6 @@
 """Descarrega o modelo semântico multilingue (método de agrupamento «Semântico»).
 
-Uso, a partir da pasta pdf-organizer:   python packaging/get_model.py
+Uso, a partir da raiz do repositório:   python packaging/get_model.py
 
 Modelo: intfloat/multilingual-e5-small (licença MIT), versão ONNX quantizada (int8)
 publicada em Xenova/multilingual-e5-small. Fica em models/multilingual-e5-small/

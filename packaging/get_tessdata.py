@@ -1,6 +1,6 @@
 """Descarrega os ficheiros de idioma do OCR (tessdata "fast", licença Apache 2.0).
 
-Uso, a partir da pasta pdf-organizer:   python packaging/get_tessdata.py
+Uso, a partir da raiz do repositório:   python packaging/get_tessdata.py
 
 Ficam em ``tessdata/`` (~11 MB no total) e são incluídos no instalador pelo PyInstaller.
 O motor de OCR (Tesseract) já vem dentro do PyMuPDF; só faltam estes ficheiros.

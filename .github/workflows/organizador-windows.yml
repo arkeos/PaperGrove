@@ -3,12 +3,10 @@ name: Organizador de Artigos (Windows)
 on:
   push:
     branches: ["**"]  # com «tags» definido, sem isto deixava de correr nas branches
-    paths: ["pdf-organizer/**", ".github/workflows/organizador-windows.yml"]
     # Uma etiqueta «organizador-vX.Y.Z» publica a versão (GitHub Releases), que a app instalada
     # encontra pela procura automática de atualizações.
     tags: ["organizador-v*"]
   pull_request:
-    paths: ["pdf-organizer/**", ".github/workflows/organizador-windows.yml"]
   workflow_dispatch:
 
 permissions:
@@ -18,9 +16,6 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: pdf-organizer
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: OrganizadorArtigos-Setup
-          path: pdf-organizer/dist/installer/*.exe
+          path: dist/installer/*.exe
 
   release:
     needs: build

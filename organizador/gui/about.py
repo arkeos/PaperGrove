@@ -106,7 +106,7 @@ def stats_html(stats: dict | None) -> str:
         "Os números vêm do histórico git do projeto, lido quando o instalador é criado; a aplicação não usa a "
         "internet para os mostrar. Um commit conta como feito com IA quando tem a linha «Co-Authored-By» de um "
         "modelo Claude, que o Claude Code acrescenta a cada commit seu; as sessões contam-se pelas linhas "
-        "«Claude-Session». Contam-se só os ficheiros da aplicação (pasta pdf-organizer e o workflow do instalador). "
+        "«Claude-Session». Contam-se todos os ficheiros do repositório da aplicação. "
         "Estatísticas geradas em {date}.", date=_e(stats.get("generated", "")[:10])) + "</p>")
     out.append("<h3>" + tr("O que não está disponível") + "</h3><p class='muted'>" + tr(
         "Tokens consumidos, custo, duração das conversas e número de mensagens trocadas com a IA não ficam "

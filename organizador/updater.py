@@ -23,9 +23,8 @@ import requests
 
 from . import __version__
 
-REPOSITORY = "arkeos/Test01"
-# A lista (e não /latest) porque o repositório também publica outras coisas: só contam as
-# versões com etiqueta «organizador-v…».
+REPOSITORY = "arkeos/organizador-de-artigos"
+# Só contam as versões com etiqueta «organizador-v…» (pode haver outras publicações no repositório).
 DEFAULT_URL = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=30"
 TAG_PREFIX = "organizador-v"
 CHECK_INTERVAL_HOURS = 24

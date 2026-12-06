@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 # Gera dist/OrganizadorArtigos/ (modo "onedir": arranque rápido, ideal para o instalador).
-# Uso (a partir da pasta pdf-organizer):
+# Uso (a partir da raiz do repositório):
 #   python packaging/get_tessdata.py        (ficheiros de idioma do OCR)
 #   python packaging/get_model.py           (modelo semântico; o instalador copia-o à parte)
 #   pyinstaller packaging/organizador.spec --noconfirm

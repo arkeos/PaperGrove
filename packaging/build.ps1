@@ -1,6 +1,6 @@
 # Constrói o executável e o instalador no Windows.
 # Requisitos: Python 3.11+ e Inno Setup 6 (https://jrsoftware.org/isinfo.php).
-# Uso, a partir da pasta pdf-organizer:   powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+# Uso, a partir da raiz do repositório:   powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
