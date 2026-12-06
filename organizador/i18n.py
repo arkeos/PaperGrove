@@ -236,4 +236,72 @@ EN: dict[str, str] = {
     "O modelo semântico não está instalado (reinstale e escolha o componente «Agrupamento semântico»).":
         "The semantic model is not installed (reinstall and choose the “Semantic grouping” component).",
     "Modelo semântico não encontrado.": "Semantic model not found.",
+    # --- janela «Sobre» e estatísticas da IA
+    "ⓘ  Sobre": "ⓘ  About",
+    "Sobre a aplicação e estatísticas da IA usada no desenvolvimento (F1)":
+        "About the application and statistics on the AI used to develop it (F1)",
+    "Sobre — {app}": "About — {app}",
+    "Sobre": "About",
+    "IA no desenvolvimento": "AI in development",
+    "As estatísticas de desenvolvimento não estão incluídas nesta cópia da aplicação (são geradas a partir do "
+    "histórico git quando o instalador é criado).":
+        "Development statistics are not included in this copy of the application (they are generated from the "
+        "git history when the installer is built).",
+    "commits feitos com IA": "commits made with AI",
+    "{p}% do total": "{p}% of the total",
+    "versões criadas": "versions created",
+    "sessões de trabalho com a IA": "working sessions with the AI",
+    "em {n} dia": "over {n} day",
+    "em {n} dias": "over {n} days",
+    "linhas escritas pela IA": "lines written by the AI",
+    "−{n} removidas": "−{n} removed",
+    "Modelo(s) de IA": "AI model(s)",
+    "Ferramenta": "Tool",
+    "Primeiro e último contributo": "First and last contribution",
+    "Commits sem IA": "Commits without AI",
+    "Pull requests": "Pull requests",
+    "{total} no total, {ai} abertos pela IA, {merged} integrados":
+        "{total} in total, {ai} opened by the AI, {merged} merged",
+    "Código atual": "Current code",
+    "{lines} linhas de Python em {files} ficheiros; {tests} testes automáticos":
+        "{lines} lines of Python in {files} files; {tests} automated tests",
+    "Em resumo": "Summary",
+    "Versões": "Versions",
+    "Versão": "Version",
+    "Data": "Date",
+    "O que mudou": "What changed",
+    "Commits": "Commits",
+    "Descrição": "Description",
+    "Modelo": "Model",
+    "Linhas": "Lines",
+    "sem IA": "no AI",
+    "Como se mede": "How it is measured",
+    "Os números vêm do histórico git do projeto, lido quando o instalador é criado; a aplicação não usa a internet "
+    "para os mostrar. Um commit conta como feito com IA quando tem a linha «Co-Authored-By» de um modelo Claude, que "
+    "o Claude Code acrescenta a cada commit seu; as sessões contam-se pelas linhas «Claude-Session». Contam-se só os "
+    "ficheiros da aplicação (pasta pdf-organizer e o workflow do instalador). Estatísticas geradas em {date}.":
+        "The figures come from the project's git history, read when the installer is built; the application does "
+        "not use the internet to show them. A commit counts as made with AI when it has a Claude model's "
+        "“Co-Authored-By” line, which Claude Code adds to each of its commits; sessions are counted from the "
+        "“Claude-Session” lines. Only the application's files are counted (the pdf-organizer folder and the "
+        "installer workflow). Statistics generated on {date}.",
+    "O que não está disponível": "What is not available",
+    "Tokens consumidos, custo, duração das conversas e número de mensagens trocadas com a IA não ficam registados "
+    "no repositório, por isso não são mostrados aqui em vez de serem estimados. Esses dados podem ser consultados "
+    "na conta Claude de quem desenvolveu o projeto.":
+        "Tokens used, cost, conversation length and the number of messages exchanged with the AI are not recorded "
+        "in the repository, so they are left out here rather than estimated. They can be checked in the Claude "
+        "account of whoever developed the project.",
+    "Versão {v}": "Version {v}",
+    "Organiza coleções de artigos científicos em PDF por tema, permite rever os metadados e exporta referências "
+    "RIS para o EndNote, Zotero ou Mendeley.":
+        "Organises collections of scientific PDF articles by topic, lets you review their metadata and exports RIS "
+        "references for EndNote, Zotero or Mendeley.",
+    "Desenvolvida com a ajuda de IA (Claude Code, da Anthropic): veja o separador ao lado.":
+        "Developed with the help of AI (Claude Code, by Anthropic): see the next tab.",
+    "Componentes de terceiros": "Third-party components",
+    "(com Tesseract OCR)": "(with Tesseract OCR)",
+    "(idiomas do OCR)": "(OCR languages)",
+    "(modelo semântico)": "(semantic model)",
+    "metadados bibliográficos (online)": "bibliographic metadata (online)",
 }

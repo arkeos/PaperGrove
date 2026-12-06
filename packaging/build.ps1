@@ -9,6 +9,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python packaging\get_tessdata.py
 .\.venv\Scripts\python packaging\get_model.py
+.\.venv\Scripts\python packaging\dev_stats.py
 .\.venv\Scripts\python -m pytest -q
 .\.venv\Scripts\pyinstaller packaging\organizador.spec --noconfirm
 

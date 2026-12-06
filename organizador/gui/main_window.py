@@ -46,6 +46,7 @@ from ..ris import safe_filename, write_ris, write_ris_per_group
 from ..search import SearchIndex, highlight_terms
 from ..semantic import unavailable_reason as semantic_unavailable_reason
 from ..store import LocalStore
+from .about import AboutDialog
 from .models import ArticleFilterModel, ArticleTableModel
 from .preview import PreviewPanel
 from .search_panel import SearchResultsPanel
@@ -296,6 +297,13 @@ class MainWindow(QMainWindow):
         self.lang_combo.setToolTip(tr("Idioma da aplicação"))
         self.lang_combo.currentIndexChanged.connect(self._on_language_changed)
         tb2.addWidget(self.lang_combo)
+        self.about_btn = QToolButton()
+        self.about_btn.setText(tr("ⓘ  Sobre"))
+        self.about_btn.setToolTip(tr("Sobre a aplicação e estatísticas da IA usada no desenvolvimento (F1)"))
+        self.about_btn.clicked.connect(lambda: self.show_about())
+        tb2.addWidget(self.about_btn)
+        about_act = QAction(self, shortcut=QKeySequence(Qt.Key_F1), triggered=lambda: self.show_about())
+        self.addAction(about_act)
 
         spacer = QWidget()
         spacer.setObjectName("spacer")
@@ -428,6 +436,9 @@ class MainWindow(QMainWindow):
         self.thread = None
         self.progress.hide()
         self.open_act.setEnabled(True)
+
+    def show_about(self, tab: int = 0) -> None:
+        AboutDialog(self, start_tab=tab).exec()
 
     def _on_language_changed(self) -> None:
         code = self.lang_combo.currentData()

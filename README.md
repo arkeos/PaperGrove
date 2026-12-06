@@ -61,6 +61,12 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     para reiniciar logo, com a mesma pasta). O instalador também está nas duas línguas e define o
     idioma inicial da app conforme a língua escolhida na instalação.
 
+14. **Sobre e IA no desenvolvimento** (botão *ⓘ Sobre* ou F1): créditos e estatísticas da IA
+    usada para desenvolver a app — commits feitos com IA, modelo, sessões, linhas escritas,
+    versões, pull requests e dimensão do código. São geradas a partir do histórico git quando o
+    instalador é criado (`packaging/dev_stats.py`); a app não usa a internet para as mostrar.
+    Tokens, custo e duração das conversas não ficam no repositório e por isso não aparecem.
+
 Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
 à parte, «Sem texto», em vez de interromperem a análise.
 
@@ -111,6 +117,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
 | `organizador/store.py` | Correções de metadados e cache de OCR guardadas entre sessões |
 | `organizador/search.py` | Pesquisa no texto integral (sem acentos/maiúsculas, excertos por página) |
+| `organizador/gui/about.py` | Janela «Sobre» e estatísticas da IA no desenvolvimento |
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |

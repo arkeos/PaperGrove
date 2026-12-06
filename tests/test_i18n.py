@@ -91,3 +91,11 @@ def test_main_window_in_english(english, pdf_folder: Path, tmp_path: Path):
     assert win.preview.tabs.tabText(1) == "Metadata / RIS"
     assert "Page 1 of" in win.preview.page_lbl.text()
     win.close()
+
+
+def test_no_duplicate_keys():
+    src = (SRC / "i18n.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    d = next(n.value for n in ast.walk(tree) if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "EN")
+    keys = [k.value for k in d.keys]
+    assert len(keys) == len(set(keys)), [k for k in keys if keys.count(k) > 1]

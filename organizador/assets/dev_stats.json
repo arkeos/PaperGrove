@@ -1,0 +1,129 @@
+{
+ "generated": "2026-12-06T20:56:38+00:00",
+ "scope": [
+  "pdf-organizer",
+  ".github/workflows/organizador-windows.yml"
+ ],
+ "commits_total": 6,
+ "commits_ai": 6,
+ "commits_human": 0,
+ "models": {
+  "Claude Opus 5.5": 6
+ },
+ "sessions": 2,
+ "first_ai": "2026-12-04T12:36:12+00:00",
+ "last_ai": "2026-12-06T14:23:59+00:00",
+ "active_days": 2,
+ "lines_added_ai": 4781,
+ "lines_removed_ai": 319,
+ "lines_added_total": 4781,
+ "lines_removed_total": 319,
+ "versions": [
+  {
+   "version": "0.1.0",
+   "date": "2026-12-04",
+   "subject": "Adicionar MVP do Organizador de Artigos (PDF)",
+   "ai": true
+  },
+  {
+   "version": "0.2.0",
+   "date": "2026-12-06",
+   "subject": "Organizador 0.2.0: correções guardadas, OCR offline, ícone e instalador",
+   "ai": true
+  },
+  {
+   "version": "0.3.0",
+   "date": "2026-12-06",
+   "subject": "Organizador 0.3.0: grupos renomeados, RIS por grupo e pesquisa no texto",
+   "ai": true
+  },
+  {
+   "version": "0.4.0",
+   "date": "2026-12-06",
+   "subject": "Organizador 0.4.0: três métodos de agrupamento à escolha",
+   "ai": true
+  },
+  {
+   "version": "0.5.0",
+   "date": "2026-12-06",
+   "subject": "Organizador 0.5.0: interface em português ou inglês",
+   "ai": true
+  }
+ ],
+ "pull_requests": {
+  "total": 2,
+  "by_ai": 2,
+  "merged": 0,
+  "list": [
+   {
+    "number": 2,
+    "title": "Organizador 0.5.0: correções, OCR, ícone, grupos, RIS por grupo, pesquisa, 3 métodos e interface em inglês",
+    "state": "open",
+    "merged": false,
+    "by_ai": true
+   },
+   {
+    "number": 1,
+    "title": "Organizador de Artigos: MVP da app Windows para agrupar PDFs e exportar RIS",
+    "state": "open",
+    "merged": false,
+    "by_ai": true
+   }
+  ]
+ },
+ "code": {
+  "python_files": 23,
+  "python_lines": 3274,
+  "test_functions": 40
+ },
+ "commits": [
+  {
+   "sha": "5af66e6",
+   "date": "2026-12-04T12:36:12+00:00",
+   "subject": "Adicionar MVP do Organizador de Artigos (PDF)",
+   "model": "Claude Opus 5.5",
+   "added": 2050,
+   "removed": 0
+  },
+  {
+   "sha": "d358311",
+   "date": "2026-12-06T10:24:41+00:00",
+   "subject": "Organizador 0.2.0: correções guardadas, OCR offline, ícone e instalador",
+   "model": "Claude Opus 5.5",
+   "added": 835,
+   "removed": 46
+  },
+  {
+   "sha": "23094d4",
+   "date": "2026-12-06T10:44:42+00:00",
+   "subject": "Organizador 0.3.0: grupos renomeados, RIS por grupo e pesquisa no texto",
+   "model": "Claude Opus 5.5",
+   "added": 717,
+   "removed": 32
+  },
+  {
+   "sha": "6cb40d7",
+   "date": "2026-12-06T11:47:41+00:00",
+   "subject": "Organizador 0.4.0: três métodos de agrupamento à escolha",
+   "model": "Claude Opus 5.5",
+   "added": 610,
+   "removed": 87
+  },
+  {
+   "sha": "68c83b1",
+   "date": "2026-12-06T11:57:19+00:00",
+   "subject": "Teste do modelo semântico real deixava de correr no Windows (tamanho de pasta = 0)",
+   "model": "Claude Opus 5.5",
+   "added": 2,
+   "removed": 2
+  },
+  {
+   "sha": "4ca6f5d",
+   "date": "2026-12-06T14:23:59+00:00",
+   "subject": "Organizador 0.5.0: interface em português ou inglês",
+   "model": "Claude Opus 5.5",
+   "added": 567,
+   "removed": 152
+  }
+ ]
+}
