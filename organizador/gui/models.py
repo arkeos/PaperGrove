@@ -57,7 +57,8 @@ class ArticleTableModel(QAbstractTableModel):
                     return "erro"
                 if art.needs_ocr:
                     return "sem texto"
-                return {"crossref": "CrossRef ✓"}.get(m.source, m.source)
+                label = {"crossref": "CrossRef ✓", "manual": "manual ✎"}.get(m.source, m.source)
+                return label + (" · OCR" if art.ocr_used else "")
         if role == Qt.ToolTipRole:
             parts = [art.path.name]
             if art.error:

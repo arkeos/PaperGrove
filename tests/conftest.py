@@ -68,3 +68,30 @@ def pdf_folder(tmp_path: Path) -> Path:
             make_pdf(tmp_path / f"{topic}_{i}.pdf", t, topic, doi=doi, seed=seed)
     (tmp_path / "broken.pdf").write_bytes(b"isto nao e um pdf")
     return tmp_path
+
+
+@pytest.fixture(autouse=True)
+def isolated_cache(tmp_path_factory, monkeypatch) -> Path:
+    """Edições e cache de OCR/CrossRef vão para uma pasta temporária, nunca para a do utilizador."""
+    cache = tmp_path_factory.mktemp("cache")
+    monkeypatch.setenv("LOCALAPPDATA", str(cache))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(cache))
+    return cache / "OrganizadorArtigos"
+
+
+def make_scanned_pdf(path: Path, title: str, body: str, doi: str = "") -> None:
+    """PDF «digitalizado»: as páginas são apenas imagens, sem texto selecionável."""
+    src = fitz.open()
+    page = src.new_page()
+    page.insert_textbox(fitz.Rect(60, 70, 540, 140), title, fontsize=20)
+    page.insert_text((60, 165), "Ana Silva, Bruno Costa", fontsize=11)
+    if doi:
+        page.insert_text((60, 185), f"https://doi.org/{doi}", fontsize=10)
+    page.insert_textbox(fitz.Rect(60, 210, 540, 780), body, fontsize=11)
+    pix = page.get_pixmap(dpi=150)
+    out = fitz.open()
+    p = out.new_page(width=page.rect.width, height=page.rect.height)
+    p.insert_image(p.rect, pixmap=pix)
+    out.save(path)
+    out.close()
+    src.close()

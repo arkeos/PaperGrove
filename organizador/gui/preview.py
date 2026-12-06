@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import copy
+
 import pymupdf as fitz
 from PySide6.QtCore import QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices, QImage, QPixmap
 from PySide6.QtWidgets import (
     QFormLayout,
+    QMessageBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -19,7 +22,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import APP_NAME
 from ..models import Article
+from ..store import LocalStore
 
 
 class PageView(QScrollArea):
@@ -46,8 +51,9 @@ class PreviewPanel(QWidget):
     metadata_changed = Signal(object)  # Article
     export_requested = Signal(object)  # Article
 
-    def __init__(self, parent=None):
+    def __init__(self, store: LocalStore | None = None, parent=None):
         super().__init__(parent)
+        self.store = store
         self.article: Article | None = None
         self.doc: fitz.Document | None = None
         self.page_no = 0
@@ -95,6 +101,7 @@ class PreviewPanel(QWidget):
         self.f_abstract = QPlainTextEdit()
         self.source_lbl = QLabel()
         self.source_lbl.setObjectName("hint")
+        self.source_lbl.setWordWrap(True)
         self.terms_lbl = QLabel()
         self.terms_lbl.setWordWrap(True)
         self.terms_lbl.setObjectName("hint")
@@ -105,6 +112,7 @@ class PreviewPanel(QWidget):
         form.addRow("Revista", self.f_journal)
         vip = QHBoxLayout()
         for lbl, w in (("Vol.", self.f_volume), ("N.º", self.f_issue), ("Págs.", self.f_pages)):
+            w.setMinimumWidth(40)
             vip.addWidget(QLabel(lbl))
             vip.addWidget(w)
         form.addRow("", vip)
@@ -113,13 +121,21 @@ class PreviewPanel(QWidget):
         form.addRow("Resumo", self.f_abstract)
         form.addRow("", self.source_lbl)
         form.addRow("Termos", self.terms_lbl)
-        self.save_btn = QPushButton("Guardar alterações")
+        self.save_btn = QPushButton("Guardar correções")
+        self.save_btn.setToolTip("As correções ficam guardadas neste computador e são\n"
+                                 "reaplicadas sempre que o PDF voltar a ser analisado.")
         self.save_btn.clicked.connect(self.save_metadata)
-        self.ris_btn = QPushButton("Exportar RIS deste artigo…")
+        self.reset_btn = QPushButton("Repor")
+        self.reset_btn.setToolTip("Repor os metadados automáticos (do PDF/CrossRef),\n"
+                                  "apagando as correções manuais deste artigo.")
+        self.reset_btn.clicked.connect(lambda: self.reset_metadata())
+        self.ris_btn = QPushButton("Exportar RIS…")
         self.ris_btn.setObjectName("primary")
+        self.ris_btn.setToolTip("Exportar a referência deste artigo para um ficheiro RIS")
         self.ris_btn.clicked.connect(lambda: self.article and self.export_requested.emit(self.article))
         btns = QHBoxLayout()
         btns.addWidget(self.save_btn)
+        btns.addWidget(self.reset_btn)
         btns.addStretch()
         btns.addWidget(self.ris_btn)
         meta_widget = QWidget()
@@ -128,6 +144,7 @@ class PreviewPanel(QWidget):
         meta_layout.addLayout(btns)
         meta_scroll = QScrollArea()
         meta_scroll.setWidgetResizable(True)
+        meta_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         meta_scroll.setWidget(meta_widget)
 
         page_widget = QWidget()
@@ -219,14 +236,18 @@ class PreviewPanel(QWidget):
         if a is None:
             self.source_lbl.setText("")
             self.terms_lbl.setText("")
+            self.reset_btn.setEnabled(False)
             return
         src = {"crossref": "Metadados confirmados no CrossRef.",
-               "manual": "Metadados editados manualmente."}.get(
+               "manual": "Metadados corrigidos manualmente (guardados neste computador)."}.get(
             m.source, "Metadados estimados a partir do PDF: convém rever antes de exportar.")
-        if a.needs_ocr:
-            src += " O PDF parece digitalizado (sem texto): precisa de OCR."
+        if a.ocr_used:
+            src += " Texto obtido por OCR (PDF digitalizado): confirme título e autores."
+        elif a.needs_ocr:
+            src += " O PDF parece digitalizado (sem texto): ative o OCR e reanalise."
         self.source_lbl.setText(src)
         self.terms_lbl.setText(", ".join(a.top_terms))
+        self.reset_btn.setEnabled(m.source == "manual" and a.auto_metadata is not None)
 
     def save_metadata(self) -> None:
         if not self.article:
@@ -245,6 +266,25 @@ class PreviewPanel(QWidget):
         m.keywords = [k.strip() for k in self.f_keywords.text().split(";") if k.strip()]
         m.abstract = self.f_abstract.toPlainText().strip()
         m.source = "manual"
+        if self.store is not None and self.article.key:
+            if not self.store.save_edit(self.article.key, m, self.article.path):
+                QMessageBox.warning(self, APP_NAME, "As alterações foram aplicadas, mas não foi possível "
+                                    f"guardá-las em disco:\n{self.store.edits_file}")
         self.title.setText(self.article.display_title)
         self._fill_form()
         self.metadata_changed.emit(self.article)
+
+    def reset_metadata(self, confirm: bool = True) -> None:
+        a = self.article
+        if a is None or a.auto_metadata is None or a.metadata.source != "manual":
+            return
+        if confirm and QMessageBox.question(
+                self, APP_NAME, "Apagar as correções manuais deste artigo e repor os metadados automáticos?"
+        ) != QMessageBox.Yes:
+            return
+        if self.store is not None and a.key:
+            self.store.remove_edit(a.key)
+        a.metadata = copy.deepcopy(a.auto_metadata)
+        self.title.setText(a.display_title)
+        self._fill_form()
+        self.metadata_changed.emit(a)

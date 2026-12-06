@@ -7,6 +7,7 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 python -m venv .venv
 .\.venv\Scripts\python -m pip install --upgrade pip
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python packaging\get_tessdata.py
 .\.venv\Scripts\python -m pytest -q
 .\.venv\Scripts\pyinstaller packaging\organizador.spec --noconfirm
 

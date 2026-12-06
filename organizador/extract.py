@@ -12,6 +12,7 @@ from pathlib import Path
 import pymupdf as fitz
 
 from .models import Article, Metadata
+from .store import file_key
 
 # Número de páginas lidas para análise temática (o início do artigo chega e é rápido).
 MAX_PAGES_FOR_TEXT = 12
@@ -62,10 +63,25 @@ def _normalise_space(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _title_from_layout(page: "fitz.Page") -> str:
+def _join_spans(spans: list[dict]) -> str:
+    """Junta os fragmentos de uma linha; o OCR devolve palavras soltas, sem espaços entre elas."""
+    out = ""
+    prev = None
+    for span in spans:
+        t = span["text"]
+        if prev is not None and not out.endswith(" ") and not t.startswith(" "):
+            gap = span["bbox"][0] - prev["bbox"][2]
+            if gap > 0.15 * max(span.get("size", 10), 1):
+                out += " "
+        out += t
+        prev = span
+    return _normalise_space(out)
+
+
+def title_from_layout(page: "fitz.Page", textpage=None) -> str:
     """O título é normalmente o texto de maior tamanho na metade superior da 1.ª página."""
     try:
-        data = page.get_text("dict")
+        data = page.get_text("dict", textpage=textpage)
     except Exception:
         return ""
     height = page.rect.height or 1
@@ -75,7 +91,7 @@ def _title_from_layout(page: "fitz.Page") -> str:
             spans = [s for s in line.get("spans", []) if s.get("text", "").strip()]
             if not spans:
                 continue
-            text = _normalise_space("".join(s["text"] for s in spans))
+            text = _join_spans(spans)
             size = max(s["size"] for s in spans)
             y = line["bbox"][1]
             if y < height * 0.6 and len(text) >= 3:
@@ -120,17 +136,20 @@ def _year_from_pdf_date(raw: str) -> str:
 
 
 def heuristic_metadata(doc: "fitz.Document", text: str) -> Metadata:
-    meta = Metadata(source="heurística")
-    info = doc.metadata or {}
-
     first_page_text = doc[0].get_text() if doc.page_count else ""
+    layout_title = title_from_layout(doc[0]) if doc.page_count else ""
+    return metadata_from_text(doc.metadata or {}, first_page_text, text, layout_title)
+
+
+def metadata_from_text(info: dict, first_page_text: str, text: str, layout_title: str = "") -> Metadata:
+    """Metadados a partir do texto (extraído do PDF ou obtido por OCR)."""
+    meta = Metadata(source="heurística")
 
     meta.doi = find_doi(first_page_text) or find_doi(text[:20000])
     if meta.doi:
         meta.url = f"https://doi.org/{meta.doi}"
 
     pdf_title = _normalise_space(info.get("title") or "")
-    layout_title = _title_from_layout(doc[0]) if doc.page_count else ""
     # O título dos metadados do PDF é muitas vezes lixo ("Microsoft Word - doc1.docx").
     if pdf_title and len(pdf_title) > 15 and not re.search(r"\.(docx?|pdf|tex|dvi)$|^untitled|microsoft word", pdf_title, re.I):
         meta.title = pdf_title
@@ -157,10 +176,28 @@ def heuristic_metadata(doc: "fitz.Document", text: str) -> Metadata:
     return meta
 
 
+def apply_ocr(article: Article, result: dict) -> None:
+    """Substitui o texto (vazio) de um PDF digitalizado pelo texto reconhecido por OCR."""
+    pages = result.get("pages") or []
+    text = "\n".join(pages)
+    if len(text.strip()) < 50:  # o OCR não encontrou texto útil
+        return
+    try:
+        with fitz.open(article.path) as doc:
+            info = doc.metadata or {}
+    except Exception:
+        info = {}
+    article.text = text
+    article.metadata = metadata_from_text(info, pages[0] if pages else "", text, result.get("title", ""))
+    article.needs_ocr = False
+    article.ocr_used = True
+
+
 def extract_article(path: Path) -> Article:
     """Lê um PDF e devolve o texto inicial e metadados heurísticos."""
     article = Article(path=path)
     try:
+        article.key = file_key(path)
         with fitz.open(path) as doc:
             if doc.needs_pass:
                 article.error = "PDF protegido por palavra-passe"

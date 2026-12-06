@@ -4,17 +4,25 @@
 
 #define AppName "Organizador de Artigos"
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 #define AppExe "OrganizadorArtigos.exe"
+#define AppURL "https://github.com/arkeos/Test01"
 
 [Setup]
 AppId={{7B0B4F6E-3C1D-4C3A-9F0B-2E7A3D5C9A11}
 AppName={#AppName}
 AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
 AppPublisher=Organizador de Artigos
+AppPublisherURL={#AppURL}
+AppSupportURL={#AppURL}/issues
+AppComments=Organiza artigos em PDF por tema e exporta referências RIS (EndNote, Zotero, Mendeley).
+VersionInfoVersion={#AppVersion}
+VersionInfoDescription=Instalador do {#AppName}
 DefaultDirName={autopf}\OrganizadorArtigos
 DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
 ; Instala só para o utilizador atual (não pede privilégios de administrador).
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
@@ -23,23 +31,54 @@ OutputBaseFilename=OrganizadorArtigos-Setup-{#AppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+WizardSizePercent=110
+SetupIconFile=icon.ico
+WizardImageFile=wizard-large.bmp,wizard-large-200.bmp
+WizardSmallImageFile=wizard-small.bmp,wizard-small-200.bmp
+ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
 UninstallDisplayIcon={app}\{#AppExe}
+UninstallDisplayName={#AppName}
+; Fecha a aplicação se estiver aberta durante uma atualização.
+CloseApplications=yes
+RestartApplications=no
 
 [Languages]
 Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[CustomMessages]
+portuguese.ContextMenu=Adicionar «Organizar com o Organizador de Artigos» ao menu das pastas (clique direito)
+english.ContextMenu=Add "Organise with Organizador de Artigos" to the folder right-click menu
+portuguese.ContextMenuVerb=Organizar com o Organizador de Artigos
+english.ContextMenuVerb=Organise with Organizador de Artigos
+portuguese.Integration=Integração com o Windows:
+english.Integration=Windows integration:
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "contextmenu"; Description: "{cm:ContextMenu}"; GroupDescription: "{cm:Integration}"
+
+[InstallDelete]
+; Remove ficheiros de uma versão anterior que já não existam nesta.
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "..\dist\OrganizadorArtigos\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Organizar artigos em PDF por tema"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+
+[Registry]
+; Clique direito numa pasta (e no fundo de uma pasta aberta) → abre e analisa essa pasta.
+Root: HKA; Subkey: "Software\Classes\Directory\shell\OrganizadorArtigos"; ValueType: string; ValueName: ""; ValueData: "{cm:ContextMenuVerb}"; Flags: uninsdeletekey; Tasks: contextmenu
+Root: HKA; Subkey: "Software\Classes\Directory\shell\OrganizadorArtigos"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"",0"; Tasks: contextmenu
+Root: HKA; Subkey: "Software\Classes\Directory\shell\OrganizadorArtigos\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: contextmenu
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OrganizadorArtigos"; ValueType: string; ValueName: ""; ValueData: "{cm:ContextMenuVerb}"; Flags: uninsdeletekey; Tasks: contextmenu
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OrganizadorArtigos"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"",0"; Tasks: contextmenu
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OrganizadorArtigos\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%V"""; Tasks: contextmenu
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

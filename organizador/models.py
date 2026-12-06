@@ -34,6 +34,9 @@ class Article:
     page_count: int = 0
     metadata: Metadata = field(default_factory=Metadata)
     needs_ocr: bool = False
+    ocr_used: bool = False
+    key: str = ""  # impressão digital do ficheiro (ver store.file_key)
+    auto_metadata: Metadata | None = None  # metadados antes das correções manuais
     error: str = ""
     top_terms: list[str] = field(default_factory=list)
     cluster: int = -1

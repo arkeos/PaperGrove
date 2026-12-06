@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -9,8 +10,10 @@ from typing import Callable
 
 from .clustering import cluster_articles
 from .crossref import CrossRefClient, merge
-from .extract import extract_article, find_pdfs
+from .extract import apply_ocr, extract_article, find_pdfs
 from .models import Article, Cluster
+from .ocr import find_tessdata, ocr_pdf
+from .store import LocalStore
 
 Progress = Callable[[int, int, str], None]  # (feitos, total, mensagem)
 
@@ -33,6 +36,36 @@ def enrich(article: Article, client: CrossRefClient) -> None:
         article.metadata = merge(online, local)
 
 
+def apply_saved_edits(articles: list[Article], store: LocalStore) -> int:
+    """Guarda os metadados automáticos e aplica as correções manuais de sessões anteriores."""
+    n = 0
+    for art in articles:
+        art.auto_metadata = copy.deepcopy(art.metadata)
+        saved = store.get_edit(art.key) if art.key else None
+        if saved is not None:
+            art.metadata = saved
+            n += 1
+    return n
+
+
+def run_ocr(articles: list[Article], store: LocalStore, language: str, tessdata: Path,
+            report: Progress) -> None:
+    pending = [a for a in articles if a.needs_ocr and not a.error]
+    for i, art in enumerate(pending, 1):
+        report(i - 1, len(pending), f"OCR ({i}/{len(pending)}): {art.path.name}")
+        result = store.get_ocr(art.key, language) if art.key else None
+        if result is None:
+            try:
+                result = ocr_pdf(art.path, language, tessdata)
+            except Exception:
+                continue  # o artigo fica no grupo «Sem texto»
+            if art.key:
+                store.save_ocr(art.key, language, result)
+        apply_ocr(art, result)
+    if pending:
+        report(len(pending), len(pending), "OCR concluído")
+
+
 def analyse_folder(
     folder: Path,
     online: bool = True,
@@ -40,8 +73,13 @@ def analyse_folder(
     recursive: bool = True,
     progress: Progress | None = None,
     client: CrossRefClient | None = None,
+    store: LocalStore | None = None,
+    ocr_language: str | None = "por+eng",
+    tessdata: Path | None = None,
 ) -> tuple[list[Article], list[Cluster]]:
+    """Analisa uma pasta. ``ocr_language=None`` desliga o OCR."""
     report = progress or (lambda *_: None)
+    store = store or LocalStore(default_cache_dir())
     paths = find_pdfs(folder, recursive)
     total = len(paths)
     if not total:
@@ -51,14 +89,21 @@ def analyse_folder(
     with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
         for i, art in enumerate(pool.map(extract_article, paths), 1):
             articles.append(art)
-            report(i, total * 2 if online else total, f"A ler {art.path.name}")
+            report(i, total, f"A ler {art.path.name}")
+
+    if ocr_language:
+        tessdata = tessdata or find_tessdata()
+        if tessdata is not None:
+            run_ocr(articles, store, ocr_language, tessdata, report)
 
     if online:
         client = client or CrossRefClient(default_cache_dir() / "crossref.json")
-        readable = [a for a in articles if not a.error]
+        readable = [a for a in articles if not a.error and not a.needs_ocr]
         with ThreadPoolExecutor(max_workers=4) as pool:  # o CrossRef pede uso moderado
             for i, _ in enumerate(pool.map(lambda a: enrich(a, client), readable), 1):
-                report(total + i, total * 2, "A obter metadados no CrossRef")
+                report(i, len(readable), "A obter metadados no CrossRef")
+
+    apply_saved_edits(articles, store)
 
     report(1, 1, "A agrupar por tema")
     clusters = cluster_articles(articles, n_clusters=n_clusters)

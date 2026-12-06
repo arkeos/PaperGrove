@@ -9,6 +9,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
@@ -32,8 +33,10 @@ from PySide6.QtWidgets import (
 
 from .. import APP_NAME, __version__
 from ..models import Article, Cluster
-from ..pipeline import analyse_folder
+from ..ocr import find_tessdata, language_choices
+from ..pipeline import analyse_folder, default_cache_dir
 from ..ris import write_ris
+from ..store import LocalStore
 from .models import ArticleFilterModel, ArticleTableModel
 from .preview import PreviewPanel
 
@@ -44,15 +47,18 @@ class AnalysisWorker(QObject):
     finished = Signal(list, list)
     failed = Signal(str)
 
-    def __init__(self, folder: Path, online: bool, n_clusters: int):
+    def __init__(self, folder: Path, online: bool, n_clusters: int, store: LocalStore,
+                 ocr_language: str | None):
         super().__init__()
         self.folder, self.online, self.n_clusters = folder, online, n_clusters
+        self.store, self.ocr_language = store, ocr_language
 
     def run(self) -> None:
         try:
             articles, clusters = analyse_folder(
                 self.folder, online=self.online, n_clusters=self.n_clusters,
-                progress=lambda d, t, m: self.progress.emit(d, t, m))
+                progress=lambda d, t, m: self.progress.emit(d, t, m),
+                store=self.store, ocr_language=self.ocr_language)
             self.finished.emit(articles, clusters)
         except Exception as exc:
             self.failed.emit(str(exc))
@@ -148,11 +154,12 @@ class ThemeWindow(QMainWindow):
 
 # --------------------------------------------------------------------- janela principal
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, store: LocalStore | None = None):
         super().__init__()
         self.setWindowTitle(f"{APP_NAME} {__version__}")
         self.resize(1400, 860)
         self.settings = QSettings("OrganizadorArtigos", "OrganizadorArtigos")
+        self.store = store or LocalStore(default_cache_dir())
         self.folder: Path | None = None
         self.articles: list[Article] = []
         self.clusters: list[Cluster] = []
@@ -185,6 +192,29 @@ class MainWindow(QMainWindow):
         self.online_cb.setToolTip("Procura título, autores, revista e ano pelo DOI do artigo.\n"
                                   "Desative para trabalhar sem internet.")
         tb.addWidget(self.online_cb)
+
+        self.ocr_cb = QCheckBox("OCR")
+        self.ocr_lang = QComboBox()
+        choices = language_choices(find_tessdata())
+        for code, label in choices:
+            self.ocr_lang.addItem(label, code)
+        saved_lang = self.settings.value("ocr_language", "por+eng")
+        self.ocr_lang.setCurrentIndex(max(0, self.ocr_lang.findData(saved_lang)))
+        if choices:
+            self.ocr_cb.setChecked(self.settings.value("ocr", True, type=bool))
+            self.ocr_cb.setToolTip("Reconhece o texto de PDFs digitalizados (sem texto selecionável).\n"
+                                   "Funciona sem internet. Demora alguns segundos por página na\n"
+                                   "primeira análise; depois o resultado fica guardado.")
+        else:
+            self.ocr_cb.setChecked(False)
+            self.ocr_cb.setEnabled(False)
+            self.ocr_cb.setToolTip("OCR indisponível: faltam os ficheiros de idioma (tessdata).")
+        self.ocr_lang.setVisible(bool(choices))
+        self.ocr_lang.setEnabled(self.ocr_cb.isChecked())
+        self.ocr_lang.setToolTip("Idioma dos PDFs digitalizados")
+        self.ocr_cb.toggled.connect(self.ocr_lang.setEnabled)
+        tb.addWidget(self.ocr_cb)
+        tb.addWidget(self.ocr_lang)
         tb.addWidget(QLabel("   Grupos: "))
         self.k_spin = QSpinBox()
         self.k_spin.setRange(0, 30)
@@ -217,7 +247,7 @@ class MainWindow(QMainWindow):
         self.tabs.currentChanged.connect(self._on_tab)
         self.tabs.tabBarDoubleClicked.connect(lambda i: i >= 0 and self.detach(self.tabs.widget(i)))
 
-        self.preview = PreviewPanel()
+        self.preview = PreviewPanel(self.store)
         self.preview.metadata_changed.connect(self._on_metadata_changed)
         self.preview.export_requested.connect(lambda a: self._export([a], a.path.stem))
 
@@ -257,18 +287,24 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(w, "Início")
 
     # ------------------------------------------------------------ análise
+    def open_folder(self, folder: Path) -> None:
+        self.folder = Path(folder)
+        self.settings.setValue("last_folder", str(self.folder))
+        self.start_analysis()
+
     def choose_folder(self) -> None:
         start = self.settings.value("last_folder", str(Path.home()))
         folder = QFileDialog.getExistingDirectory(self, "Escolher pasta com artigos em PDF", start)
         if folder:
-            self.folder = Path(folder)
-            self.settings.setValue("last_folder", folder)
-            self.start_analysis()
+            self.open_folder(Path(folder))
 
     def start_analysis(self) -> None:
         if self.folder is None or self.thread is not None:
             return
         self.settings.setValue("online", self.online_cb.isChecked())
+        if self.ocr_cb.isEnabled():
+            self.settings.setValue("ocr", self.ocr_cb.isChecked())
+            self.settings.setValue("ocr_language", self.ocr_lang.currentData())
         self._set_actions_enabled(False)
         self.open_act.setEnabled(False)
         self.progress.setRange(0, 0)
@@ -276,7 +312,9 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"A analisar {self.folder} …")
 
         self.thread = QThread(self)
-        self.worker = AnalysisWorker(self.folder, self.online_cb.isChecked(), self.k_spin.value())
+        ocr_language = self.ocr_lang.currentData() if self.ocr_cb.isChecked() else None
+        self.worker = AnalysisWorker(self.folder, self.online_cb.isChecked(), self.k_spin.value(),
+                                     self.store, ocr_language)
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
         self.worker.progress.connect(self._on_progress)
@@ -329,7 +367,13 @@ class MainWindow(QMainWindow):
         self._set_actions_enabled(True)
         n_ok = sum(1 for a in articles if a.metadata.source == "crossref")
         n_bad = sum(1 for a in articles if a.error or a.needs_ocr)
+        n_ocr = sum(1 for a in articles if a.ocr_used)
+        n_manual = sum(1 for a in articles if a.metadata.source == "manual")
         msg = f"{len(articles)} artigos em {len(clusters)} grupos · {n_ok} com metadados do CrossRef"
+        if n_ocr:
+            msg += f" · {n_ocr} lido{'s' if n_ocr > 1 else ''} por OCR"
+        if n_manual:
+            msg += f" · {n_manual} com correções guardadas"
         if n_bad:
             msg += f" · {n_bad} sem texto legível"
         self.statusBar().showMessage(msg)

@@ -20,6 +20,8 @@ jobs:
           python-version: "3.12"
       - name: Dependências
         run: python -m pip install -r requirements-dev.txt
+      - name: Ficheiros de idioma do OCR (tessdata)
+        run: python packaging/get_tessdata.py
       - name: Testes
         run: python -m pytest -q
         env:

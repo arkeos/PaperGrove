@@ -23,8 +23,18 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
 7. **Exportação RIS** de todos os artigos, de um grupo ou da seleção. Cada registo inclui
    o caminho do PDF (`L1`), para que o EndNote o anexe.
 
-PDFs digitalizados (sem texto) e ficheiros corrompidos ficam num grupo à parte,
-«Sem texto», em vez de interromperem a análise.
+8. **As correções de metadados ficam guardadas** neste computador
+   (`%LOCALAPPDATA%\OrganizadorArtigos\edicoes.json`) e são reaplicadas sempre que o PDF
+   volta a ser analisado, mesmo que tenha mudado de nome ou de pasta (cada PDF é
+   identificado pelo conteúdo). O botão *Repor* apaga a correção e volta aos metadados automáticos.
+9. **OCR de PDFs digitalizados**, sem internet: o motor Tesseract já vem dentro do PyMuPDF
+   e o instalador inclui os ficheiros de idioma (português, inglês, espanhol, francês e
+   alemão, ~11 MB). São lidas as primeiras 4 páginas de cada PDF sem texto; o resultado
+   fica em cache (`%LOCALAPPDATA%\OrganizadorArtigos\ocr\`), por isso só demora na primeira
+   análise. O idioma escolhe-se na barra de ferramentas.
+
+Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
+à parte, «Sem texto», em vez de interromperem a análise.
 
 ### Importar no EndNote
 
@@ -35,7 +45,8 @@ PDFs digitalizados (sem texto) e ficheiros corrompidos ficam num grupo à parte,
 
 Descarregar `OrganizadorArtigos-Setup-x.y.z.exe` dos artefactos do workflow
 *Organizador de Artigos (Windows)* no separador **Actions** do GitHub e executar.
-O instalador não pede privilégios de administrador.
+O instalador não pede privilégios de administrador. Opcionalmente, acrescenta
+*Organizar com o Organizador de Artigos* ao menu de clique direito das pastas no Explorador.
 
 ## Desenvolvimento
 
@@ -43,8 +54,9 @@ O instalador não pede privilégios de administrador.
 cd pdf-organizer
 python -m venv .venv && .venv\Scripts\activate      # Linux/macOS: source .venv/bin/activate
 pip install -r requirements-dev.txt
+python packaging/get_tessdata.py                   # ficheiros de idioma do OCR (opcional)
 python -m organizador                              # interface gráfica
-python -m organizador --cli C:\Artigos --ris todos.ris   # modo texto
+python -m organizador --cli C:\Artigos --ris todos.ris   # modo texto (--sem-ocr, --ocr-idioma eng)
 pytest -q                                          # testes (a interface corre sem ecrã)
 ```
 
@@ -66,15 +78,18 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/extract.py` | Texto e metadados heurísticos (título pelo tamanho da letra, DOI, ano, resumo, palavras-chave) |
 | `organizador/crossref.py` | Consulta ao CrossRef por DOI ou título, com cache |
 | `organizador/clustering.py` | TF-IDF + LSA + KMeans e rótulos dos grupos |
+| `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
+| `organizador/store.py` | Correções de metadados e cache de OCR guardadas entre sessões |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |
 | `organizador/gui/` | Interface PySide6: janela principal, janelas temáticas, pré-visualização |
-| `packaging/` | PyInstaller, Inno Setup e script de build |
+| `packaging/` | PyInstaller, Inno Setup, script de build, ícone (`make_icon.py`) e `get_tessdata.py` |
 
-## Limitações conhecidas (MVP)
+## Limitações conhecidas
 
-- PDFs digitalizados não são lidos: falta OCR (possível próximo passo, com Tesseract).
+- O OCR lê só as primeiras páginas (chega para o tema e os metadados) e não cria uma
+  cópia pesquisável do PDF. Autores raramente são detetados em PDFs digitalizados sem DOI.
 - Com menos de ~15 artigos os grupos são pouco estáveis; pode fixar-se o número de grupos.
 - Sem DOI, os metadados são estimados e devem ser revistos (a tabela indica a origem:
   *CrossRef ✓*, *heurística* ou *manual*).
-- As edições de metadados ainda não são guardadas entre sessões.
+- As correções ficam guardadas só neste computador (não são sincronizadas).
