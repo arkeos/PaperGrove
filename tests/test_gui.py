@@ -160,3 +160,45 @@ def test_markdown_export_from_window(app, pdf_folder: Path, tmp_path: Path):
     result = win.export_markdown_per_group(folder=tmp_path / "md2")
     assert sum(n for _, n in result) == 12
     win.close()
+
+
+def test_notes_and_duplicates_in_window(app, pdf_folder: Path, tmp_path: Path):
+    import shutil
+    from organizador.store import LocalStore
+
+    shutil.copy(pdf_folder / "ml_1.pdf", pdf_folder / "ml_1 (copia).pdf")
+    store = LocalStore(tmp_path / "dados")
+    win = MainWindow(store=store)
+    win.folder = pdf_folder
+    win._on_finished(*analyse_folder(pdf_folder, online=False, store=store))
+    assert win.dup_btn.isEnabled() and "(1)" in win.dup_btn.text()
+
+    dlg = win.show_duplicates(modal=False)
+    assert dlg.tree.topLevelItemCount() == 1 and dlg.tree.topLevelItem(0).childCount() == 2
+    copy = dlg.tree.topLevelItem(0).child(0).data(0, 0x0100)  # Qt.UserRole
+    dlg.article_requested.emit(copy)
+    assert win.preview.article is copy
+    dlg.close()
+
+    # Nota pessoal: guardada no disco e marcada na tabela.
+    win.preview.tabs.setCurrentIndex(2)
+    win.preview.note_edit.setPlainText("Rever a metodologia")
+    assert win.preview.save_note()
+    assert store.get_note(copy.key) == "Rever a metodologia"
+    assert win.preview.tabs.tabText(2).endswith("✎")
+    panel = next(p for p in win.panels if any(a is copy for a in p.model.articles))
+    titles = [panel.model.data(panel.model.index(r, 0)) for r in range(panel.model.rowCount())]
+    assert any(t.startswith("⧉ ") and t.endswith("✎") for t in titles)
+    win.close()
+
+
+def test_update_available_shows_button(app, monkeypatch):
+    from organizador import updater
+
+    win = MainWindow()
+    info = updater.UpdateInfo(version="9.9.9", notes="", download_url="https://example.org/s.exe", page_url="")
+    win.updates.settings.setValue("updates/skip", "9.9.9")  # sem diálogo (ignorada pelo utilizador)
+    win.updates._on_checked(info, "", False)
+    assert not win.updates.status_btn.isHidden() and "9.9.9" in win.updates.status_btn.text()
+    win.updates.settings.remove("updates/skip")
+    win.close()

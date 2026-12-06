@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 
 from .. import APP_NAME, __version__
 from ..clustering import METHODS
+from ..duplicates import find_duplicates
 from ..i18n import LANGUAGES, language, plural, set_language, tr
 from ..models import Article, Cluster
 from ..ocr import find_tessdata, language_choices
@@ -49,6 +50,8 @@ from ..search import SearchIndex, highlight_terms
 from ..semantic import unavailable_reason as semantic_unavailable_reason
 from ..store import LocalStore
 from .about import AboutDialog
+from .duplicates_dialog import DuplicatesDialog
+from .updates import UpdateController
 from .models import ArticleFilterModel, ArticleTableModel
 from .preview import PreviewPanel
 from .search_panel import SearchResultsPanel
@@ -205,6 +208,10 @@ class MainWindow(QMainWindow):
         self._build_body()
         self._build_statusbar()
         self._show_welcome()
+        self.updates = UpdateController(self, self.settings)
+        self.auto_updates_act.setChecked(self.updates.automatic)
+        self.auto_updates_act.toggled.connect(self.updates.set_automatic)
+        self.updates.check_on_startup()
 
     # ------------------------------------------------------------ construção
     def _build_toolbar(self) -> None:
@@ -234,6 +241,13 @@ class MainWindow(QMainWindow):
             tb.addAction(act)
         tb.addSeparator()
         tb.addWidget(self.export_btn)
+        self.dup_btn = QToolButton()
+        self.dup_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.dup_btn.setToolTip(tr("Artigos repetidos na pasta: o mesmo ficheiro, o mesmo DOI ou o mesmo título"))
+        self.dup_btn.clicked.connect(lambda: self.show_duplicates())
+        self.duplicate_groups: list[list[Article]] = []
+        tb.addWidget(self.dup_btn)
+        self._update_duplicates_button()
 
         # 2.ª linha: opções da análise.
         self.addToolBarBreak()
@@ -315,6 +329,14 @@ class MainWindow(QMainWindow):
         self.about_btn.setText(tr("ⓘ  Sobre"))
         self.about_btn.setToolTip(tr("Sobre a aplicação e estatísticas da IA usada no desenvolvimento (F1)"))
         self.about_btn.clicked.connect(lambda: self.show_about())
+        help_menu = QMenu(self)
+        help_menu.addAction(tr("Sobre o {app}…", app=tr(APP_NAME)), lambda: self.show_about())
+        help_menu.addSeparator()
+        self.check_updates_act = help_menu.addAction(tr("Procurar atualizações…"), lambda: self.updates.check())
+        self.auto_updates_act = help_menu.addAction(tr("Procurar atualizações automaticamente"))
+        self.auto_updates_act.setCheckable(True)
+        self.about_btn.setMenu(help_menu)
+        self.about_btn.setPopupMode(QToolButton.MenuButtonPopup)
         tb2.addWidget(self.about_btn)
         about_act = QAction(self, shortcut=QKeySequence(Qt.Key_F1), triggered=lambda: self.show_about())
         self.addAction(about_act)
@@ -363,6 +385,7 @@ class MainWindow(QMainWindow):
 
         self.preview = PreviewPanel(self.store)
         self.preview.metadata_changed.connect(self._on_metadata_changed)
+        self.preview.note_changed.connect(self._on_note_changed)
         self.preview.export_requested.connect(lambda a: self._export([a], a.path.stem))
         self.preview.markdown_requested.connect(lambda a: self.export_markdown([a], self.group_of(a)))
 
@@ -520,6 +543,8 @@ class MainWindow(QMainWindow):
             self._refresh_group_item(len(self.panels) - 1)
         self.groups.setCurrentRow(0)
         self._set_actions_enabled(True)
+        self.duplicate_groups = find_duplicates(articles)
+        self._update_duplicates_button()
         n_ok = sum(1 for a in articles if a.metadata.source == "crossref")
         n_bad = sum(1 for a in articles if a.error or a.needs_ocr)
         n_ocr = sum(1 for a in articles if a.ocr_used)
@@ -535,6 +560,11 @@ class MainWindow(QMainWindow):
             msg += plural(n_named, " · {n} grupo com nome próprio", " · {n} grupos com nome próprio")
         if n_bad:
             msg += tr(" · {n} sem texto legível", n=n_bad)
+        if self.duplicate_groups:
+            msg += plural(len(self.duplicate_groups), " · {n} artigo repetido", " · {n} artigos repetidos")
+        n_notes = sum(1 for a in articles if a.note)
+        if n_notes:
+            msg += plural(n_notes, " · {n} com nota", " · {n} com notas")
         self.statusBar().showMessage(msg)
         if self.search_mode.currentData() == "text" and self.search.text().strip():
             self.run_text_search()
@@ -665,8 +695,53 @@ class MainWindow(QMainWindow):
             p.set_filter(text)
 
     def _on_metadata_changed(self, article: Article) -> None:
+        # Uma correção (DOI, título) pode criar ou desfazer um duplicado.
+        before = {id(a) for g in self.duplicate_groups for a in g}
+        self.duplicate_groups = find_duplicates(self.articles)
+        after = {id(a) for g in self.duplicate_groups for a in g}
+        changed = [a for a in self.articles if id(a) in before ^ after] + [article]
+        for p in self.panels:
+            for a in changed:
+                p.model.refresh(a)
+        self._update_duplicates_button()
+
+    def _on_note_changed(self, article: Article) -> None:
         for p in self.panels:
             p.model.refresh(article)
+
+    # ------------------------------------------------------------ duplicados
+    def _update_duplicates_button(self) -> None:
+        n = len(self.duplicate_groups)
+        self.dup_btn.setText(tr("⧉  Duplicados ({n})", n=n) if n else tr("⧉  Duplicados"))
+        self.dup_btn.setEnabled(n > 0)
+
+    def show_duplicates(self, modal: bool = True) -> DuplicatesDialog | None:
+        if not self.duplicate_groups:
+            return None
+        dlg = DuplicatesDialog(self.duplicate_groups, self.folder, self)
+        dlg.article_requested.connect(self.select_article)
+        if modal:
+            dlg.exec()
+        return dlg
+
+    def select_article(self, article: Article) -> None:
+        """Mostra o artigo no seu grupo principal e abre-o na pré-visualização."""
+        for panel in self.panels:
+            model = panel.model
+            ids = [id(a) for a in model.articles]
+            if id(article) in ids and id(article) not in model.secondary:
+                self._on_group_row(self.panels.index(panel))
+                if panel not in self.windows:
+                    self.tabs.setCurrentWidget(panel)
+                row = ids.index(id(article))
+                index = panel.proxy.mapFromSource(model.index(row, 0))
+                if not index.isValid() and self.search_mode.currentData() == "meta":
+                    self.search.clear()  # o filtro escondia o artigo
+                    index = panel.proxy.mapFromSource(model.index(row, 0))
+                panel.table.selectRow(index.row())
+                panel.table.scrollTo(index)
+                break
+        self.preview.set_article(article)
 
     # ------------------------------------------------------------ exportação
     def export_all(self) -> None:

@@ -19,7 +19,7 @@ def _split_pages(pages: str) -> tuple[str, str]:
     return (parts[0], parts[1] if len(parts) > 1 else "")
 
 
-def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = "") -> str:
+def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = "", note: str = "") -> str:
     lines: list[tuple[str, str]] = [("TY", meta.ris_type or "JOUR")]
     for author in meta.authors:
         lines.append(("AU", author))
@@ -38,6 +38,9 @@ def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = 
     lines.append(("AB", meta.abstract))
     for kw in meta.keywords:
         lines.append(("KW", kw))
+    if note:
+        # N1 = «Notes» no EndNote: a nota pessoal do investigador.
+        lines.append(("N1", note))
     if group:
         # LB = «Label» no EndNote: permite criar grupos inteligentes pelo tema.
         lines.append(("LB", group))
@@ -54,7 +57,7 @@ GroupOf = Callable[[Article], str]
 
 def articles_to_ris(articles: Iterable[Article], attach_pdf: bool = True, group_of: GroupOf | None = None) -> str:
     return "\r\n".join(
-        metadata_to_ris(a.metadata, a.path if attach_pdf else None, group_of(a) if group_of else "")
+        metadata_to_ris(a.metadata, a.path if attach_pdf else None, group_of(a) if group_of else "", a.note)
         for a in articles if not a.error
     )
 

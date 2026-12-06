@@ -10,6 +10,7 @@ from typing import Callable
 
 from .clustering import cluster_articles
 from .crossref import CrossRefClient, merge
+from .duplicates import find_duplicates
 from .extract import apply_ocr, extract_article, find_pdfs
 from .i18n import tr
 from .models import Article, Cluster
@@ -47,6 +48,7 @@ def apply_saved_edits(articles: list[Article], store: LocalStore) -> int:
         if saved is not None:
             art.metadata = saved
             n += 1
+        art.note = store.get_note(art.key) if art.key else ""
     return n
 
 
@@ -123,6 +125,7 @@ def analyse_folder(
                 report(i, len(readable), tr("A obter metadados no CrossRef"))
 
     apply_saved_edits(articles, store)
+    find_duplicates(articles)
 
     report(1, 1, tr("A agrupar por tema"))
     if method == "semantic" and embedder is None:

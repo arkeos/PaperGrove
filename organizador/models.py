@@ -41,6 +41,9 @@ class Article:
     error: str = ""
     top_terms: list[str] = field(default_factory=list)
     cluster: int = -1
+    note: str = ""  # nota pessoal do investigador (guardada em notas.json)
+    duplicate_reason: str = ""  # preenchido quando o artigo tem duplicados na pasta
+    duplicates: list["Article"] = field(default_factory=list, repr=False, compare=False)
 
     @property
     def display_title(self) -> str:

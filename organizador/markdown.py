@@ -238,6 +238,8 @@ def article_to_markdown(article: Article, group: str = "", full_text: bool = Tru
         parts += ["  \n".join(facts), ""]
     if m.abstract:
         parts += [f"## {tr('Resumo')}", "", m.abstract, ""]
+    if article.note:
+        parts += [f"## {tr('Notas pessoais')}", "", article.note.strip(), ""]
     if full_text:
         parts += ["---", "", f"## {tr('Texto integral')}", ""]
         if article.ocr_used:

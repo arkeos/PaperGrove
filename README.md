@@ -73,7 +73,22 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     palavras-chave, grupo… já com as correções), resumo e texto integral: parágrafos
     reconstruídos, hifenização desfeita, secções detetadas pelo tamanho da letra, cabeçalhos,
     rodapés e números de página removidos, e marcas `<!-- p. N -->` no início de cada página.
-    Tabelas, figuras e fórmulas não são convertidas.
+    Tabelas, figuras e fórmulas não são convertidas. Artigos a duas colunas são lidos pela
+    ordem certa (coluna esquerda inteira, depois a direita).
+16. **Notas pessoais:** separador *Notas* na pré-visualização. Gravadas automaticamente
+    (`notas.json`), marcadas com ✎ na tabela, incluídas no filtro, no RIS (campo `N1`, *Notes*
+    no EndNote) e no `.md` (secção *Notas pessoais*).
+17. **Duplicados:** botão *⧉ Duplicados* quando a pasta tem artigos repetidos: o mesmo ficheiro
+    (mesmo com outro nome ou noutra subpasta), o mesmo DOI, ou o mesmo título no mesmo ano
+    (versão do editor e preprint). Marcados com ⧉ na tabela; a janela mostra onde está cada
+    cópia. Nada é apagado pela app.
+18. **Atualizações automáticas:** uma vez por dia a app pergunta ao GitHub (Releases) se há uma
+    versão mais nova; se houver, mostra as novidades e *Instalar agora* descarrega o instalador,
+    confirma o SHA-256 e instala em silêncio, voltando a abrir a app. Pode desligar-se em
+    *ⓘ Sobre ▸ Procurar atualizações automaticamente*. Para publicar uma versão:
+    `git tag organizador-v0.8.0 && git push origin organizador-v0.8.0` (o workflow compila e
+    cria a versão com o instalador). **Requer que as versões sejam públicas**: com o repositório
+    privado, a app não as consegue ver e simplesmente não encontra atualizações.
 
 Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
 à parte, «Sem texto», em vez de interromperem a análise.
@@ -123,12 +138,14 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/clustering.py` | Os três métodos de agrupamento e os rótulos dos grupos |
 | `organizador/semantic.py` | Embeddings multilingues offline (onnxruntime + tokenizers) |
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
-| `organizador/store.py` | Correções de metadados e cache de OCR guardadas entre sessões |
+| `organizador/store.py` | Correções de metadados, notas, nomes de grupos e cache de OCR guardados entre sessões |
 | `organizador/search.py` | Pesquisa no texto integral (sem acentos/maiúsculas, excertos por página) |
 | `organizador/gui/about.py` | Janela «Sobre» e estatísticas da IA no desenvolvimento |
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
 | `organizador/markdown.py` | Conversão de artigos para Markdown |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
+| `organizador/duplicates.py` | Deteção de artigos repetidos (ficheiro, DOI, título) |
+| `organizador/updater.py` | Procura, descarga e verificação de versões novas (GitHub Releases) |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |
 | `organizador/gui/` | Interface PySide6: janela principal, janelas temáticas, pré-visualização |
 | `packaging/` | PyInstaller, Inno Setup, script de build, ícone (`make_icon.py`) e `get_tessdata.py` |

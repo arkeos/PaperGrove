@@ -2,6 +2,7 @@
 
 - ``edicoes.json``: metadados corrigidos à mão (sobrepõem-se aos do PDF e do CrossRef);
 - ``grupos.json``: nomes dados à mão aos grupos temáticos;
+- ``notas.json``: notas pessoais sobre cada artigo;
 - ``ocr/<chave>.json``: texto obtido por OCR (o OCR é lento, só se faz uma vez por PDF).
 
 Cada PDF é identificado por uma impressão digital do conteúdo (tamanho + início + fim
@@ -76,6 +77,8 @@ class LocalStore:
         self._lock = threading.Lock()
         self._edits: dict[str, dict] = _read_json(self.edits_file, {})
         self._groups: list[dict] = _read_json(self.groups_file, [])
+        self.notes_file = self.folder / "notas.json"
+        self._notes: dict[str, dict] = _read_json(self.notes_file, {})
 
     # ------------------------------------------------------------ edições manuais
     def get_edit(self, key: str) -> Metadata | None:
@@ -157,6 +160,33 @@ class LocalStore:
                 result[ci] = self._groups[gi]["nome"]
                 used.add(gi)
         return result
+
+    # ------------------------------------------------------------ notas pessoais
+    def get_note(self, key: str) -> str:
+        entry = self._notes.get(key)
+        return entry.get("nota", "") if isinstance(entry, dict) else ""
+
+    def save_note(self, key: str, text: str, path: Path | None = None) -> bool:
+        """Guarda a nota de um artigo (texto vazio apaga-a). Devolve False se o disco falhar."""
+        if not key:
+            return False
+        text = text.strip()
+        with self._lock:
+            if not text and key not in self._notes:
+                return True
+            if text:
+                self._notes[key] = {"nota": text, "ficheiro": str(path) if path else "",
+                                    "guardado": datetime.now().isoformat(timespec="seconds")}
+            else:
+                self._notes.pop(key, None)
+            try:
+                _write_json_atomic(self.notes_file, self._notes)
+                return True
+            except OSError:
+                return False
+
+    def note_count(self) -> int:
+        return len(self._notes)
 
     # ------------------------------------------------------------ cache de OCR
     def _ocr_file(self, key: str, language: str) -> Path:
