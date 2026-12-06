@@ -83,3 +83,24 @@ def test_markdown_cancel(pdf_folder: Path, tmp_path: Path):
     articles, _ = analyse_folder(pdf_folder, online=False, store=LocalStore(tmp_path / "d"))
     files = write_markdown(articles, tmp_path / "md", progress=lambda d, t, m: d < 3)
     assert len(files) == 3
+
+
+def test_two_columns_are_read_left_then_right(tmp_path):
+    import re
+    import fitz
+    from organizador.markdown import pdf_to_markdown_body
+
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    y = 80
+    for i in range(4):
+        page.insert_htmlbox(fitz.Rect(50, y, 290, y + 110), f"<p style='font-size:10pt'>ESQ{i} " + "coluna esquerda " * 15 + "</p>")
+        y += 120
+    y = 140
+    for i in range(3):
+        page.insert_htmlbox(fitz.Rect(305, y, 545, y + 110), f"<p style='font-size:10pt'>DIR{i} " + "coluna direita " * 15 + "</p>")
+        y += 120
+    path = tmp_path / "colunas.pdf"
+    doc.save(path)
+    order = re.findall(r"(ESQ\d|DIR\d)", pdf_to_markdown_body(path, max_pages=1, title=""))
+    assert order == ["ESQ0", "ESQ1", "ESQ2", "ESQ3", "DIR0", "DIR1", "DIR2"]

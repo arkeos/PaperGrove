@@ -66,32 +66,63 @@ def _normalise_space(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+def span_text(span: dict) -> str:
+    """Texto de um fragmento, venha de get_text("dict") ou de get_text("rawdict")."""
+    if "text" in span:
+        return span["text"]
+    return "".join(c.get("c", "") for c in span.get("chars", []))
+
+
+def _letter_spaced(text: str) -> bool:
+    """«T h e  M e t r o p o l i s»: títulos com letras espaçadas."""
+    tokens = text.split()
+    return len(tokens) >= 5 and sum(len(t) == 1 for t in tokens) / len(tokens) >= 0.7
+
+
+def _respace(spans: list[dict]) -> str:
+    """Recompõe as palavras de uma linha espaçada a partir da posição de cada letra."""
+    chars = [c for s in spans for c in s.get("chars", []) if c.get("c", "").strip()]
+    if len(chars) < 2:
+        return ""
+    gaps = [b["bbox"][0] - a["bbox"][2] for a, b in zip(chars, chars[1:])]
+    base = sorted(gaps)[len(gaps) // 2]
+    out = chars[0]["c"]
+    for gap, ch in zip(gaps, chars[1:]):
+        if gap > max(2 * base, base + 1.5) or gap < -5:  # salto grande ou mudança de linha
+            out += " "
+        out += ch["c"]
+    return out
+
+
 def _join_spans(spans: list[dict]) -> str:
     """Junta os fragmentos de uma linha; o OCR devolve palavras soltas, sem espaços entre elas."""
     out = ""
     prev = None
     for span in spans:
-        t = span["text"]
+        t = span_text(span)
         if prev is not None and not out.endswith(" ") and not t.startswith(" "):
             gap = span["bbox"][0] - prev["bbox"][2]
             if gap > 0.15 * max(span.get("size", 10), 1):
                 out += " "
         out += t
         prev = span
-    return _normalise_space(out)
+    out = _normalise_space(out)
+    if _letter_spaced(out):
+        out = _normalise_space(_respace(spans)) or out
+    return out
 
 
 def title_from_layout(page: "fitz.Page", textpage=None) -> str:
     """O título é normalmente o texto de maior tamanho na metade superior da 1.ª página."""
     try:
-        data = page.get_text("dict", textpage=textpage)
+        data = page.get_text("rawdict", textpage=textpage)
     except Exception:
         return ""
     height = page.rect.height or 1
     lines: list[tuple[float, float, str]] = []  # (tamanho, y, texto)
     for block in data.get("blocks", []):
         for line in block.get("lines", []):
-            spans = [s for s in line.get("spans", []) if s.get("text", "").strip()]
+            spans = [s for s in line.get("spans", []) if span_text(s).strip()]
             if not spans:
                 continue
             text = _join_spans(spans)
@@ -144,6 +175,13 @@ def heuristic_metadata(doc: "fitz.Document", text: str) -> Metadata:
     return metadata_from_text(doc.metadata or {}, first_page_text, text, layout_title)
 
 
+_JUNK_PDF_TITLE = re.compile(
+    r"\.(docx?|odt|rtf|pdf|tex|dvi|indd|qxd)$|^untitled|microsoft word|sans titre|sem t[íi]tulo|sin t[íi]tulo"
+    r"|^(document|documento|doc)\s*\d*$|^document\s*\d+\b",
+    re.I,
+)
+
+
 def metadata_from_text(info: dict, first_page_text: str, text: str, layout_title: str = "") -> Metadata:
     """Metadados a partir do texto (extraído do PDF ou obtido por OCR)."""
     meta = Metadata(source="heurística")
@@ -152,9 +190,9 @@ def metadata_from_text(info: dict, first_page_text: str, text: str, layout_title
     if meta.doi:
         meta.url = f"https://doi.org/{meta.doi}"
 
-    pdf_title = _normalise_space(info.get("title") or "")
-    # O título dos metadados do PDF é muitas vezes lixo ("Microsoft Word - doc1.docx").
-    if pdf_title and len(pdf_title) > 15 and not re.search(r"\.(docx?|pdf|tex|dvi)$|^untitled|microsoft word", pdf_title, re.I):
+    pdf_title = _normalise_space(info.get("title") or "").strip(" :;,.-–—|")
+    # O título dos metadados do PDF é muitas vezes lixo ("Microsoft Word - doc1.docx", "Document 1 sans titre").
+    if pdf_title and len(pdf_title) > 15 and not _JUNK_PDF_TITLE.search(pdf_title):
         meta.title = pdf_title
     else:
         meta.title = layout_title
