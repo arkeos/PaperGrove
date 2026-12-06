@@ -86,7 +86,7 @@ def test_semantic_unavailable_without_model(tmp_path: Path, monkeypatch):
 def test_real_semantic_model_if_installed(pdf_folder: Path, tmp_path: Path):
     """Corre no CI do Windows, onde o modelo real é descarregado antes dos testes."""
     from organizador import semantic
-    if semantic.find_model() is None or semantic.find_model().stat().st_size == 0:
+    if semantic.find_model() is None:
         pytest.skip("modelo semântico real não instalado (python packaging/get_model.py)")
     emb = semantic.Embedder()
     v = emb.embed(["Alterações climáticas e subida do nível do mar",

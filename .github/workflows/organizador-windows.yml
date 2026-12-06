@@ -25,7 +25,7 @@ jobs:
       - name: Modelo semântico (multilingual-e5-small)
         run: python packaging/get_model.py
       - name: Testes
-        run: python -m pytest -q
+        run: python -m pytest -q -rs
         env:
           QT_QPA_PLATFORM: offscreen
       - name: Executável (PyInstaller)
