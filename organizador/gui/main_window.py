@@ -5,8 +5,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, QSettings, QThread, QTimer, Qt, Signal
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtCore import QObject, QProcess, QSettings, QThread, QTimer, Qt, QUrl, Signal
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QProgressBar,
+    QProgressDialog,
     QPushButton,
     QSizePolicy,
     QSpinBox,
@@ -42,6 +43,7 @@ from ..i18n import LANGUAGES, language, plural, set_language, tr
 from ..models import Article, Cluster
 from ..ocr import find_tessdata, language_choices
 from ..pipeline import analyse_folder, default_cache_dir
+from ..markdown import write_markdown, write_markdown_per_group
 from ..ris import safe_filename, write_ris, write_ris_per_group
 from ..search import SearchIndex, highlight_terms
 from ..semantic import unavailable_reason as semantic_unavailable_reason
@@ -86,6 +88,7 @@ class ThemePanel(QWidget):
     detach_requested = Signal(object)  # ThemePanel
     export_requested = Signal(list, str)  # artigos, nome sugerido
     rename_requested = Signal(object)  # ThemePanel
+    markdown_requested = Signal(list, str)  # artigos, nome do grupo
 
     def __init__(self, cluster: Cluster, parent=None):
         super().__init__(parent)
@@ -104,6 +107,10 @@ class ThemePanel(QWidget):
         rename_btn = QPushButton(tr("Renomear…"))
         rename_btn.setToolTip(tr("Dar um nome próprio a este grupo (fica guardado). Atalho: F2"))
         rename_btn.clicked.connect(lambda: self.rename_requested.emit(self))
+        md_btn = QPushButton(tr("Markdown (.md)"))
+        md_btn.setToolTip(tr("Converter para Markdown os artigos selecionados (ou o grupo todo, se não houver seleção)"))
+        md_btn.clicked.connect(
+            lambda: self.markdown_requested.emit(self.selected_articles() or cluster.all_articles, cluster.label))
         sel_btn = QPushButton(tr("Exportar seleção"))
         sel_btn.clicked.connect(self._export_selection)
         top = QHBoxLayout()
@@ -111,6 +118,7 @@ class ThemePanel(QWidget):
         top.addWidget(rename_btn)
         top.addWidget(sel_btn)
         top.addWidget(group_btn)
+        top.addWidget(md_btn)
         top.addWidget(self.detach_btn)
 
         self.model = ArticleTableModel(cluster.all_articles, self, secondary=cluster.secondary)
@@ -206,13 +214,17 @@ class MainWindow(QMainWindow):
 
         self.open_act = QAction(tr("📂  Abrir pasta…"), self, shortcut=QKeySequence.Open, triggered=self.choose_folder)
         self.reload_act = QAction(tr("⟳  Reanalisar"), self, shortcut=QKeySequence.Refresh, triggered=self.start_analysis)
-        self.export_all_act = QAction(tr("Tudo num só ficheiro…"), self, triggered=self.export_all)
-        self.export_groups_act = QAction(tr("Um ficheiro por grupo…"), self, triggered=self.export_per_group)
+        self.export_all_act = QAction(tr("RIS: tudo num só ficheiro…"), self, triggered=self.export_all)
+        self.export_groups_act = QAction(tr("RIS: um ficheiro por grupo…"), self, triggered=self.export_per_group)
+        self.export_md_act = QAction(tr("Markdown (.md): todos os artigos, uma pasta por grupo…"), self,
+                                     triggered=lambda: self.export_markdown_per_group())
         export_menu = QMenu(self)
         export_menu.addAction(self.export_all_act)
         export_menu.addAction(self.export_groups_act)
+        export_menu.addSeparator()
+        export_menu.addAction(self.export_md_act)
         self.export_btn = QToolButton()
-        self.export_btn.setText(tr("⇩  Exportar RIS"))
+        self.export_btn.setText(tr("⇩  Exportar"))
         self.export_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.export_btn.setPopupMode(QToolButton.InstantPopup)
         self.export_btn.setMenu(export_menu)
@@ -295,6 +307,8 @@ class MainWindow(QMainWindow):
             self.lang_combo.addItem(f"🌐  {name}", code)
         self.lang_combo.setCurrentIndex(max(0, self.lang_combo.findData(language())))
         self.lang_combo.setToolTip(tr("Idioma da aplicação"))
+        self.lang_combo.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        self.lang_combo.setMinimumContentsLength(10)
         self.lang_combo.currentIndexChanged.connect(self._on_language_changed)
         tb2.addWidget(self.lang_combo)
         self.about_btn = QToolButton()
@@ -350,6 +364,7 @@ class MainWindow(QMainWindow):
         self.preview = PreviewPanel(self.store)
         self.preview.metadata_changed.connect(self._on_metadata_changed)
         self.preview.export_requested.connect(lambda a: self._export([a], a.path.stem))
+        self.preview.markdown_requested.connect(lambda a: self.export_markdown([a], self.group_of(a)))
 
         split = QSplitter(Qt.Horizontal)
         split.addWidget(self.groups)
@@ -496,6 +511,7 @@ class MainWindow(QMainWindow):
             panel.detach_requested.connect(self.detach)
             panel.export_requested.connect(self._export)
             panel.rename_requested.connect(self.rename_group)
+            panel.markdown_requested.connect(lambda arts, label: self.export_markdown(arts, label))
             panel.set_filter(self.search.text())
             self.panels.append(panel)
             self.tabs.addTab(panel, self._tab_text(panel))
@@ -690,6 +706,83 @@ class MainWindow(QMainWindow):
                    "Import › File…, com «Reference Manager (RIS)»).", n=len(written), folder=folder, lines=lines))
         return written
 
+    # ------------------------------------------------------------ Markdown
+    def _progress_dialog(self, title: str):
+        dlg = QProgressDialog(title, tr("Cancelar"), 0, 0, self)
+        dlg.setWindowTitle(tr(APP_NAME))
+        dlg.setWindowModality(Qt.WindowModal)
+        dlg.setMinimumDuration(400)
+
+        def step(done: int, total: int, name: str) -> bool:
+            dlg.setMaximum(total)
+            dlg.setValue(done)
+            if name:
+                dlg.setLabelText(f"{title}\n{name}")
+            QApplication.processEvents()
+            return not dlg.wasCanceled()
+        return dlg, step
+
+    def _choose_md_folder(self) -> Path | None:
+        start = self.settings.value("md_folder", str(self.folder or Path.home()))
+        chosen = QFileDialog.getExistingDirectory(self, tr("Pasta para os ficheiros Markdown"), start)
+        if not chosen:
+            return None
+        self.settings.setValue("md_folder", chosen)
+        return Path(chosen)
+
+    def export_markdown(self, articles: list[Article], group: str = "", folder: Path | None = None) -> list[Path]:
+        """Converte artigos para .md (um ficheiro por artigo). Sem ``folder`` pergunta a pasta."""
+        if not articles:
+            return []
+        interactive = folder is None
+        folder = folder or self._choose_md_folder()
+        if folder is None:
+            return []
+        dlg, step = self._progress_dialog(tr("A converter para Markdown…")) if interactive else (None, None)
+        try:
+            files = write_markdown(articles, folder, group_of=lambda a: self.group_of(a) or group, progress=step)
+        except OSError as exc:
+            if interactive:
+                QMessageBox.critical(self, tr(APP_NAME), tr("Não foi possível escrever os ficheiros:\n{error}", error=exc))
+            return []
+        finally:
+            if dlg:
+                dlg.close()
+        if interactive:
+            self._markdown_done(len(files), folder)
+        return files
+
+    def export_markdown_per_group(self, folder: Path | None = None) -> list:
+        if not self.clusters:
+            return []
+        interactive = folder is None
+        folder = folder or self._choose_md_folder()
+        if folder is None:
+            return []
+        dlg, step = self._progress_dialog(tr("A converter para Markdown…")) if interactive else (None, None)
+        try:
+            result = write_markdown_per_group(self.clusters, folder, progress=step)
+        except OSError as exc:
+            if interactive:
+                QMessageBox.critical(self, tr(APP_NAME), tr("Não foi possível escrever os ficheiros:\n{error}", error=exc))
+            return []
+        finally:
+            if dlg:
+                dlg.close()
+        if interactive:
+            self._markdown_done(sum(n for _, n in result), folder)
+        return result
+
+    def _markdown_done(self, n: int, folder: Path) -> None:
+        box = QMessageBox(QMessageBox.Information, tr(APP_NAME),
+                          tr("{n} ficheiro(s) Markdown criados em:\n{folder}\n\nCada ficheiro tem os metadados "
+                             "(com as suas correções) num cabeçalho YAML, o resumo e o texto integral do artigo.",
+                             n=n, folder=folder), QMessageBox.Ok, self)
+        open_btn = box.addButton(tr("Abrir pasta"), QMessageBox.ActionRole)
+        box.exec()
+        if box.clickedButton() is open_btn:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
     def _export(self, articles: list[Article], suggested: str) -> None:
         if not articles:
             return
@@ -709,7 +802,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, tr(APP_NAME), msg)
 
     def _set_actions_enabled(self, on: bool) -> None:
-        for act in (self.reload_act, self.export_all_act, self.export_groups_act):
+        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_md_act):
             act.setEnabled(on)
         self.export_btn.setEnabled(on)
 

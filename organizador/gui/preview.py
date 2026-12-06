@@ -51,6 +51,7 @@ class PreviewPanel(QWidget):
 
     metadata_changed = Signal(object)  # Article
     export_requested = Signal(object)  # Article
+    markdown_requested = Signal(object)  # Article
 
     def __init__(self, store: LocalStore | None = None, parent=None):
         super().__init__(parent)
@@ -72,6 +73,9 @@ class PreviewPanel(QWidget):
         self.zoom_out = QToolButton(text="−")
         self.zoom_in = QToolButton(text="+")
         self.open_btn = QPushButton(tr("Abrir PDF"))
+        self.md_btn = QPushButton(tr("⇩ .md"))
+        self.md_btn.setToolTip(tr("Converter este artigo para Markdown (.md)"))
+        self.md_btn.clicked.connect(lambda: self.article and self.markdown_requested.emit(self.article))
         for w, slot in ((self.prev_btn, lambda: self.go(-1)), (self.next_btn, lambda: self.go(1)),
                         (self.zoom_out, lambda: self.set_zoom(self.zoom / 1.2)),
                         (self.zoom_in, lambda: self.set_zoom(self.zoom * 1.2)),
@@ -85,6 +89,7 @@ class PreviewPanel(QWidget):
         nav.addWidget(self.zoom_out)
         nav.addWidget(self.zoom_in)
         nav.addWidget(self.open_btn)
+        nav.addWidget(self.md_btn)
 
         self.view = PageView()
 
@@ -183,7 +188,7 @@ class PreviewPanel(QWidget):
         self.article = article
         self.page_no = 0
         enabled = article is not None
-        for w in (self.prev_btn, self.next_btn, self.zoom_in, self.zoom_out, self.open_btn,
+        for w in (self.prev_btn, self.next_btn, self.zoom_in, self.zoom_out, self.open_btn, self.md_btn,
                   self.save_btn, self.ris_btn):
             w.setEnabled(enabled)
         if article is None:

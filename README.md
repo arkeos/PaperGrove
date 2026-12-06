@@ -67,6 +67,14 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     instalador é criado (`packaging/dev_stats.py`); a app não usa a internet para as mostrar.
     Tokens, custo e duração das conversas não ficam no repositório e por isso não aparecem.
 
+15. **Converter para Markdown (.md):** *Exportar › Markdown* (todos os artigos, uma pasta por
+    grupo), o botão *Markdown (.md)* de cada grupo (seleção ou grupo todo) ou *⇩ .md* na
+    pré-visualização. Um ficheiro por artigo com cabeçalho YAML (título, autores, ano, DOI,
+    palavras-chave, grupo… já com as correções), resumo e texto integral: parágrafos
+    reconstruídos, hifenização desfeita, secções detetadas pelo tamanho da letra, cabeçalhos,
+    rodapés e números de página removidos, e marcas `<!-- p. N -->` no início de cada página.
+    Tabelas, figuras e fórmulas não são convertidas.
+
 Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
 à parte, «Sem texto», em vez de interromperem a análise.
 
@@ -119,6 +127,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/search.py` | Pesquisa no texto integral (sem acentos/maiúsculas, excertos por página) |
 | `organizador/gui/about.py` | Janela «Sobre» e estatísticas da IA no desenvolvimento |
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
+| `organizador/markdown.py` | Conversão de artigos para Markdown |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |
 | `organizador/gui/` | Interface PySide6: janela principal, janelas temáticas, pré-visualização |

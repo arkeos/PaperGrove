@@ -39,9 +39,6 @@ EN: dict[str, str] = {
     # --- barra de ferramentas
     "📂  Abrir pasta…": "📂  Open folder…",
     "⟳  Reanalisar": "⟳  Re-analyse",
-    "Tudo num só ficheiro…": "Everything in one file…",
-    "Um ficheiro por grupo…": "One file per group…",
-    "⇩  Exportar RIS": "⇩  Export RIS",
     "Renomear grupo": "Rename group",
     "Online (CrossRef)": "Online (CrossRef)",
     "Procura título, autores, revista e ano pelo DOI do artigo.\nDesative para trabalhar sem internet.":
@@ -304,4 +301,27 @@ EN: dict[str, str] = {
     "(idiomas do OCR)": "(OCR languages)",
     "(modelo semântico)": "(semantic model)",
     "metadados bibliográficos (online)": "bibliographic metadata (online)",
+    # --- Markdown
+    "RIS: tudo num só ficheiro…": "RIS: everything in one file…",
+    "RIS: um ficheiro por grupo…": "RIS: one file per group…",
+    "Markdown (.md): todos os artigos, uma pasta por grupo…": "Markdown (.md): all articles, one folder per group…",
+    "⇩  Exportar": "⇩  Export",
+    "Markdown (.md)": "Markdown (.md)",
+    "Converter para Markdown os artigos selecionados (ou o grupo todo, se não houver seleção)":
+        "Convert the selected articles to Markdown (or the whole group if nothing is selected)",
+    "⇩ .md": "⇩ .md",
+    "Converter este artigo para Markdown (.md)": "Convert this article to Markdown (.md)",
+    "Cancelar": "Cancel",
+    "Pasta para os ficheiros Markdown": "Folder for the Markdown files",
+    "A converter para Markdown…": "Converting to Markdown…",
+    "{n} ficheiro(s) Markdown criados em:\n{folder}\n\nCada ficheiro tem os metadados (com as suas correções) num "
+    "cabeçalho YAML, o resumo e o texto integral do artigo.":
+        "{n} Markdown file(s) created in:\n{folder}\n\nEach file has the metadata (with your corrections) in a YAML "
+        "header, the abstract and the article's full text.",
+    "Abrir pasta": "Open folder",
+    "Texto integral": "Full text",
+    "Texto obtido por OCR das primeiras {n} páginas (PDF digitalizado).":
+        "Text obtained by OCR from the first {n} pages (scanned PDF).",
+    "Sem texto extraível (PDF digitalizado sem OCR ou ilegível).":
+        "No extractable text (scanned PDF without OCR, or unreadable).",
 }

@@ -1,23 +1,23 @@
 {
- "generated": "2026-12-06T20:56:38+00:00",
+ "generated": "2026-12-06T21:42:32+00:00",
  "scope": [
   "pdf-organizer",
   ".github/workflows/organizador-windows.yml"
  ],
- "commits_total": 6,
- "commits_ai": 6,
+ "commits_total": 8,
+ "commits_ai": 8,
  "commits_human": 0,
  "models": {
-  "Claude Opus 5.5": 6
+  "Claude Opus 5.5": 8
  },
  "sessions": 2,
  "first_ai": "2026-12-04T12:36:12+00:00",
- "last_ai": "2026-12-06T14:23:59+00:00",
+ "last_ai": "2026-12-06T21:03:16+00:00",
  "active_days": 2,
- "lines_added_ai": 4781,
- "lines_removed_ai": 319,
- "lines_added_total": 4781,
- "lines_removed_total": 319,
+ "lines_added_ai": 5424,
+ "lines_removed_ai": 321,
+ "lines_added_total": 5424,
+ "lines_removed_total": 321,
  "versions": [
   {
    "version": "0.1.0",
@@ -48,6 +48,12 @@
    "date": "2026-12-06",
    "subject": "Organizador 0.5.0: interface em português ou inglês",
    "ai": true
+  },
+  {
+   "version": "0.6.0",
+   "date": "2026-12-06",
+   "subject": "Organizador 0.6.0: janela Sobre com estatísticas da IA usada no desenvolvimento",
+   "ai": true
   }
  ],
  "pull_requests": {
@@ -57,7 +63,7 @@
   "list": [
    {
     "number": 2,
-    "title": "Organizador 0.5.0: correções, OCR, ícone, grupos, RIS por grupo, pesquisa, 3 métodos e interface em inglês",
+    "title": "Organizador 0.6.0: correções, OCR, grupos, RIS por grupo, pesquisa, 3 métodos, inglês e estatísticas da IA",
     "state": "open",
     "merged": false,
     "by_ai": true
@@ -72,9 +78,9 @@
   ]
  },
  "code": {
-  "python_files": 23,
-  "python_lines": 3274,
-  "test_functions": 40
+  "python_files": 24,
+  "python_lines": 3663,
+  "test_functions": 45
  },
  "commits": [
   {
@@ -124,6 +130,22 @@
    "model": "Claude Opus 5.5",
    "added": 567,
    "removed": 152
+  },
+  {
+   "sha": "1925036",
+   "date": "2026-12-06T20:56:46+00:00",
+   "subject": "Organizador 0.6.0: janela Sobre com estatísticas da IA usada no desenvolvimento",
+   "model": "Claude Opus 5.5",
+   "added": 639,
+   "removed": 2
+  },
+  {
+   "sha": "5d95250",
+   "date": "2026-12-06T21:03:16+00:00",
+   "subject": "Workflow: permissão de leitura de pull requests para as estatísticas",
+   "model": "Claude Opus 5.5",
+   "added": 4,
+   "removed": 0
   }
  ]
 }

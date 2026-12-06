@@ -145,3 +145,18 @@ def test_grouping_method_selector(app, pdf_folder: Path, tmp_path: Path, monkeyp
     assert "+ 1" in win.tabs.tabText(0)
     assert win.group_of(extra) == clusters[1].label  # o tema principal continua a ser o outro
     win.close()
+
+
+def test_markdown_export_from_window(app, pdf_folder: Path, tmp_path: Path):
+    from organizador.store import LocalStore
+
+    store = LocalStore(tmp_path / "d")
+    win = MainWindow(store=store)
+    win._on_finished(*analyse_folder(pdf_folder, online=False, store=store))
+    panel = win.panels[0]
+    files = win.export_markdown(panel.cluster.all_articles, panel.cluster.label, folder=tmp_path / "md")
+    assert len(files) == len(panel.cluster.articles)
+    assert f'group: "{panel.cluster.label}"' in files[0].read_text(encoding="utf-8")
+    result = win.export_markdown_per_group(folder=tmp_path / "md2")
+    assert sum(n for _, n in result) == 12
+    win.close()
