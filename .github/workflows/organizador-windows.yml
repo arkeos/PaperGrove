@@ -2,7 +2,11 @@ name: Organizador de Artigos (Windows)
 
 on:
   push:
+    branches: ["**"]  # com «tags» definido, sem isto deixava de correr nas branches
     paths: ["pdf-organizer/**", ".github/workflows/organizador-windows.yml"]
+    # Uma etiqueta «organizador-vX.Y.Z» publica a versão (GitHub Releases), que a app instalada
+    # encontra pela procura automática de atualizações.
+    tags: ["organizador-v*"]
   pull_request:
     paths: ["pdf-organizer/**", ".github/workflows/organizador-windows.yml"]
   workflow_dispatch:
@@ -50,3 +54,25 @@ jobs:
         with:
           name: OrganizadorArtigos-Setup
           path: pdf-organizer/dist/installer/*.exe
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/organizador-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # só este passo pode criar a versão publicada
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OrganizadorArtigos-Setup
+          path: installer
+      - name: Publicar versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#organizador-v}"
+          exe=$(ls installer/*.exe)
+          case "$exe" in *"$version"*) ;; *) echo "A etiqueta $TAG não corresponde a $exe"; exit 1;; esac
+          gh release create "$TAG" "$exe" --repo "${{ github.repository }}" \
+            --title "Organizador de Artigos $version" --generate-notes --latest

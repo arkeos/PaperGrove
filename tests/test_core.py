@@ -139,3 +139,20 @@ def test_pipeline_with_crossref(pdf_folder: Path, tmp_path: Path):
     out = tmp_path / "todos.ris"
     assert write_ris(articles, out) == 12
     assert out.read_text(encoding="utf-8").count("ER  - ") == 12
+
+
+def test_letter_spaced_title_is_rejoined(tmp_path):
+    import fitz
+    from organizador.extract import title_from_layout
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((72, 100), "A   N e w   M o d e l   o f   S o i l   E r o s i o n", fontsize=20)
+    page.insert_text((72, 200), "Body text of the article goes here, in a smaller font.", fontsize=10)
+    assert title_from_layout(page) == "A New Model of Soil Erosion"
+
+
+def test_placeholder_pdf_titles_are_ignored():
+    from organizador.extract import metadata_from_text
+    for junk in (": Document 1 sans titre", "Microsoft Word - artigo_final.docx", "Documento sem título"):
+        meta = metadata_from_text({"title": junk}, "", "", "Título verdadeiro do artigo científico")
+        assert meta.title == "Título verdadeiro do artigo científico", junk

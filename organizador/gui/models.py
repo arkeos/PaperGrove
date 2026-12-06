@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt
 
+from ..duplicates import reason_text
 from ..i18n import tr
 from ..models import Article
 
@@ -47,7 +48,8 @@ class ArticleTableModel(QAbstractTableModel):
             return art
         if role == Qt.DisplayRole:
             if col == 0:
-                return ("↪ " if id(art) in self.secondary else "") + art.display_title
+                marks = ("↪ " if id(art) in self.secondary else "") + ("⧉ " if art.duplicates else "")
+                return marks + art.display_title + ("  ✎" if art.note else "")
             if col == 1:
                 return _authors_short(art)
             if col == 2:
@@ -71,10 +73,16 @@ class ArticleTableModel(QAbstractTableModel):
                 parts.append(tr("Termos: {terms}", terms=", ".join(art.top_terms)))
             if m.doi:
                 parts.append("DOI: " + m.doi)
+            if art.duplicates:
+                parts.append(tr("Duplicado ({reason}) de: {files}", reason=reason_text(art.duplicate_reason),
+                                files=", ".join(d.path.name for d in art.duplicates)))
+            if art.note:
+                note = art.note if len(art.note) <= 300 else art.note[:300] + "…"
+                parts.append(tr("Nota: {note}", note=note))
             return "\n".join(parts)
         if role == Qt.UserRole:  # texto pesquisável pelo filtro
             return " ".join([art.display_title, " ".join(m.authors), m.journal, m.year, " ".join(m.keywords),
-                             " ".join(art.top_terms), art.path.name]).lower()
+                             " ".join(art.top_terms), art.path.name, art.note]).lower()
         return None
 
     def refresh(self, article: Article) -> None:

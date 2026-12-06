@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 
 import pymupdf as fitz
-from PySide6.QtCore import QRectF, QUrl, Qt, Signal
+from PySide6.QtCore import QRectF, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QFormLayout,
@@ -52,6 +52,7 @@ class PreviewPanel(QWidget):
     metadata_changed = Signal(object)  # Article
     export_requested = Signal(object)  # Article
     markdown_requested = Signal(object)  # Article
+    note_changed = Signal(object)  # Article
 
     def __init__(self, store: LocalStore | None = None, parent=None):
         super().__init__(parent)
@@ -160,9 +161,28 @@ class PreviewPanel(QWidget):
         pl.addLayout(nav)
         pl.addWidget(self.view)
 
+        # Separador de notas pessoais (guardadas automaticamente).
+        self.note_edit = QPlainTextEdit()
+        self.note_edit.setPlaceholderText(tr("Escreva aqui as suas notas sobre este artigo: ideias, citações, "
+                                             "onde o vai usar…\nSão guardadas automaticamente neste computador, "
+                                             "entram na exportação RIS (campo Notes) e no .md."))
+        self.note_edit.textChanged.connect(self._on_note_typed)
+        self.note_status = QLabel()
+        self.note_status.setObjectName("hint")
+        self.note_timer = QTimer(self)
+        self.note_timer.setSingleShot(True)
+        self.note_timer.setInterval(800)
+        self.note_timer.timeout.connect(self.save_note)
+        note_widget = QWidget()
+        nl = QVBoxLayout(note_widget)
+        nl.addWidget(self.note_edit)
+        nl.addWidget(self.note_status)
+        self._loading_note = False
+
         self.tabs = QTabWidget()
         self.tabs.addTab(page_widget, tr("Pré-visualização"))
         self.tabs.addTab(meta_scroll, tr("Metadados / RIS"))
+        self.tabs.addTab(note_widget, tr("Notas"))
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.title)
@@ -181,6 +201,9 @@ class PreviewPanel(QWidget):
             self.render()
 
     def set_article(self, article: Article | None) -> None:
+        if self.note_timer.isActive():  # não perder o que acabou de ser escrito
+            self.note_timer.stop()
+            self.save_note()
         self.highlights = []
         if self.doc is not None:
             self.doc.close()
@@ -195,6 +218,7 @@ class PreviewPanel(QWidget):
             self.title.setText(tr("Pré-visualização"))
             self.view.show_image(None, tr("Selecione um artigo para ver a pré-visualização."))
             self._fill_form()
+            self._fill_note()
             return
         self.title.setText(article.display_title)
         try:
@@ -202,6 +226,7 @@ class PreviewPanel(QWidget):
         except Exception as exc:
             self.view.show_image(None, tr("Não foi possível abrir o PDF:\n{error}", error=exc))
         self._fill_form()
+        self._fill_note()
         self.render()
 
     def render(self) -> None:
@@ -243,6 +268,43 @@ class PreviewPanel(QWidget):
         super().resizeEvent(event)
         if self.doc is not None:
             self.render()
+
+    # ------------------------------------------------------------ notas
+    def _note_tab_text(self) -> str:
+        has = bool(self.article and self.article.note.strip())
+        return tr("Notas") + (" ✎" if has else "")
+
+    def _fill_note(self) -> None:
+        self._loading_note = True
+        self.note_edit.setPlainText(self.article.note if self.article else "")
+        self.note_edit.setEnabled(self.article is not None)
+        self._loading_note = False
+        self.note_status.setText("")
+        self.tabs.setTabText(2, self._note_tab_text())
+
+    def _on_note_typed(self) -> None:
+        if not self._loading_note and self.article is not None:
+            self.note_status.setText(tr("A escrever…"))
+            self.note_timer.start()
+
+    def save_note(self) -> bool:
+        """Guarda a nota do artigo atual (chamado automaticamente pouco depois de parar de escrever)."""
+        a = self.article
+        if a is None:
+            return False
+        text = self.note_edit.toPlainText().strip()
+        if text == a.note.strip():
+            self.note_status.setText(tr("Nota guardada.") if text else "")
+            return True
+        a.note = text
+        ok = True
+        if self.store is not None and a.key:
+            ok = self.store.save_note(a.key, text, a.path)
+        self.note_status.setText(tr("Nota guardada.") if ok else
+                                 tr("Não foi possível guardar a nota em disco."))
+        self.tabs.setTabText(2, self._note_tab_text())
+        self.note_changed.emit(a)
+        return ok
 
     # ------------------------------------------------------------ metadados
     def _fill_form(self) -> None:

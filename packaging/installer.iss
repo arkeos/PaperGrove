@@ -4,7 +4,7 @@
 
 #define AppName "Organizador de Artigos"
 #ifndef AppVersion
-  #define AppVersion "0.7.0"
+  #define AppVersion "0.8.0"
 #endif
 #define AppExe "OrganizadorArtigos.exe"
 #define AppURL "https://github.com/arkeos/Test01"
@@ -107,3 +107,12 @@ Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OrganizadorArtig
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Atualização automática: a app corre o instalador com /SILENT /RELAUNCH=1 e fecha-se;
+; no fim, o instalador volta a abri-la.
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldRelaunch
+
+[Code]
+function ShouldRelaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RELAUNCH|0}') = '1');
+end;

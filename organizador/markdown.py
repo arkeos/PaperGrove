@@ -23,7 +23,7 @@ from typing import Callable, Iterable
 import pymupdf as fitz
 
 from . import __version__
-from .extract import _join_spans
+from .extract import _join_spans, span_text
 from .i18n import tr
 from .models import Article, Cluster
 from .ris import safe_filename
@@ -38,19 +38,59 @@ _HYPHEN_END = re.compile(r"(\w)-$")
 
 
 # --------------------------------------------------------------------- texto do PDF
+def reading_order(blocks: list[dict], width: float, height: float) -> list[dict]:
+    """Ordena os blocos como se lê um artigo a duas colunas.
+
+    Ordenar só por y intercala as colunas (esq., dir., esq., …). Aqui, entre dois blocos de largura total
+    (título, figura larga, cabeçalho), lê-se primeiro toda a coluna esquerda e depois toda a direita.
+    """
+    mid = width / 2
+    tol = 0.05 * width
+
+    def kind(block: dict) -> str:
+        x0, y0, x1, y1 = block["bbox"]
+        if y1 < height * MARGIN or y0 > height * (1 - MARGIN) or x1 - x0 > 0.55 * width:
+            return "F"
+        if x1 <= mid + tol:
+            return "L"
+        if x0 >= mid - tol:
+            return "R"
+        return "F"
+
+    ordered: list[dict] = []
+    band: list[tuple[str, dict]] = []
+
+    def flush() -> None:
+        for side in ("L", "R"):
+            ordered.extend(b for k, b in band if k == side)
+        band.clear()
+
+    for block in sorted(blocks, key=lambda b: (round(b["bbox"][1]), b["bbox"][0])):
+        k = kind(block)
+        if k == "F":
+            flush()
+            ordered.append(block)
+        else:
+            band.append((k, block))
+    flush()
+    return ordered
+
+
 def _lines_of(page: "fitz.Page") -> list[dict]:
     """Linhas da página com tamanho de letra, negrito e posição, agrupadas por bloco."""
     out = []
     height = page.rect.height or 1
-    data = page.get_text("dict", sort=True)
-    for b_no, block in enumerate(data.get("blocks", [])):
+    data = page.get_text("rawdict")
+    blocks = [b for b in data.get("blocks", []) if b.get("lines")]
+    for b_no, block in enumerate(reading_order(blocks, page.rect.width or 1, height)):
         for line in block.get("lines", []):
-            spans = [s for s in line.get("spans", []) if s.get("text", "").strip()]
+            spans = [s for s in line.get("spans", []) if span_text(s).strip()]
             if not spans:
                 continue
             text = _join_spans(spans)
-            chars = sum(len(s["text"]) for s in spans)
-            size = sum(s["size"] * len(s["text"]) for s in spans) / max(chars, 1)
+            lengths = [len(span_text(s)) for s in spans]
+            chars = sum(lengths)
+            size = sum(s["size"] * n for s, n in zip(spans, lengths)) / max(chars, 1)
             bold = all(s.get("flags", 0) & 16 or "bold" in s.get("font", "").lower() for s in spans)
             y0, y1 = line["bbox"][1], line["bbox"][3]
             out.append({"block": b_no, "text": text, "size": round(size, 1), "bold": bold, "chars": chars,
@@ -198,6 +238,8 @@ def article_to_markdown(article: Article, group: str = "", full_text: bool = Tru
         parts += ["  \n".join(facts), ""]
     if m.abstract:
         parts += [f"## {tr('Resumo')}", "", m.abstract, ""]
+    if article.note:
+        parts += [f"## {tr('Notas pessoais')}", "", article.note.strip(), ""]
     if full_text:
         parts += ["---", "", f"## {tr('Texto integral')}", ""]
         if article.ocr_used:
