@@ -120,3 +120,28 @@ def test_rename_export_and_search(app, pdf_folder: Path, tmp_path: Path):
     win.search_mode.setCurrentIndex(win.search_mode.findData("meta"))
     assert win.results_panel is None
     win.close()
+
+
+def test_grouping_method_selector(app, pdf_folder: Path, tmp_path: Path, monkeypatch):
+    from organizador.clustering import METHODS
+    from organizador.store import LocalStore
+
+    monkeypatch.setattr("organizador.gui.main_window.semantic_unavailable_reason", lambda: "sem modelo")
+    win = MainWindow(store=LocalStore(tmp_path / "d"))
+    combo = win.method_combo
+    assert [combo.itemData(i) for i in range(combo.count())] == list(METHODS)
+    assert combo.currentData() == "classic"  # por omissão
+    sem = combo.findData("semantic")
+    assert not combo.model().item(sem).isEnabled()
+
+    # Tópicos: um artigo que também pertence a outro grupo aparece lá marcado com ↪.
+    articles, clusters = analyse_folder(pdf_folder, online=False, method="topics", store=win.store)
+    extra = clusters[1].articles[0]
+    clusters[0].secondary.append(extra)
+    win._on_finished(articles, clusters)
+    panel = win.panels[0]
+    titles = [panel.model.data(panel.model.index(r, 0)) for r in range(panel.model.rowCount())]
+    assert "↪ " + extra.display_title in titles
+    assert "+ 1" in win.tabs.tabText(0)
+    assert win.group_of(extra) == clusters[1].label  # o tema principal continua a ser o outro
+    win.close()

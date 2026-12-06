@@ -13,9 +13,20 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
    metadados vêm do **CrossRef**. As respostas ficam em cache em
    `%LOCALAPPDATA%\OrganizadorArtigos\crossref.json`, por isso a segunda análise é instantânea
    e funciona sem internet.
-4. **Agrupamento temático:** TF-IDF (título e palavras-chave pesam mais) → LSA → KMeans.
-   O número de grupos é escolhido automaticamente pelo índice de silhueta, ou fixado pelo
-   utilizador. Cada grupo recebe um nome com os seus termos mais característicos.
+4. **Agrupamento temático**, com três métodos à escolha (barra *Agrupamento*). Em todos, o
+   número de grupos é escolhido automaticamente pelo índice de silhueta, ou fixado pelo
+   utilizador, e cada grupo recebe um nome com os seus termos mais característicos.
+   - **Clássico (por omissão):** TF-IDF (título, palavras-chave e resumo pesam mais) → LSA →
+     KMeans ou agrupamento hierárquico, o que der grupos mais coerentes. Rápido e leve.
+   - **Tópicos (NMF):** descobre tópicos pelas palavras que aparecem juntas. Um artigo pode
+     pertencer a vários tópicos: nos secundários aparece marcado com ↪ (e a contagem do grupo
+     mostra-o como «4 + 1»). O nome do tópico vem das suas palavras mais pesadas.
+   - **Semântico:** compara o significado dos textos com o modelo multilingue
+     `multilingual-e5-small` (ONNX quantizado, ~130 MB, funciona sem internet). Junta artigos
+     sobre o mesmo assunto mesmo com vocabulário ou línguas diferentes. Os grupos são nomeados
+     com um TF-IDF por grupo, como no BERTopic (sem as dependências pesadas do BERTopic:
+     PyTorch, UMAP, numba). É um componente opcional do instalador (tipo «Completa»).
+   Mudar de método reagrupa a pasta aberta; o texto, o OCR e o CrossRef vêm da cache.
 5. Cada grupo aparece num **separador**, que pode ser **aberto numa janela própria**
    (botão ou duplo clique no separador). Fechar a janela devolve-o aos separadores.
 6. Clicar num artigo mostra a **pré-visualização** (páginas, zoom, abrir no leitor de PDF).
@@ -67,8 +78,9 @@ cd pdf-organizer
 python -m venv .venv && .venv\Scripts\activate      # Linux/macOS: source .venv/bin/activate
 pip install -r requirements-dev.txt
 python packaging/get_tessdata.py                   # ficheiros de idioma do OCR (opcional)
+python packaging/get_model.py                      # modelo do agrupamento semântico (opcional)
 python -m organizador                              # interface gráfica
-python -m organizador --cli C:\Artigos --ris todos.ris   # modo texto (--sem-ocr, --ocr-idioma eng)
+python -m organizador --cli C:\Artigos --ris todos.ris   # modo texto (--sem-ocr, --ocr-idioma eng, -m topics|semantic)
 pytest -q                                          # testes (a interface corre sem ecrã)
 ```
 
@@ -89,7 +101,8 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 |---|---|
 | `organizador/extract.py` | Texto e metadados heurísticos (título pelo tamanho da letra, DOI, ano, resumo, palavras-chave) |
 | `organizador/crossref.py` | Consulta ao CrossRef por DOI ou título, com cache |
-| `organizador/clustering.py` | TF-IDF + LSA + KMeans e rótulos dos grupos |
+| `organizador/clustering.py` | Os três métodos de agrupamento e os rótulos dos grupos |
+| `organizador/semantic.py` | Embeddings multilingues offline (onnxruntime + tokenizers) |
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
 | `organizador/store.py` | Correções de metadados e cache de OCR guardadas entre sessões |
 | `organizador/search.py` | Pesquisa no texto integral (sem acentos/maiúsculas, excertos por página) |

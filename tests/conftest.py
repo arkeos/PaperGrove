@@ -95,3 +95,43 @@ def make_scanned_pdf(path: Path, title: str, body: str, doi: str = "") -> None:
     out.save(path)
     out.close()
     src.close()
+
+
+def make_fake_embedding_model(folder: Path) -> Path:
+    """Modelo ONNX minúsculo com a mesma interface do multilingual-e5-small.
+
+    Cada palavra de um tema tem um vetor próximo do vetor desse tema: serve para testar
+    o caminho completo (tokenizer -> onnxruntime -> média -> agrupamento) sem o modelo real.
+    """
+    import numpy as np
+    import onnx
+    from onnx import TensorProto, helper, numpy_helper
+    from tokenizers import Tokenizer, models, pre_tokenizers
+
+    words = ["<pad>", "<unk>"]
+    for topic in TOPICS.values():
+        words += [w for w in topic.split() if w not in words]
+    vocab = {w: i for i, w in enumerate(words)}
+    tok = Tokenizer(models.WordLevel(vocab=vocab, unk_token="<unk>"))
+    tok.pre_tokenizer = pre_tokenizers.Whitespace()
+    folder.mkdir(parents=True, exist_ok=True)
+    tok.save(str(folder / "tokenizer.json"))
+
+    rng = np.random.default_rng(0)
+    dim = 16
+    table = rng.normal(0, 0.05, (len(words), dim)).astype(np.float32)
+    for t, topic in enumerate(TOPICS.values()):
+        for w in topic.split():
+            table[vocab[w], t] += 1.0
+    graph = helper.make_graph(
+        [helper.make_node("Gather", ["table", "input_ids"], ["last_hidden_state"], axis=0)],
+        "fake-e5",
+        [helper.make_tensor_value_info("input_ids", TensorProto.INT64, ["b", "t"]),
+         helper.make_tensor_value_info("attention_mask", TensorProto.INT64, ["b", "t"])],
+        [helper.make_tensor_value_info("last_hidden_state", TensorProto.FLOAT, ["b", "t", dim])],
+        initializer=[numpy_helper.from_array(table, "table")],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
+    model.ir_version = 8
+    onnx.save(model, str(folder / "model.onnx"))
+    return folder

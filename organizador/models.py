@@ -54,6 +54,12 @@ class Cluster:
     terms: list[str]
     articles: list[Article] = field(default_factory=list)
     auto_label: str = ""  # nome automático, guardado quando o utilizador renomeia o grupo
+    # Artigos cujo tema principal é outro mas que também pertencem a este (método «Tópicos»).
+    secondary: list[Article] = field(default_factory=list)
+
+    @property
+    def all_articles(self) -> list[Article]:
+        return self.articles + [a for a in self.secondary if a not in self.articles]
 
     @property
     def renamed(self) -> bool:

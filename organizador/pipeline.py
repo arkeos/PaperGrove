@@ -13,6 +13,7 @@ from .crossref import CrossRefClient, merge
 from .extract import apply_ocr, extract_article, find_pdfs
 from .models import Article, Cluster
 from .ocr import find_tessdata, ocr_pdf
+from .semantic import shared_embedder
 from .store import LocalStore
 
 Progress = Callable[[int, int, str], None]  # (feitos, total, mensagem)
@@ -50,7 +51,7 @@ def apply_saved_edits(articles: list[Article], store: LocalStore) -> int:
 
 def apply_group_names(clusters: list[Cluster], store: LocalStore) -> int:
     """Repõe os nomes que o utilizador deu aos grupos em sessões anteriores."""
-    names = store.group_names([{a.key for a in c.articles if a.key} for c in clusters])
+    names = store.group_names([{a.key for a in c.all_articles if a.key} for c in clusters])
     n = 0
     for cluster, name in zip(clusters, names):
         cluster.auto_label = cluster.label
@@ -88,8 +89,13 @@ def analyse_folder(
     store: LocalStore | None = None,
     ocr_language: str | None = "por+eng",
     tessdata: Path | None = None,
+    method: str = "classic",
+    embedder=None,
 ) -> tuple[list[Article], list[Cluster]]:
-    """Analisa uma pasta. ``ocr_language=None`` desliga o OCR."""
+    """Analisa uma pasta. ``ocr_language=None`` desliga o OCR.
+
+    ``method``: "classic", "topics" ou "semantic" (ver clustering.cluster_articles).
+    """
     report = progress or (lambda *_: None)
     store = store or LocalStore(default_cache_dir())
     paths = find_pdfs(folder, recursive)
@@ -118,6 +124,10 @@ def analyse_folder(
     apply_saved_edits(articles, store)
 
     report(1, 1, "A agrupar por tema")
-    clusters = cluster_articles(articles, n_clusters=n_clusters)
+    if method == "semantic" and embedder is None:
+        report(0, 0, "A carregar o modelo semântico")
+        embedder = shared_embedder()
+    clusters = cluster_articles(articles, n_clusters=n_clusters, method=method, embedder=embedder,
+                                progress=lambda d, t: report(d, t, "A calcular o significado de cada artigo"))
     apply_group_names(clusters, store)
     return articles, clusters

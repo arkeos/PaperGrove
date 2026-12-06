@@ -2,6 +2,7 @@
 # Gera dist/OrganizadorArtigos/ (modo "onedir": arranque rápido, ideal para o instalador).
 # Uso (a partir da pasta pdf-organizer):
 #   python packaging/get_tessdata.py        (ficheiros de idioma do OCR)
+#   python packaging/get_model.py           (modelo semântico; o instalador copia-o à parte)
 #   pyinstaller packaging/organizador.spec --noconfirm
 
 import re
@@ -15,7 +16,7 @@ EXCLUDES = [
     "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineQuick",
     "PySide6.Qt3DCore", "PySide6.QtQuick", "PySide6.QtQml", "PySide6.QtMultimedia",
     "PySide6.QtPdf", "PySide6.QtPdfWidgets", "PySide6.QtCharts", "PySide6.QtDataVisualization",
-    "tkinter", "matplotlib", "pandas", "IPython", "pytest", "PIL",
+    "tkinter", "matplotlib", "pandas", "IPython", "pytest", "PIL", "onnx",
 ]
 
 datas = [(str(ROOT / "organizador" / "assets"), "organizador/assets")]

@@ -5,6 +5,7 @@ ACCENT = "#2457c5"
 STYLESHEET = f"""
 * {{ font-size: 10pt; }}
 QMainWindow, QWidget {{ background: #f6f7f9; color: #1f2430; }}
+QToolBar#options {{ background: #fbfcfd; padding: 2px 6px; }}
 QToolBar {{ background: #ffffff; border: none; border-bottom: 1px solid #e1e4ea; padding: 6px; spacing: 6px; }}
 QToolBar QLabel, QToolBar QCheckBox, QToolBar QWidget#spacer {{ background: transparent; }}
 QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid #9aa2b1; border-radius: 3px; background: #ffffff; }}

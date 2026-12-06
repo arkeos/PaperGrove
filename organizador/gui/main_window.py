@@ -35,15 +35,22 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME, __version__
+from ..clustering import METHODS
 from ..models import Article, Cluster
 from ..ocr import find_tessdata, language_choices
 from ..pipeline import analyse_folder, default_cache_dir
 from ..ris import safe_filename, write_ris, write_ris_per_group
 from ..search import SearchIndex, highlight_terms
+from ..semantic import unavailable_reason as semantic_unavailable_reason
 from ..store import LocalStore
 from .models import ArticleFilterModel, ArticleTableModel
 from .preview import PreviewPanel
 from .search_panel import SearchResultsPanel
+
+
+def _count_text(c: Cluster) -> str:
+    extra = len(c.all_articles) - len(c.articles)
+    return f"{len(c.articles)} + {extra}" if extra else str(len(c.articles))
 
 
 # --------------------------------------------------------------------- análise em 2.º plano
@@ -53,17 +60,17 @@ class AnalysisWorker(QObject):
     failed = Signal(str)
 
     def __init__(self, folder: Path, online: bool, n_clusters: int, store: LocalStore,
-                 ocr_language: str | None):
+                 ocr_language: str | None, method: str = "classic"):
         super().__init__()
         self.folder, self.online, self.n_clusters = folder, online, n_clusters
-        self.store, self.ocr_language = store, ocr_language
+        self.store, self.ocr_language, self.method = store, ocr_language, method
 
     def run(self) -> None:
         try:
             articles, clusters = analyse_folder(
                 self.folder, online=self.online, n_clusters=self.n_clusters,
                 progress=lambda d, t, m: self.progress.emit(d, t, m),
-                store=self.store, ocr_language=self.ocr_language)
+                store=self.store, ocr_language=self.ocr_language, method=self.method)
             self.finished.emit(articles, clusters)
         except Exception as exc:
             self.failed.emit(str(exc))
@@ -89,20 +96,20 @@ class ThemePanel(QWidget):
         self.detach_btn.clicked.connect(lambda: self.detach_requested.emit(self))
         group_btn = QPushButton("Exportar grupo (RIS)")
         group_btn.clicked.connect(
-            lambda: self.export_requested.emit(cluster.articles, cluster.label.replace(" · ", "_")))
+            lambda: self.export_requested.emit(cluster.all_articles, cluster.label.replace(" · ", "_")))
         rename_btn = QPushButton("Renomear…")
         rename_btn.setToolTip("Dar um nome próprio a este grupo (fica guardado). Atalho: F2")
         rename_btn.clicked.connect(lambda: self.rename_requested.emit(self))
         sel_btn = QPushButton("Exportar seleção")
         sel_btn.clicked.connect(self._export_selection)
         top = QHBoxLayout()
-        top.addWidget(header, 1)
+        top.addStretch(1)
         top.addWidget(rename_btn)
         top.addWidget(sel_btn)
         top.addWidget(group_btn)
         top.addWidget(self.detach_btn)
 
-        self.model = ArticleTableModel(cluster.articles, self)
+        self.model = ArticleTableModel(cluster.all_articles, self, secondary=cluster.secondary)
         self.proxy = ArticleFilterModel(self)
         self.proxy.setSourceModel(self.model)
         self.table = QTableView()
@@ -120,6 +127,7 @@ class ThemePanel(QWidget):
         self.table.selectionModel().currentRowChanged.connect(self._on_current)
 
         layout = QVBoxLayout(self)
+        layout.addWidget(header)
         layout.addLayout(top)
         layout.addWidget(terms)
         layout.addWidget(self.table)
@@ -210,13 +218,17 @@ class MainWindow(QMainWindow):
             tb.addAction(act)
         tb.addSeparator()
         tb.addWidget(self.export_btn)
-        tb.addSeparator()
 
-        self.online_cb = QCheckBox("Metadados online (CrossRef)")
+        # 2.ª linha: opções da análise.
+        self.addToolBarBreak()
+        tb2 = QToolBar("Análise")
+        tb2.setObjectName("options")
+        tb2.setMovable(False)
+        self.addToolBar(tb2)
+        self.online_cb = QCheckBox("Online (CrossRef)")
         self.online_cb.setChecked(self.settings.value("online", True, type=bool))
         self.online_cb.setToolTip("Procura título, autores, revista e ano pelo DOI do artigo.\n"
                                   "Desative para trabalhar sem internet.")
-        tb.addWidget(self.online_cb)
 
         self.ocr_cb = QCheckBox("OCR")
         self.ocr_lang = QComboBox()
@@ -238,14 +250,38 @@ class MainWindow(QMainWindow):
         self.ocr_lang.setEnabled(self.ocr_cb.isChecked())
         self.ocr_lang.setToolTip("Idioma dos PDFs digitalizados")
         self.ocr_cb.toggled.connect(self.ocr_lang.setEnabled)
-        tb.addWidget(self.ocr_cb)
-        tb.addWidget(self.ocr_lang)
-        tb.addWidget(QLabel("   Grupos: "))
         self.k_spin = QSpinBox()
         self.k_spin.setRange(0, 30)
         self.k_spin.setSpecialValueText("Auto")
         self.k_spin.setToolTip("Número de grupos temáticos. «Auto» escolhe o mais coerente.")
-        tb.addWidget(self.k_spin)
+        self.method_combo = QComboBox()
+        tips = {
+            "classic": "Clássico: compara as palavras dos artigos (título, palavras-chave e resumo pesam mais).\n"
+                       "Rápido; escolhe automaticamente entre KMeans e agrupamento hierárquico.",
+            "topics": "Tópicos (NMF): descobre tópicos pelas palavras que aparecem juntas.\n"
+                      "Um artigo pode pertencer a vários tópicos (marcado com ↪ nos outros).",
+            "semantic": "Semântico: compara o significado dos textos com um modelo de linguagem\n"
+                        "multilingue (funciona sem internet). Agrupa bem artigos sobre o mesmo\n"
+                        "assunto mesmo com vocabulário ou línguas diferentes. Mais lento.",
+        }
+        reason = semantic_unavailable_reason()
+        for code, label in METHODS.items():
+            self.method_combo.addItem(label, code)
+            idx = self.method_combo.count() - 1
+            tip = tips[code] + (f"\n\nIndisponível: {reason}" if code == "semantic" and reason else "")
+            self.method_combo.setItemData(idx, tip, Qt.ToolTipRole)
+            if code == "semantic" and reason:
+                self.method_combo.model().item(idx).setEnabled(False)
+        saved = self.settings.value("method", "classic")
+        if saved == "semantic" and reason:
+            saved = "classic"
+        self.method_combo.setCurrentIndex(max(0, self.method_combo.findData(saved)))
+        self.method_combo.setToolTip("Método de agrupamento por tema (passe o rato sobre cada opção)")
+        self.method_combo.currentIndexChanged.connect(self._on_method_changed)
+
+        for w in (QLabel("Agrupamento: "), self.method_combo, QLabel("   Grupos: "), self.k_spin,
+                  QLabel("   "), self.ocr_cb, self.ocr_lang, QLabel("   "), self.online_cb):
+            tb2.addWidget(w)
 
         spacer = QWidget()
         spacer.setObjectName("spacer")
@@ -355,8 +391,9 @@ class MainWindow(QMainWindow):
 
         self.thread = QThread(self)
         ocr_language = self.ocr_lang.currentData() if self.ocr_cb.isChecked() else None
+        self.settings.setValue("method", self.method_combo.currentData())
         self.worker = AnalysisWorker(self.folder, self.online_cb.isChecked(), self.k_spin.value(),
-                                     self.store, ocr_language)
+                                     self.store, ocr_language, self.method_combo.currentData())
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
         self.worker.progress.connect(self._on_progress)
@@ -377,6 +414,11 @@ class MainWindow(QMainWindow):
         self.thread = None
         self.progress.hide()
         self.open_act.setEnabled(True)
+
+    def _on_method_changed(self) -> None:
+        # Muda de método: volta a agrupar a pasta aberta (os PDFs, o OCR e o CrossRef vêm da cache).
+        if self.folder is not None and self.articles:
+            self.start_analysis()
 
     def _on_failed(self, message: str) -> None:
         QMessageBox.critical(self, APP_NAME, f"A análise falhou:\n{message}")
@@ -431,12 +473,12 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ grupos
     @staticmethod
     def _tab_text(panel: ThemePanel) -> str:
-        return f"{panel.cluster.label}  ({len(panel.cluster.articles)})"
+        return f"{panel.cluster.label}  ({_count_text(panel.cluster)})"
 
     def _refresh_group_item(self, row: int) -> None:
         c = self.panels[row].cluster
         item = self.groups.item(row)
-        item.setText(f"{'✎ ' if c.renamed else ''}{c.label}\n{len(c.articles)} artigos")
+        item.setText(f"{'✎ ' if c.renamed else ''}{c.label}\n{_count_text(c)} artigos")
         tip = f"{c.label}\n" + ", ".join(c.terms)
         if c.renamed:
             tip += f"\n(nome automático: {c.auto_label})"
@@ -461,7 +503,7 @@ class MainWindow(QMainWindow):
         auto = c.auto_label or c.label
         c.auto_label = auto
         c.label = name or auto
-        keys = {a.key for a in c.articles if a.key}
+        keys = {a.key for a in c.all_articles if a.key}
         if not self.store.save_group_name(keys, c.label if c.renamed else ""):
             QMessageBox.warning(self, APP_NAME, "Não foi possível guardar o nome do grupo em disco.")
         panel.header.setText(c.label)
@@ -475,9 +517,9 @@ class MainWindow(QMainWindow):
             self.results_panel.refresh_groups()
 
     def group_of(self, article: Article) -> str:
-        for c in self.clusters:
-            if article in c.articles:
-                return c.label
+        """Nome do tema principal do artigo."""
+        if 0 <= article.cluster < len(self.clusters):
+            return self.clusters[article.cluster].label
         return ""
 
     # ------------------------------------------------------------ pesquisa

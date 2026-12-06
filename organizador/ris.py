@@ -86,7 +86,7 @@ def write_ris_per_group(clusters: Iterable[Cluster], folder: Path, attach_pdf: b
     written: list[tuple[Path, int]] = []
     used: set[str] = set()
     for i, cluster in enumerate(clusters, 1):
-        if not any(not a.error for a in cluster.articles):
+        if not any(not a.error for a in cluster.all_articles):
             continue
         base = safe_filename(cluster.label, f"grupo {i}")
         name, n = base, 2
@@ -94,6 +94,6 @@ def write_ris_per_group(clusters: Iterable[Cluster], folder: Path, attach_pdf: b
             name, n = f"{base} ({n})", n + 1
         used.add(name.lower())
         target = folder / f"{name}.ris"
-        count = write_ris(cluster.articles, target, attach_pdf, group_of=lambda _a, c=cluster: c.label)
+        count = write_ris(cluster.all_articles, target, attach_pdf, group_of=lambda _a, c=cluster: c.label)
         written.append((target, count))
     return written

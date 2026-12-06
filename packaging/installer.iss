@@ -4,7 +4,7 @@
 
 #define AppName "Organizador de Artigos"
 #ifndef AppVersion
-  #define AppVersion "0.3.0"
+  #define AppVersion "0.4.0"
 #endif
 #define AppExe "OrganizadorArtigos.exe"
 #define AppURL "https://github.com/arkeos/Test01"
@@ -53,8 +53,25 @@ portuguese.ContextMenu=Adicionar «Organizar com o Organizador de Artigos» ao m
 english.ContextMenu=Add "Organise with Organizador de Artigos" to the folder right-click menu
 portuguese.ContextMenuVerb=Organizar com o Organizador de Artigos
 english.ContextMenuVerb=Organise with Organizador de Artigos
+portuguese.TypeFull=Completa (com agrupamento semântico)
+english.TypeFull=Full (with semantic grouping)
+portuguese.TypeCompact=Compacta (sem o modelo semântico, menos ~130 MB)
+english.TypeCompact=Compact (without the semantic model, ~130 MB less)
+portuguese.TypeCustom=Personalizada
+english.TypeCustom=Custom
+portuguese.CompSemantic=Agrupamento semântico (modelo de linguagem multilingue, ~130 MB)
+english.CompSemantic=Semantic grouping (multilingual language model, ~130 MB)
 portuguese.Integration=Integração com o Windows:
 english.Integration=Windows integration:
+
+[Types]
+Name: "full"; Description: "{cm:TypeFull}"
+Name: "compact"; Description: "{cm:TypeCompact}"
+Name: "custom"; Description: "{cm:TypeCustom}"; Flags: iscustom
+
+[Components]
+Name: "main"; Description: "{#AppName}"; Types: full compact custom; Flags: fixed
+Name: "semantic"; Description: "{cm:CompSemantic}"; Types: full
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -63,9 +80,11 @@ Name: "contextmenu"; Description: "{cm:ContextMenu}"; GroupDescription: "{cm:Int
 [InstallDelete]
 ; Remove ficheiros de uma versão anterior que já não existam nesta.
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\models"
 
 [Files]
 Source: "..\dist\OrganizadorArtigos\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\models\*"; DestDir: "{app}\models"; Components: semantic; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Organizar artigos em PDF por tema"

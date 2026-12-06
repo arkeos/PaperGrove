@@ -20,9 +20,10 @@ def _authors_short(article: Article) -> str:
 class ArticleTableModel(QAbstractTableModel):
     ArticleRole = Qt.UserRole + 1
 
-    def __init__(self, articles: list[Article], parent=None):
+    def __init__(self, articles: list[Article], parent=None, secondary: list[Article] | None = None):
         super().__init__(parent)
         self.articles = articles
+        self.secondary = {id(a) for a in (secondary or [])}
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self.articles)
@@ -45,7 +46,7 @@ class ArticleTableModel(QAbstractTableModel):
             return art
         if role == Qt.DisplayRole:
             if col == 0:
-                return art.display_title
+                return ("↪ " if id(art) in self.secondary else "") + art.display_title
             if col == 1:
                 return _authors_short(art)
             if col == 2:
@@ -61,6 +62,8 @@ class ArticleTableModel(QAbstractTableModel):
                 return label + (" · OCR" if art.ocr_used else "")
         if role == Qt.ToolTipRole:
             parts = [art.path.name]
+            if id(art) in self.secondary:
+                parts.append("Também pertence a este tópico (não é o tema principal do artigo).")
             if art.error:
                 parts.append(art.error)
             if art.top_terms:
