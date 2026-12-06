@@ -1,0 +1,239 @@
+"""Idioma da interface: português europeu (por omissão) e inglês.
+
+Os textos são escritos em português no código e passam por ``tr()``; a tradução inglesa
+está no dicionário ``EN`` (a chave é o texto português, com ``{campos}`` para valores).
+Um texto sem tradução aparece em português, nunca dá erro.
+"""
+
+from __future__ import annotations
+
+LANGUAGES = {"pt": "Português", "en": "English"}
+DEFAULT = "pt"
+
+_language = DEFAULT
+
+
+def set_language(code: str) -> None:
+    global _language
+    _language = code if code in LANGUAGES else DEFAULT
+
+
+def language() -> str:
+    return _language
+
+
+def tr(text: str, **values) -> str:
+    """Traduz ``text`` para o idioma ativo e preenche os ``{campos}``."""
+    if _language == "en":
+        text = EN.get(text, text)
+    return text.format(**values) if values else text
+
+
+def plural(n: int, one: str, many: str, **values) -> str:
+    """``plural(2, "{n} grupo", "{n} grupos")`` -> "2 grupos" (ou "2 groups")."""
+    return tr(one if n == 1 else many, n=n, **values)
+
+
+EN: dict[str, str] = {
+    # O nome da aplicação («Organizador de Artigos») é uma marca: não se traduz.
+    # --- barra de ferramentas
+    "📂  Abrir pasta…": "📂  Open folder…",
+    "⟳  Reanalisar": "⟳  Re-analyse",
+    "Tudo num só ficheiro…": "Everything in one file…",
+    "Um ficheiro por grupo…": "One file per group…",
+    "⇩  Exportar RIS": "⇩  Export RIS",
+    "Renomear grupo": "Rename group",
+    "Online (CrossRef)": "Online (CrossRef)",
+    "Procura título, autores, revista e ano pelo DOI do artigo.\nDesative para trabalhar sem internet.":
+        "Looks up title, authors, journal and year from the article's DOI.\nTurn off to work offline.",
+    "Reconhece o texto de PDFs digitalizados (sem texto selecionável).\nFunciona sem internet. Demora alguns "
+    "segundos por página na\nprimeira análise; depois o resultado fica guardado.":
+        "Recognises the text of scanned PDFs (no selectable text).\nWorks offline. Takes a few seconds per page on "
+        "the\nfirst analysis; the result is then saved.",
+    "OCR indisponível: faltam os ficheiros de idioma (tessdata).":
+        "OCR unavailable: the language files (tessdata) are missing.",
+    "Idioma dos PDFs digitalizados": "Language of the scanned PDFs",
+    "Número de grupos temáticos. «Auto» escolhe o mais coerente.":
+        "Number of topic groups. “Auto” picks the most coherent one.",
+    "Clássico: compara as palavras dos artigos (título, palavras-chave e resumo pesam mais).\nRápido; escolhe "
+    "automaticamente entre KMeans e agrupamento hierárquico.":
+        "Classic: compares the words in the articles (title, keywords and abstract weigh more).\nFast; picks "
+        "between KMeans and hierarchical clustering automatically.",
+    "Tópicos (NMF): descobre tópicos pelas palavras que aparecem juntas.\nUm artigo pode pertencer a vários "
+    "tópicos (marcado com ↪ nos outros).":
+        "Topics (NMF): finds topics from words that appear together.\nAn article can belong to several topics "
+        "(marked with ↪ in the others).",
+    "Semântico: compara o significado dos textos com um modelo de linguagem\nmultilingue (funciona sem internet). "
+    "Agrupa bem artigos sobre o mesmo\nassunto mesmo com vocabulário ou línguas diferentes. Mais lento.":
+        "Semantic: compares the meaning of the texts with a multilingual language\nmodel (works offline). Groups "
+        "articles on the same subject well,\neven with different vocabulary or languages. Slower.",
+    "\n\nIndisponível: {reason}": "\n\nUnavailable: {reason}",
+    "Método de agrupamento por tema (passe o rato sobre cada opção)":
+        "How articles are grouped by topic (hover over each option)",
+    "Agrupamento: ": "Grouping: ",
+    "   Grupos: ": "   Groups: ",
+    "Auto": "Auto",
+    "Filtrar metadados": "Filter metadata",
+    "Pesquisar no texto": "Search full text",
+    "Filtrar metadados: título, autores, revista, palavras-chave.\nPesquisar no texto: procura em todas as "
+    "páginas dos artigos\n(use \"aspas\" para expressões exatas).":
+        "Filter metadata: title, authors, journal, keywords.\nSearch full text: looks through every page of the "
+        "articles\n(use \"quotes\" for exact phrases).",
+    "Palavras ou \"expressão exata\"… (Enter)": "Words or \"exact phrase\"… (Enter)",
+    "Filtrar por título, autor, palavra-chave…": "Filter by title, author, keyword…",
+    "Idioma da aplicação": "Application language",
+    "O idioma muda quando a aplicação for reiniciada. Reiniciar agora?":
+        "The language changes when the application restarts. Restart now?",
+    # --- métodos e grupos
+    "Clássico (palavras-chave)": "Classic (keywords)",
+    "Tópicos (NMF)": "Topics (NMF)",
+    "Semântico (significado)": "Semantic (meaning)",
+    "Sem texto (precisa de OCR ou não foi lido)": "No text (needs OCR or could not be read)",
+    "Grupo {n}": "Group {n}",
+    # --- painel de tema
+    "Termos característicos: {terms}": "Characteristic terms: {terms}",
+    "Abrir em janela própria": "Open in its own window",
+    "Exportar grupo (RIS)": "Export group (RIS)",
+    "Renomear…": "Rename…",
+    "Dar um nome próprio a este grupo (fica guardado). Atalho: F2":
+        "Give this group your own name (it is saved). Shortcut: F2",
+    "Exportar seleção": "Export selection",
+    "Selecione um ou mais artigos na tabela (Ctrl+clique para vários).":
+        "Select one or more articles in the table (Ctrl+click for several).",
+    "Duplo clique para renomear o grupo": "Double-click to rename the group",
+    "{n} artigo": "{n} article",
+    "{n} artigos": "{n} articles",
+    "\n(nome automático: {auto})": "\n(automatic name: {auto})",
+    "\n\nDuplo clique para renomear": "\n\nDouble-click to rename",
+    "Nome do grupo (deixe vazio para repor o automático):\n«{name}»":
+        "Group name (leave empty to restore the automatic one):\n“{name}”",
+    "Não foi possível guardar o nome do grupo em disco.": "Could not save the group name to disk.",
+    # --- boas-vindas e análise
+    "<h2>Organize os seus artigos por tema</h2><p>Escolha uma pasta com PDFs. O programa lê cada artigo, "
+    "identifica as palavras-chave e agrupa-os em temas.<br>Pode depois pré-visualizar cada PDF, rever os "
+    "metadados e exportar ficheiros RIS para o EndNote.</p>":
+        "<h2>Organise your articles by topic</h2><p>Choose a folder of PDFs. The program reads each article, "
+        "identifies its keywords and groups the articles into topics.<br>You can then preview each PDF, review "
+        "the metadata and export RIS files for EndNote.</p>",
+    "📂  Escolher pasta de PDFs…": "📂  Choose a PDF folder…",
+    "Início": "Start",
+    "Escolher pasta com artigos em PDF": "Choose a folder of PDF articles",
+    "A analisar {folder} …": "Analysing {folder} …",
+    "A análise falhou:\n{message}": "The analysis failed:\n{message}",
+    "Não foram encontrados PDFs nesta pasta.": "No PDFs were found in this folder.",
+    "{n} artigos em {k} grupos · {ok} com metadados do CrossRef":
+        "{n} articles in {k} groups · {ok} with CrossRef metadata",
+    " · {n} lido por OCR": " · {n} read by OCR",
+    " · {n} lidos por OCR": " · {n} read by OCR",
+    " · {n} com correções guardadas": " · {n} with saved corrections",
+    " · {n} grupo com nome próprio": " · {n} group with a custom name",
+    " · {n} grupos com nome próprio": " · {n} groups with custom names",
+    " · {n} sem texto legível": " · {n} without readable text",
+    "🔍  Pesquisa": "🔍  Search",
+    "🔍  Pesquisa ({n})": "🔍  Search ({n})",
+    # --- progresso (pipeline)
+    "A ler {name}": "Reading {name}",
+    "OCR ({i}/{n}): {name}": "OCR ({i}/{n}): {name}",
+    "OCR concluído": "OCR finished",
+    "A obter metadados no CrossRef": "Fetching metadata from CrossRef",
+    "A agrupar por tema": "Grouping by topic",
+    "A carregar o modelo semântico": "Loading the semantic model",
+    "A calcular o significado de cada artigo": "Working out the meaning of each article",
+    # --- exportação
+    "Pasta para os ficheiros RIS (um por grupo)": "Folder for the RIS files (one per group)",
+    "{n} ficheiro(s) RIS com o mesmo nome já existem nesta pasta e serão substituídos:\n{files}\n\nContinuar?":
+        "{n} RIS file(s) with the same name already exist in this folder and will be replaced:\n{files}"
+        "\n\nContinue?",
+    "Não foi possível escrever os ficheiros:\n{error}": "Could not write the files:\n{error}",
+    "{n} ficheiros RIS criados em:\n{folder}\n\n{lines}\n\nCada referência leva o nome do grupo no campo «Label» "
+    "do EndNote. Pode importar cada ficheiro para um grupo do EndNote (File › Import › File…, com «Reference "
+    "Manager (RIS)»).":
+        "{n} RIS files created in:\n{folder}\n\n{lines}\n\nEach reference carries the group name in EndNote's "
+        "“Label” field. You can import each file into an EndNote group (File › Import › File…, with “Reference "
+        "Manager (RIS)”).",
+    "artigos": "articles",
+    "selecao": "selection",
+    "Exportar RIS": "Export RIS",
+    "{n} referências exportadas para:\n{target}": "{n} references exported to:\n{target}",
+    "\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). Convém revê-las no EndNote.":
+        "\n\n{n} have metadata estimated from the PDF (no DOI/CrossRef). Please review them in EndNote.",
+    "\n\nNo EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» e codificação UTF-8.":
+        "\n\nIn EndNote: File › Import › File, with the “Reference Manager (RIS)” option and UTF-8 encoding.",
+    # --- tabela
+    "Título": "Title",
+    "Autores": "Authors",
+    "Ano": "Year",
+    "Revista": "Journal",
+    "Metadados": "Metadata",
+    "erro": "error",
+    "sem texto": "no text",
+    "manual ✎": "manual ✎",
+    "heurística": "estimated",
+    "Também pertence a este tópico (não é o tema principal do artigo).":
+        "Also belongs to this topic (not the article's main topic).",
+    "Termos: {terms}": "Terms: {terms}",
+    # --- pré-visualização e metadados
+    "Selecione um artigo para ver a pré-visualização.": "Select an article to see the preview.",
+    "Pré-visualização": "Preview",
+    "Abrir PDF": "Open PDF",
+    "Um autor por linha: Apelido, Nome": "One author per line: Surname, Name",
+    "separadas por ;": "separated by ;",
+    "Palavras-chave": "Keywords",
+    "Resumo": "Abstract",
+    "Termos": "Terms",
+    "Vol.": "Vol.",
+    "N.º": "No.",
+    "Págs.": "Pages",
+    "Guardar correções": "Save corrections",
+    "As correções ficam guardadas neste computador e são\nreaplicadas sempre que o PDF voltar a ser analisado.":
+        "Corrections are saved on this computer and\nreapplied whenever the PDF is analysed again.",
+    "Repor": "Reset",
+    "Repor os metadados automáticos (do PDF/CrossRef),\napagando as correções manuais deste artigo.":
+        "Restore the automatic metadata (from the PDF/CrossRef),\ndeleting this article's manual corrections.",
+    "Exportar RIS…": "Export RIS…",
+    "Exportar a referência deste artigo para um ficheiro RIS": "Export this article's reference to a RIS file",
+    "Metadados / RIS": "Metadata / RIS",
+    "Não foi possível abrir o PDF:\n{error}": "Could not open the PDF:\n{error}",
+    "Página {page} de {total}": "Page {page} of {total}",
+    "Metadados confirmados no CrossRef.": "Metadata confirmed on CrossRef.",
+    "Metadados corrigidos manualmente (guardados neste computador).":
+        "Metadata corrected by hand (saved on this computer).",
+    "Metadados estimados a partir do PDF: convém rever antes de exportar.":
+        "Metadata estimated from the PDF: review before exporting.",
+    " Texto obtido por OCR (PDF digitalizado): confirme título e autores.":
+        " Text obtained by OCR (scanned PDF): check the title and authors.",
+    " O PDF parece digitalizado (sem texto): ative o OCR e reanalise.":
+        " The PDF seems to be scanned (no text): turn on OCR and re-analyse.",
+    "As alterações foram aplicadas, mas não foi possível guardá-las em disco:\n{file}":
+        "The changes were applied but could not be saved to disk:\n{file}",
+    "Apagar as correções manuais deste artigo e repor os metadados automáticos?":
+        "Delete this article's manual corrections and restore the automatic metadata?",
+    # --- pesquisa
+    "Artigo / página": "Article / page",
+    "Grupo": "Group",
+    "Ocorrências": "Matches",
+    "Pesquisa no texto dos artigos": "Full-text search",
+    "Escreva palavras na caixa de pesquisa e carregue em Enter. Maiúsculas e acentos são ignorados; use \"aspas\" "
+    "para uma expressão exata. Só aparecem os artigos que contêm todos os termos.":
+        "Type words in the search box and press Enter. Case and accents are ignored; use \"quotes\" for an exact "
+        "phrase. Only articles containing every term are shown.",
+    "{n} artigo com «{query}»": "{n} article with “{query}”",
+    "{n} artigos com «{query}»": "{n} articles with “{query}”",
+    "Clique numa página para a abrir na pré-visualização, com os termos destacados.":
+        "Click a page to open it in the preview, with the terms highlighted.",
+    "Nenhum artigo contém todos os termos. Experimente menos palavras.":
+        "No article contains every term. Try fewer words.",
+    "p. {page}:  {snippet}": "p. {page}:  {snippet}",
+    # --- OCR, leitura e modelo semântico
+    "Português + Inglês": "Portuguese + English",
+    "Inglês": "English",
+    "Espanhol + Inglês": "Spanish + English",
+    "Francês + Inglês": "French + English",
+    "Alemão + Inglês": "German + English",
+    "PDF protegido por palavra-passe": "Password-protected PDF",
+    "Não foi possível ler o PDF: {error}": "Could not read the PDF: {error}",
+    "Faltam as bibliotecas onnxruntime/tokenizers.": "The onnxruntime/tokenizers libraries are missing.",
+    "O modelo semântico não está instalado (reinstale e escolha o componente «Agrupamento semântico»).":
+        "The semantic model is not installed (reinstall and choose the “Semantic grouping” component).",
+    "Modelo semântico não encontrado.": "Semantic model not found.",
+}

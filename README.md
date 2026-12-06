@@ -56,6 +56,11 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     termos destacados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
     há destaque na imagem.
 
+13. **Idioma da aplicação:** português europeu (por omissão) ou inglês, na caixa 🌐 à direita
+    da barra de ferramentas. A escolha fica guardada e aplica-se ao reiniciar (a app oferece-se
+    para reiniciar logo, com a mesma pasta). O instalador também está nas duas línguas e define o
+    idioma inicial da app conforme a língua escolhida na instalação.
+
 Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
 à parte, «Sem texto», em vez de interromperem a análise.
 
@@ -106,6 +111,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
 | `organizador/store.py` | Correções de metadados e cache de OCR guardadas entre sessões |
 | `organizador/search.py` | Pesquisa no texto integral (sem acentos/maiúsculas, excertos por página) |
+| `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |
 | `organizador/gui/` | Interface PySide6: janela principal, janelas temáticas, pré-visualização |

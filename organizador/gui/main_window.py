@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSettings, QThread, QTimer, Qt, Signal
+from PySide6.QtCore import QObject, QProcess, QSettings, QThread, QTimer, Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QCheckBox,
     QComboBox,
     QFileDialog,
@@ -36,6 +38,7 @@ from PySide6.QtWidgets import (
 
 from .. import APP_NAME, __version__
 from ..clustering import METHODS
+from ..i18n import LANGUAGES, language, plural, set_language, tr
 from ..models import Article, Cluster
 from ..ocr import find_tessdata, language_choices
 from ..pipeline import analyse_folder, default_cache_dir
@@ -89,18 +92,18 @@ class ThemePanel(QWidget):
         self.header = header = QLabel(cluster.label)
         header.setObjectName("panelTitle")
         header.setWordWrap(True)
-        terms = QLabel("Termos característicos: " + (", ".join(cluster.terms) or "—"))
+        terms = QLabel(tr("Termos característicos: {terms}", terms=", ".join(cluster.terms) or "—"))
         terms.setObjectName("hint")
         terms.setWordWrap(True)
-        self.detach_btn = QPushButton("Abrir em janela própria")
+        self.detach_btn = QPushButton(tr("Abrir em janela própria"))
         self.detach_btn.clicked.connect(lambda: self.detach_requested.emit(self))
-        group_btn = QPushButton("Exportar grupo (RIS)")
+        group_btn = QPushButton(tr("Exportar grupo (RIS)"))
         group_btn.clicked.connect(
             lambda: self.export_requested.emit(cluster.all_articles, cluster.label.replace(" · ", "_")))
-        rename_btn = QPushButton("Renomear…")
-        rename_btn.setToolTip("Dar um nome próprio a este grupo (fica guardado). Atalho: F2")
+        rename_btn = QPushButton(tr("Renomear…"))
+        rename_btn.setToolTip(tr("Dar um nome próprio a este grupo (fica guardado). Atalho: F2"))
         rename_btn.clicked.connect(lambda: self.rename_requested.emit(self))
-        sel_btn = QPushButton("Exportar seleção")
+        sel_btn = QPushButton(tr("Exportar seleção"))
         sel_btn.clicked.connect(self._export_selection)
         top = QHBoxLayout()
         top.addStretch(1)
@@ -139,9 +142,9 @@ class ThemePanel(QWidget):
     def _export_selection(self) -> None:
         arts = self.selected_articles()
         if not arts:
-            QMessageBox.information(self, APP_NAME, "Selecione um ou mais artigos na tabela (Ctrl+clique para vários).")
+            QMessageBox.information(self, tr(APP_NAME), tr("Selecione um ou mais artigos na tabela (Ctrl+clique para vários)."))
             return
-        self.export_requested.emit(arts, "selecao")
+        self.export_requested.emit(arts, tr("selecao"))
 
     def selected_articles(self) -> list[Article]:
         rows = self.table.selectionModel().selectedRows()
@@ -165,7 +168,7 @@ class ThemeWindow(QMainWindow):
         self.resize(900, 600)
 
     def update_title(self) -> None:
-        self.setWindowTitle(f"{self.panel.cluster.label} — {APP_NAME}")
+        self.setWindowTitle(f"{self.panel.cluster.label} — {tr(APP_NAME)}")
 
     def closeEvent(self, event):
         self.takeCentralWidget()
@@ -178,7 +181,7 @@ class ThemeWindow(QMainWindow):
 class MainWindow(QMainWindow):
     def __init__(self, store: LocalStore | None = None):
         super().__init__()
-        self.setWindowTitle(f"{APP_NAME} {__version__}")
+        self.setWindowTitle(f"{tr(APP_NAME)} {__version__}")
         self.resize(1400, 860)
         self.settings = QSettings("OrganizadorArtigos", "OrganizadorArtigos")
         self.store = store or LocalStore(default_cache_dir())
@@ -200,19 +203,19 @@ class MainWindow(QMainWindow):
         tb.setMovable(False)
         self.addToolBar(tb)
 
-        self.open_act = QAction("📂  Abrir pasta…", self, shortcut=QKeySequence.Open, triggered=self.choose_folder)
-        self.reload_act = QAction("⟳  Reanalisar", self, shortcut=QKeySequence.Refresh, triggered=self.start_analysis)
-        self.export_all_act = QAction("Tudo num só ficheiro…", self, triggered=self.export_all)
-        self.export_groups_act = QAction("Um ficheiro por grupo…", self, triggered=self.export_per_group)
+        self.open_act = QAction(tr("📂  Abrir pasta…"), self, shortcut=QKeySequence.Open, triggered=self.choose_folder)
+        self.reload_act = QAction(tr("⟳  Reanalisar"), self, shortcut=QKeySequence.Refresh, triggered=self.start_analysis)
+        self.export_all_act = QAction(tr("Tudo num só ficheiro…"), self, triggered=self.export_all)
+        self.export_groups_act = QAction(tr("Um ficheiro por grupo…"), self, triggered=self.export_per_group)
         export_menu = QMenu(self)
         export_menu.addAction(self.export_all_act)
         export_menu.addAction(self.export_groups_act)
         self.export_btn = QToolButton()
-        self.export_btn.setText("⇩  Exportar RIS")
+        self.export_btn.setText(tr("⇩  Exportar RIS"))
         self.export_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.export_btn.setPopupMode(QToolButton.InstantPopup)
         self.export_btn.setMenu(export_menu)
-        rename_act = QAction("Renomear grupo", self, shortcut=QKeySequence(Qt.Key_F2), triggered=self.rename_current)
+        rename_act = QAction(tr("Renomear grupo"), self, shortcut=QKeySequence(Qt.Key_F2), triggered=self.rename_current)
         self.addAction(rename_act)
         for act in (self.open_act, self.reload_act):
             tb.addAction(act)
@@ -225,50 +228,50 @@ class MainWindow(QMainWindow):
         tb2.setObjectName("options")
         tb2.setMovable(False)
         self.addToolBar(tb2)
-        self.online_cb = QCheckBox("Online (CrossRef)")
+        self.online_cb = QCheckBox(tr("Online (CrossRef)"))
         self.online_cb.setChecked(self.settings.value("online", True, type=bool))
-        self.online_cb.setToolTip("Procura título, autores, revista e ano pelo DOI do artigo.\n"
-                                  "Desative para trabalhar sem internet.")
+        self.online_cb.setToolTip(tr("Procura título, autores, revista e ano pelo DOI do artigo.\n"
+                                     "Desative para trabalhar sem internet."))
 
         self.ocr_cb = QCheckBox("OCR")
         self.ocr_lang = QComboBox()
         choices = language_choices(find_tessdata())
         for code, label in choices:
-            self.ocr_lang.addItem(label, code)
+            self.ocr_lang.addItem(tr(label), code)
         saved_lang = self.settings.value("ocr_language", "por+eng")
         self.ocr_lang.setCurrentIndex(max(0, self.ocr_lang.findData(saved_lang)))
         if choices:
             self.ocr_cb.setChecked(self.settings.value("ocr", True, type=bool))
-            self.ocr_cb.setToolTip("Reconhece o texto de PDFs digitalizados (sem texto selecionável).\n"
-                                   "Funciona sem internet. Demora alguns segundos por página na\n"
-                                   "primeira análise; depois o resultado fica guardado.")
+            self.ocr_cb.setToolTip(tr("Reconhece o texto de PDFs digitalizados (sem texto selecionável).\n"
+                                      "Funciona sem internet. Demora alguns segundos por página na\n"
+                                      "primeira análise; depois o resultado fica guardado."))
         else:
             self.ocr_cb.setChecked(False)
             self.ocr_cb.setEnabled(False)
-            self.ocr_cb.setToolTip("OCR indisponível: faltam os ficheiros de idioma (tessdata).")
+            self.ocr_cb.setToolTip(tr("OCR indisponível: faltam os ficheiros de idioma (tessdata)."))
         self.ocr_lang.setVisible(bool(choices))
         self.ocr_lang.setEnabled(self.ocr_cb.isChecked())
-        self.ocr_lang.setToolTip("Idioma dos PDFs digitalizados")
+        self.ocr_lang.setToolTip(tr("Idioma dos PDFs digitalizados"))
         self.ocr_cb.toggled.connect(self.ocr_lang.setEnabled)
         self.k_spin = QSpinBox()
         self.k_spin.setRange(0, 30)
-        self.k_spin.setSpecialValueText("Auto")
-        self.k_spin.setToolTip("Número de grupos temáticos. «Auto» escolhe o mais coerente.")
+        self.k_spin.setSpecialValueText(tr("Auto"))
+        self.k_spin.setToolTip(tr("Número de grupos temáticos. «Auto» escolhe o mais coerente."))
         self.method_combo = QComboBox()
         tips = {
-            "classic": "Clássico: compara as palavras dos artigos (título, palavras-chave e resumo pesam mais).\n"
-                       "Rápido; escolhe automaticamente entre KMeans e agrupamento hierárquico.",
-            "topics": "Tópicos (NMF): descobre tópicos pelas palavras que aparecem juntas.\n"
-                      "Um artigo pode pertencer a vários tópicos (marcado com ↪ nos outros).",
-            "semantic": "Semântico: compara o significado dos textos com um modelo de linguagem\n"
-                        "multilingue (funciona sem internet). Agrupa bem artigos sobre o mesmo\n"
-                        "assunto mesmo com vocabulário ou línguas diferentes. Mais lento.",
+            "classic": tr("Clássico: compara as palavras dos artigos (título, palavras-chave e resumo pesam mais).\n"
+                          "Rápido; escolhe automaticamente entre KMeans e agrupamento hierárquico."),
+            "topics": tr("Tópicos (NMF): descobre tópicos pelas palavras que aparecem juntas.\n"
+                         "Um artigo pode pertencer a vários tópicos (marcado com ↪ nos outros)."),
+            "semantic": tr("Semântico: compara o significado dos textos com um modelo de linguagem\n"
+                           "multilingue (funciona sem internet). Agrupa bem artigos sobre o mesmo\n"
+                           "assunto mesmo com vocabulário ou línguas diferentes. Mais lento."),
         }
         reason = semantic_unavailable_reason()
         for code, label in METHODS.items():
-            self.method_combo.addItem(label, code)
+            self.method_combo.addItem(tr(label), code)
             idx = self.method_combo.count() - 1
-            tip = tips[code] + (f"\n\nIndisponível: {reason}" if code == "semantic" and reason else "")
+            tip = tips[code] + (tr("\n\nIndisponível: {reason}", reason=reason) if code == "semantic" and reason else "")
             self.method_combo.setItemData(idx, tip, Qt.ToolTipRole)
             if code == "semantic" and reason:
                 self.method_combo.model().item(idx).setEnabled(False)
@@ -276,23 +279,34 @@ class MainWindow(QMainWindow):
         if saved == "semantic" and reason:
             saved = "classic"
         self.method_combo.setCurrentIndex(max(0, self.method_combo.findData(saved)))
-        self.method_combo.setToolTip("Método de agrupamento por tema (passe o rato sobre cada opção)")
+        self.method_combo.setToolTip(tr("Método de agrupamento por tema (passe o rato sobre cada opção)"))
         self.method_combo.currentIndexChanged.connect(self._on_method_changed)
 
-        for w in (QLabel("Agrupamento: "), self.method_combo, QLabel("   Grupos: "), self.k_spin,
+        for w in (QLabel(tr("Agrupamento: ")), self.method_combo, QLabel(tr("   Grupos: ")), self.k_spin,
                   QLabel("   "), self.ocr_cb, self.ocr_lang, QLabel("   "), self.online_cb):
             tb2.addWidget(w)
+        spacer2 = QWidget()
+        spacer2.setObjectName("spacer")
+        spacer2.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        tb2.addWidget(spacer2)
+        self.lang_combo = QComboBox()
+        for code, name in LANGUAGES.items():
+            self.lang_combo.addItem(f"🌐  {name}", code)
+        self.lang_combo.setCurrentIndex(max(0, self.lang_combo.findData(language())))
+        self.lang_combo.setToolTip(tr("Idioma da aplicação"))
+        self.lang_combo.currentIndexChanged.connect(self._on_language_changed)
+        tb2.addWidget(self.lang_combo)
 
         spacer = QWidget()
         spacer.setObjectName("spacer")
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         tb.addWidget(spacer)
         self.search_mode = QComboBox()
-        self.search_mode.addItem("Filtrar metadados", "meta")
-        self.search_mode.addItem("Pesquisar no texto", "text")
-        self.search_mode.setToolTip("Filtrar metadados: título, autores, revista, palavras-chave.\n"
-                                    "Pesquisar no texto: procura em todas as páginas dos artigos\n"
-                                    "(use \"aspas\" para expressões exatas).")
+        self.search_mode.addItem(tr("Filtrar metadados"), "meta")
+        self.search_mode.addItem(tr("Pesquisar no texto"), "text")
+        self.search_mode.setToolTip(tr("Filtrar metadados: título, autores, revista, palavras-chave.\n"
+                                       "Pesquisar no texto: procura em todas as páginas dos artigos\n"
+                                       "(use \"aspas\" para expressões exatas)."))
         self.search_mode.currentIndexChanged.connect(self._on_search_mode)
         tb.addWidget(self.search_mode)
         self.search = QLineEdit()
@@ -318,7 +332,7 @@ class MainWindow(QMainWindow):
         self.groups.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.groups.currentRowChanged.connect(self._on_group_row)
         self.groups.itemDoubleClicked.connect(lambda item: self.rename_group(self.panels[self.groups.row(item)]))
-        self.groups.setToolTip("Duplo clique para renomear o grupo")
+        self.groups.setToolTip(tr("Duplo clique para renomear o grupo"))
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -345,15 +359,15 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.progress)
 
     def _show_welcome(self) -> None:
-        msg = QLabel(
+        msg = QLabel(tr(
             "<h2>Organize os seus artigos por tema</h2>"
             "<p>Escolha uma pasta com PDFs. O programa lê cada artigo, identifica as "
             "palavras-chave e agrupa-os em temas.<br>Pode depois pré-visualizar cada PDF, "
-            "rever os metadados e exportar ficheiros RIS para o EndNote.</p>")
+            "rever os metadados e exportar ficheiros RIS para o EndNote.</p>"))
         msg.setAlignment(Qt.AlignCenter)
         msg.setWordWrap(True)
         msg.setObjectName("welcome")
-        btn = QPushButton("📂  Escolher pasta de PDFs…")
+        btn = QPushButton(tr("📂  Escolher pasta de PDFs…"))
         btn.setObjectName("primary")
         btn.clicked.connect(self.choose_folder)
         w = QWidget()
@@ -362,7 +376,7 @@ class MainWindow(QMainWindow):
         lay.addWidget(msg)
         lay.addWidget(btn, 0, Qt.AlignCenter)
         lay.addStretch()
-        self.tabs.addTab(w, "Início")
+        self.tabs.addTab(w, tr("Início"))
 
     # ------------------------------------------------------------ análise
     def open_folder(self, folder: Path) -> None:
@@ -372,7 +386,7 @@ class MainWindow(QMainWindow):
 
     def choose_folder(self) -> None:
         start = self.settings.value("last_folder", str(Path.home()))
-        folder = QFileDialog.getExistingDirectory(self, "Escolher pasta com artigos em PDF", start)
+        folder = QFileDialog.getExistingDirectory(self, tr("Escolher pasta com artigos em PDF"), start)
         if folder:
             self.open_folder(Path(folder))
 
@@ -387,7 +401,7 @@ class MainWindow(QMainWindow):
         self.open_act.setEnabled(False)
         self.progress.setRange(0, 0)
         self.progress.show()
-        self.statusBar().showMessage(f"A analisar {self.folder} …")
+        self.statusBar().showMessage(tr("A analisar {folder} …", folder=self.folder))
 
         self.thread = QThread(self)
         ocr_language = self.ocr_lang.currentData() if self.ocr_cb.isChecked() else None
@@ -415,13 +429,40 @@ class MainWindow(QMainWindow):
         self.progress.hide()
         self.open_act.setEnabled(True)
 
+    def _on_language_changed(self) -> None:
+        code = self.lang_combo.currentData()
+        self.settings.setValue("language", code)
+        self.settings.sync()
+        if code == language():
+            return
+        # Pergunta já no idioma escolhido, que é o que a pessoa consegue ler.
+        previous = language()
+        set_language(code)
+        answer = QMessageBox.question(self, tr(APP_NAME),
+                                      tr("O idioma muda quando a aplicação for reiniciada. Reiniciar agora?"))
+        set_language(previous)
+        if answer == QMessageBox.Yes:
+            self.restart()
+
+    def restart(self) -> None:
+        """Reabre a aplicação (com a mesma pasta) para aplicar o novo idioma."""
+        if getattr(sys, "frozen", False):
+            program, args = sys.executable, []
+        else:
+            program, args = sys.executable, ["-m", "organizador"]
+        if self.folder is not None:
+            args.append(str(self.folder))
+        if QProcess.startDetached(program, args):
+            self.close()
+            QApplication.quit()
+
     def _on_method_changed(self) -> None:
         # Muda de método: volta a agrupar a pasta aberta (os PDFs, o OCR e o CrossRef vêm da cache).
         if self.folder is not None and self.articles:
             self.start_analysis()
 
     def _on_failed(self, message: str) -> None:
-        QMessageBox.critical(self, APP_NAME, f"A análise falhou:\n{message}")
+        QMessageBox.critical(self, tr(APP_NAME), tr("A análise falhou:\n{message}", message=message))
 
     def _on_finished(self, articles: list, clusters: list) -> None:
         self.articles, self.clusters = articles, clusters
@@ -435,7 +476,7 @@ class MainWindow(QMainWindow):
         self.panels = []
         self.preview.set_article(None)
         if not articles:
-            self.statusBar().showMessage("Não foram encontrados PDFs nesta pasta.")
+            self.statusBar().showMessage(tr("Não foram encontrados PDFs nesta pasta."))
             self._show_welcome()
             return
         for c in clusters:
@@ -456,16 +497,17 @@ class MainWindow(QMainWindow):
         n_bad = sum(1 for a in articles if a.error or a.needs_ocr)
         n_ocr = sum(1 for a in articles if a.ocr_used)
         n_manual = sum(1 for a in articles if a.metadata.source == "manual")
-        msg = f"{len(articles)} artigos em {len(clusters)} grupos · {n_ok} com metadados do CrossRef"
+        msg = tr("{n} artigos em {k} grupos · {ok} com metadados do CrossRef",
+                 n=len(articles), k=len(clusters), ok=n_ok)
         if n_ocr:
-            msg += f" · {n_ocr} lido{'s' if n_ocr > 1 else ''} por OCR"
+            msg += plural(n_ocr, " · {n} lido por OCR", " · {n} lidos por OCR")
         if n_manual:
-            msg += f" · {n_manual} com correções guardadas"
+            msg += tr(" · {n} com correções guardadas", n=n_manual)
         n_named = sum(1 for c in clusters if c.renamed)
         if n_named:
-            msg += f" · {n_named} grupo{'s' if n_named > 1 else ''} com nome próprio"
+            msg += plural(n_named, " · {n} grupo com nome próprio", " · {n} grupos com nome próprio")
         if n_bad:
-            msg += f" · {n_bad} sem texto legível"
+            msg += tr(" · {n} sem texto legível", n=n_bad)
         self.statusBar().showMessage(msg)
         if self.search_mode.currentData() == "text" and self.search.text().strip():
             self.run_text_search()
@@ -478,11 +520,13 @@ class MainWindow(QMainWindow):
     def _refresh_group_item(self, row: int) -> None:
         c = self.panels[row].cluster
         item = self.groups.item(row)
-        item.setText(f"{'✎ ' if c.renamed else ''}{c.label}\n{_count_text(c)} artigos")
+        n = len(c.all_articles)
+        count = plural(n, "{n} artigo", "{n} artigos").replace(str(n), _count_text(c), 1)
+        item.setText(f"{'✎ ' if c.renamed else ''}{c.label}\n{count}")
         tip = f"{c.label}\n" + ", ".join(c.terms)
         if c.renamed:
-            tip += f"\n(nome automático: {c.auto_label})"
-        item.setToolTip(tip + "\n\nDuplo clique para renomear")
+            tip += tr("\n(nome automático: {auto})", auto=c.auto_label)
+        item.setToolTip(tip + tr("\n\nDuplo clique para renomear"))
 
     def rename_current(self) -> None:
         row = self.groups.currentRow()
@@ -494,8 +538,8 @@ class MainWindow(QMainWindow):
         c = panel.cluster
         if name is None:
             name, ok = QInputDialog.getText(
-                self, "Renomear grupo",
-                f"Nome do grupo (deixe vazio para repor o automático):\n«{c.auto_label or c.label}»",
+                self, tr("Renomear grupo"),
+                tr("Nome do grupo (deixe vazio para repor o automático):\n«{name}»", name=c.auto_label or c.label),
                 text=c.label)
             if not ok:
                 return
@@ -505,7 +549,7 @@ class MainWindow(QMainWindow):
         c.label = name or auto
         keys = {a.key for a in c.all_articles if a.key}
         if not self.store.save_group_name(keys, c.label if c.renamed else ""):
-            QMessageBox.warning(self, APP_NAME, "Não foi possível guardar o nome do grupo em disco.")
+            QMessageBox.warning(self, tr(APP_NAME), tr("Não foi possível guardar o nome do grupo em disco."))
         panel.header.setText(c.label)
         idx = self.tabs.indexOf(panel)
         if idx >= 0:
@@ -525,8 +569,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ pesquisa
     def _on_search_mode(self) -> None:
         text_mode = self.search_mode.currentData() == "text"
-        self.search.setPlaceholderText("Palavras ou \"expressão exata\"… (Enter)" if text_mode
-                                       else "Filtrar por título, autor, palavra-chave…")
+        self.search.setPlaceholderText(tr("Palavras ou \"expressão exata\"… (Enter)") if text_mode
+                                       else tr("Filtrar por título, autor, palavra-chave…"))
         self._apply_filter("" if text_mode else self.search.text())
         if text_mode:
             self.run_text_search()
@@ -549,10 +593,10 @@ class MainWindow(QMainWindow):
         if self.results_panel is None:
             self.results_panel = SearchResultsPanel(self.group_of)
             self.results_panel.page_requested.connect(self.preview.show_page)
-            self.tabs.insertTab(0, self.results_panel, "🔍  Pesquisa")
+            self.tabs.insertTab(0, self.results_panel, tr("🔍  Pesquisa"))
         hits = self.search_index.search(query) if query else []
         self.results_panel.show_results(query, hits, highlight_terms(query))
-        self.tabs.setTabText(self.tabs.indexOf(self.results_panel), f"🔍  Pesquisa ({len(hits)})")
+        self.tabs.setTabText(self.tabs.indexOf(self.results_panel), tr("🔍  Pesquisa ({n})", n=len(hits)))
         self.tabs.setCurrentWidget(self.results_panel)
 
     # ------------------------------------------------------------ navegação
@@ -599,7 +643,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ exportação
     def export_all(self) -> None:
-        self._export(self.articles, "artigos")
+        self._export(self.articles, tr("artigos"))
 
     def export_per_group(self, folder: Path | None = None) -> list:
         """Um ficheiro RIS por grupo. Com ``folder`` dado não mostra diálogos (uso programático)."""
@@ -608,7 +652,7 @@ class MainWindow(QMainWindow):
         interactive = folder is None
         if interactive:
             start = self.settings.value("ris_folder", str(self.folder or Path.home()))
-            chosen = QFileDialog.getExistingDirectory(self, "Pasta para os ficheiros RIS (um por grupo)", start)
+            chosen = QFileDialog.getExistingDirectory(self, tr("Pasta para os ficheiros RIS (um por grupo)"), start)
             if not chosen:
                 return []
             folder = Path(chosen)
@@ -616,40 +660,42 @@ class MainWindow(QMainWindow):
             existing = sorted({f"{safe_filename(c.label)}.ris" for c in self.clusters
                                if (folder / f"{safe_filename(c.label)}.ris").exists()})
             if existing and QMessageBox.question(
-                    self, APP_NAME, f"{len(existing)} ficheiro(s) RIS com o mesmo nome já existem nesta pasta "
-                    "e serão substituídos:\n" + "\n".join(existing[:8]) + "\n\nContinuar?") != QMessageBox.Yes:
+                    self, tr(APP_NAME),
+                    tr("{n} ficheiro(s) RIS com o mesmo nome já existem nesta pasta e serão substituídos:\n{files}"
+                       "\n\nContinuar?", n=len(existing), files="\n".join(existing[:8]))) != QMessageBox.Yes:
                 return []
         try:
             written = write_ris_per_group(self.clusters, folder)
         except OSError as exc:
             if interactive:
-                QMessageBox.critical(self, APP_NAME, f"Não foi possível escrever os ficheiros:\n{exc}")
+                QMessageBox.critical(self, tr(APP_NAME), tr("Não foi possível escrever os ficheiros:\n{error}", error=exc))
             return []
         if interactive:
             lines = "\n".join(f"• {p.name}  ({n})" for p, n in written)
             QMessageBox.information(
-                self, APP_NAME,
-                f"{len(written)} ficheiros RIS criados em:\n{folder}\n\n{lines}\n\n"
-                "Cada referência leva o nome do grupo no campo «Label» do EndNote. Pode importar cada "
-                "ficheiro para um grupo do EndNote (File › Import › File…, com «Reference Manager (RIS)»).")
+                self, tr(APP_NAME),
+                tr("{n} ficheiros RIS criados em:\n{folder}\n\n{lines}\n\nCada referência leva o nome do grupo "
+                   "no campo «Label» do EndNote. Pode importar cada ficheiro para um grupo do EndNote (File › "
+                   "Import › File…, com «Reference Manager (RIS)»).", n=len(written), folder=folder, lines=lines))
         return written
 
     def _export(self, articles: list[Article], suggested: str) -> None:
         if not articles:
             return
-        safe = "".join(ch for ch in suggested if ch.isalnum() or ch in " _-").strip() or "artigos"
+        safe = "".join(ch for ch in suggested if ch.isalnum() or ch in " _-").strip() or tr("artigos")
         start = str((self.folder or Path.home()) / f"{safe}.ris")
-        target, _ = QFileDialog.getSaveFileName(self, "Exportar RIS", start, "RIS (*.ris)")
+        target, _ = QFileDialog.getSaveFileName(self, tr("Exportar RIS"), start, "RIS (*.ris)")
         if not target:
             return
         n = write_ris(articles, Path(target), group_of=self.group_of)
         unchecked = sum(1 for a in articles if a.metadata.source == "heurística" and not a.error)
-        msg = f"{n} referências exportadas para:\n{target}"
+        msg = tr("{n} referências exportadas para:\n{target}", n=n, target=target)
         if unchecked:
-            msg += (f"\n\n{unchecked} têm metadados estimados a partir do PDF (sem DOI/CrossRef). "
-                    "Convém revê-las no EndNote.")
-        msg += "\n\nNo EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» e codificação UTF-8."
-        QMessageBox.information(self, APP_NAME, msg)
+            msg += tr("\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). "
+                      "Convém revê-las no EndNote.", n=unchecked)
+        msg += tr("\n\nNo EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» "
+                  "e codificação UTF-8.")
+        QMessageBox.information(self, tr(APP_NAME), msg)
 
     def _set_actions_enabled(self, on: bool) -> None:
         for act in (self.reload_act, self.export_all_act, self.export_groups_act):

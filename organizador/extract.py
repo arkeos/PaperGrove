@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pymupdf as fitz
 
+from .i18n import tr
 from .models import Article, Metadata
 from .store import file_key
 
@@ -203,7 +204,7 @@ def extract_article(path: Path) -> Article:
         article.key = file_key(path)
         with fitz.open(path) as doc:
             if doc.needs_pass:
-                article.error = "PDF protegido por palavra-passe"
+                article.error = tr("PDF protegido por palavra-passe")
                 return article
             article.page_count = doc.page_count
             article.pages = [doc[i].get_text() for i in range(min(doc.page_count, MAX_PAGES_FOR_SEARCH))]
@@ -213,7 +214,7 @@ def extract_article(path: Path) -> Article:
                 article.needs_ocr = True
             article.metadata = heuristic_metadata(doc, article.text)
     except Exception as exc:  # PDFs corrompidos não devem parar a análise
-        article.error = f"Não foi possível ler o PDF: {exc}"
+        article.error = tr("Não foi possível ler o PDF: {error}", error=exc)
     return article
 
 

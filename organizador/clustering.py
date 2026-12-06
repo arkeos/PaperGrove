@@ -18,6 +18,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import normalize
 
+from .i18n import tr
 from .models import Article, Cluster
 from .stopwords import STOP_WORDS
 
@@ -192,7 +193,7 @@ def cluster_articles(articles: list[Article], n_clusters: int = 0, random_state:
                 centroid = dense[labels == cid].mean(axis=0)
                 distinct = centroid - overall if len(used) > 1 else centroid
                 terms = _distinct_terms(distinct, vocab, 8)
-            label = " · ".join(t.capitalize() for t in terms[:3]) or f"Grupo {cid + 1}"
+            label = " · ".join(t.capitalize() for t in terms[:3]) or tr("Grupo {n}", n=cid + 1)
             clusters.append(Cluster(id=cid, label=label, terms=terms, articles=members))
 
         if weights is not None and len(used) > 1:
@@ -219,7 +220,7 @@ def cluster_articles(articles: list[Article], n_clusters: int = 0, random_state:
         cid = len(clusters)
         for a in unusable:
             a.cluster = cid
-        clusters.append(Cluster(id=cid, label=NO_TEXT_LABEL, terms=[], articles=unusable))
+        clusters.append(Cluster(id=cid, label=tr(NO_TEXT_LABEL), terms=[], articles=unusable))
     return clusters
 
 

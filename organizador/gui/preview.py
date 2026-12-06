@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
+from ..i18n import tr
 from ..models import Article
 from ..store import LocalStore
 
@@ -32,7 +33,7 @@ class PageView(QScrollArea):
         super().__init__(parent)
         self.setWidgetResizable(True)
         self.setAlignment(Qt.AlignCenter)
-        self.label = QLabel("Selecione um artigo para ver a pré-visualização.")
+        self.label = QLabel(tr("Selecione um artigo para ver a pré-visualização."))
         self.label.setAlignment(Qt.AlignCenter)
         self.label.setObjectName("placeholder")
         self.setWidget(self.label)
@@ -60,7 +61,7 @@ class PreviewPanel(QWidget):
         self.zoom = 1.0
         self.highlights: list[str] = []
 
-        self.title = QLabel("Pré-visualização")
+        self.title = QLabel(tr("Pré-visualização"))
         self.title.setObjectName("panelTitle")
         self.title.setWordWrap(True)
 
@@ -70,7 +71,7 @@ class PreviewPanel(QWidget):
         self.page_lbl = QLabel("–")
         self.zoom_out = QToolButton(text="−")
         self.zoom_in = QToolButton(text="+")
-        self.open_btn = QPushButton("Abrir PDF")
+        self.open_btn = QPushButton(tr("Abrir PDF"))
         for w, slot in ((self.prev_btn, lambda: self.go(-1)), (self.next_btn, lambda: self.go(1)),
                         (self.zoom_out, lambda: self.set_zoom(self.zoom / 1.2)),
                         (self.zoom_in, lambda: self.set_zoom(self.zoom * 1.2)),
@@ -90,7 +91,7 @@ class PreviewPanel(QWidget):
         # Separador de metadados
         self.f_title = QLineEdit()
         self.f_authors = QPlainTextEdit()
-        self.f_authors.setPlaceholderText("Um autor por linha: Apelido, Nome")
+        self.f_authors.setPlaceholderText(tr("Um autor por linha: Apelido, Nome"))
         self.f_year = QLineEdit()
         self.f_journal = QLineEdit()
         self.f_volume = QLineEdit()
@@ -98,7 +99,7 @@ class PreviewPanel(QWidget):
         self.f_pages = QLineEdit()
         self.f_doi = QLineEdit()
         self.f_keywords = QLineEdit()
-        self.f_keywords.setPlaceholderText("separadas por ;")
+        self.f_keywords.setPlaceholderText(tr("separadas por ;"))
         self.f_abstract = QPlainTextEdit()
         self.source_lbl = QLabel()
         self.source_lbl.setObjectName("hint")
@@ -107,32 +108,32 @@ class PreviewPanel(QWidget):
         self.terms_lbl.setWordWrap(True)
         self.terms_lbl.setObjectName("hint")
         form = QFormLayout()
-        form.addRow("Título", self.f_title)
-        form.addRow("Autores", self.f_authors)
-        form.addRow("Ano", self.f_year)
-        form.addRow("Revista", self.f_journal)
+        form.addRow(tr("Título"), self.f_title)
+        form.addRow(tr("Autores"), self.f_authors)
+        form.addRow(tr("Ano"), self.f_year)
+        form.addRow(tr("Revista"), self.f_journal)
         vip = QHBoxLayout()
-        for lbl, w in (("Vol.", self.f_volume), ("N.º", self.f_issue), ("Págs.", self.f_pages)):
+        for lbl, w in ((tr("Vol."), self.f_volume), (tr("N.º"), self.f_issue), (tr("Págs."), self.f_pages)):
             w.setMinimumWidth(40)
             vip.addWidget(QLabel(lbl))
             vip.addWidget(w)
         form.addRow("", vip)
         form.addRow("DOI", self.f_doi)
-        form.addRow("Palavras-chave", self.f_keywords)
-        form.addRow("Resumo", self.f_abstract)
+        form.addRow(tr("Palavras-chave"), self.f_keywords)
+        form.addRow(tr("Resumo"), self.f_abstract)
         form.addRow("", self.source_lbl)
-        form.addRow("Termos", self.terms_lbl)
-        self.save_btn = QPushButton("Guardar correções")
-        self.save_btn.setToolTip("As correções ficam guardadas neste computador e são\n"
-                                 "reaplicadas sempre que o PDF voltar a ser analisado.")
+        form.addRow(tr("Termos"), self.terms_lbl)
+        self.save_btn = QPushButton(tr("Guardar correções"))
+        self.save_btn.setToolTip(tr("As correções ficam guardadas neste computador e são\n"
+                                    "reaplicadas sempre que o PDF voltar a ser analisado."))
         self.save_btn.clicked.connect(self.save_metadata)
-        self.reset_btn = QPushButton("Repor")
-        self.reset_btn.setToolTip("Repor os metadados automáticos (do PDF/CrossRef),\n"
-                                  "apagando as correções manuais deste artigo.")
+        self.reset_btn = QPushButton(tr("Repor"))
+        self.reset_btn.setToolTip(tr("Repor os metadados automáticos (do PDF/CrossRef),\n"
+                                     "apagando as correções manuais deste artigo."))
         self.reset_btn.clicked.connect(lambda: self.reset_metadata())
-        self.ris_btn = QPushButton("Exportar RIS…")
+        self.ris_btn = QPushButton(tr("Exportar RIS…"))
         self.ris_btn.setObjectName("primary")
-        self.ris_btn.setToolTip("Exportar a referência deste artigo para um ficheiro RIS")
+        self.ris_btn.setToolTip(tr("Exportar a referência deste artigo para um ficheiro RIS"))
         self.ris_btn.clicked.connect(lambda: self.article and self.export_requested.emit(self.article))
         btns = QHBoxLayout()
         btns.addWidget(self.save_btn)
@@ -155,8 +156,8 @@ class PreviewPanel(QWidget):
         pl.addWidget(self.view)
 
         self.tabs = QTabWidget()
-        self.tabs.addTab(page_widget, "Pré-visualização")
-        self.tabs.addTab(meta_scroll, "Metadados / RIS")
+        self.tabs.addTab(page_widget, tr("Pré-visualização"))
+        self.tabs.addTab(meta_scroll, tr("Metadados / RIS"))
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.title)
@@ -186,15 +187,15 @@ class PreviewPanel(QWidget):
                   self.save_btn, self.ris_btn):
             w.setEnabled(enabled)
         if article is None:
-            self.title.setText("Pré-visualização")
-            self.view.show_image(None, "Selecione um artigo para ver a pré-visualização.")
+            self.title.setText(tr("Pré-visualização"))
+            self.view.show_image(None, tr("Selecione um artigo para ver a pré-visualização."))
             self._fill_form()
             return
         self.title.setText(article.display_title)
         try:
             self.doc = fitz.open(article.path)
         except Exception as exc:
-            self.view.show_image(None, f"Não foi possível abrir o PDF:\n{exc}")
+            self.view.show_image(None, tr("Não foi possível abrir o PDF:\n{error}", error=exc))
         self._fill_form()
         self.render()
 
@@ -215,7 +216,7 @@ class PreviewPanel(QWidget):
                     painter.fillRect(QRectF(r.x0 * scale, r.y0 * scale, r.width * scale, r.height * scale), color)
             painter.end()
         self.view.show_image(img)
-        self.page_lbl.setText(f"Página {self.page_no + 1} de {self.doc.page_count}")
+        self.page_lbl.setText(tr("Página {page} de {total}", page=self.page_no + 1, total=self.doc.page_count))
         self.prev_btn.setEnabled(self.page_no > 0)
         self.next_btn.setEnabled(self.page_no < self.doc.page_count - 1)
 
@@ -257,13 +258,13 @@ class PreviewPanel(QWidget):
             self.terms_lbl.setText("")
             self.reset_btn.setEnabled(False)
             return
-        src = {"crossref": "Metadados confirmados no CrossRef.",
-               "manual": "Metadados corrigidos manualmente (guardados neste computador)."}.get(
-            m.source, "Metadados estimados a partir do PDF: convém rever antes de exportar.")
+        src = tr({"crossref": "Metadados confirmados no CrossRef.",
+                  "manual": "Metadados corrigidos manualmente (guardados neste computador)."}.get(
+            m.source, "Metadados estimados a partir do PDF: convém rever antes de exportar."))
         if a.ocr_used:
-            src += " Texto obtido por OCR (PDF digitalizado): confirme título e autores."
+            src += tr(" Texto obtido por OCR (PDF digitalizado): confirme título e autores.")
         elif a.needs_ocr:
-            src += " O PDF parece digitalizado (sem texto): ative o OCR e reanalise."
+            src += tr(" O PDF parece digitalizado (sem texto): ative o OCR e reanalise.")
         self.source_lbl.setText(src)
         self.terms_lbl.setText(", ".join(a.top_terms))
         self.reset_btn.setEnabled(m.source == "manual" and a.auto_metadata is not None)
@@ -287,8 +288,8 @@ class PreviewPanel(QWidget):
         m.source = "manual"
         if self.store is not None and self.article.key:
             if not self.store.save_edit(self.article.key, m, self.article.path):
-                QMessageBox.warning(self, APP_NAME, "As alterações foram aplicadas, mas não foi possível "
-                                    f"guardá-las em disco:\n{self.store.edits_file}")
+                QMessageBox.warning(self, tr(APP_NAME), tr("As alterações foram aplicadas, mas não foi possível "
+                                                           "guardá-las em disco:\n{file}", file=self.store.edits_file))
         self.title.setText(self.article.display_title)
         self._fill_form()
         self.metadata_changed.emit(self.article)
@@ -298,7 +299,7 @@ class PreviewPanel(QWidget):
         if a is None or a.auto_metadata is None or a.metadata.source != "manual":
             return
         if confirm and QMessageBox.question(
-                self, APP_NAME, "Apagar as correções manuais deste artigo e repor os metadados automáticos?"
+                self, tr(APP_NAME), tr("Apagar as correções manuais deste artigo e repor os metadados automáticos?")
         ) != QMessageBox.Yes:
             return
         if self.store is not None and a.key:

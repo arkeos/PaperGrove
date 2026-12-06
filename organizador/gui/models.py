@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt
 
+from ..i18n import tr
 from ..models import Article
 
 COLUMNS = ["Título", "Autores", "Ano", "Revista", "Metadados"]
@@ -33,7 +34,7 @@ class ArticleTableModel(QAbstractTableModel):
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if orientation == Qt.Horizontal and role == Qt.DisplayRole:
-            return COLUMNS[section]
+            return tr(COLUMNS[section])
         return None
 
     def data(self, index, role=Qt.DisplayRole):
@@ -55,19 +56,19 @@ class ArticleTableModel(QAbstractTableModel):
                 return m.journal
             if col == 4:
                 if art.error:
-                    return "erro"
+                    return tr("erro")
                 if art.needs_ocr:
-                    return "sem texto"
-                label = {"crossref": "CrossRef ✓", "manual": "manual ✎"}.get(m.source, m.source)
+                    return tr("sem texto")
+                label = {"crossref": "CrossRef ✓", "manual": tr("manual ✎")}.get(m.source, tr(m.source))
                 return label + (" · OCR" if art.ocr_used else "")
         if role == Qt.ToolTipRole:
             parts = [art.path.name]
             if id(art) in self.secondary:
-                parts.append("Também pertence a este tópico (não é o tema principal do artigo).")
+                parts.append(tr("Também pertence a este tópico (não é o tema principal do artigo)."))
             if art.error:
                 parts.append(art.error)
             if art.top_terms:
-                parts.append("Termos: " + ", ".join(art.top_terms))
+                parts.append(tr("Termos: {terms}", terms=", ".join(art.top_terms)))
             if m.doi:
                 parts.append("DOI: " + m.doi)
             return "\n".join(parts)

@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .i18n import tr
+
 MODEL_NAME = "multilingual-e5-small"
 MAX_TOKENS = 512
 BATCH = 8
@@ -45,10 +47,10 @@ def unavailable_reason() -> str:
         import onnxruntime  # noqa: F401
         import tokenizers  # noqa: F401
     except ImportError:
-        return "Faltam as bibliotecas onnxruntime/tokenizers."
+        return tr("Faltam as bibliotecas onnxruntime/tokenizers.")
     if find_model() is None:
-        return ("O modelo semântico não está instalado (reinstale e escolha o componente "
-                "«Agrupamento semântico»).")
+        return tr("O modelo semântico não está instalado (reinstale e escolha o componente "
+                  "«Agrupamento semântico»).")
     return ""
 
 
@@ -59,7 +61,7 @@ class Embedder:
 
         model_dir = model_dir or find_model()
         if model_dir is None:
-            raise RuntimeError(unavailable_reason() or "Modelo semântico não encontrado.")
+            raise RuntimeError(unavailable_reason() or tr("Modelo semântico não encontrado."))
         self.tokenizer = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
         self.tokenizer.enable_truncation(max_length=MAX_TOKENS)
         pad_id = self.tokenizer.token_to_id("<pad>")

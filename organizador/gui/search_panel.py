@@ -7,6 +7,7 @@ from typing import Callable
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHeaderView, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
+from ..i18n import plural, tr
 from ..models import Article
 from ..search import ArticleHit
 
@@ -27,7 +28,7 @@ class SearchResultsPanel(QWidget):
         self.hint.setWordWrap(True)
         self.tree = QTreeWidget()
         self.tree.setColumnCount(3)
-        self.tree.setHeaderLabels(["Artigo / página", "Grupo", "Ocorrências"])
+        self.tree.setHeaderLabels([tr("Artigo / página"), tr("Grupo"), tr("Ocorrências")])
         self.tree.setAlternatingRowColors(True)
         self.tree.setTextElideMode(Qt.ElideRight)
         hh = self.tree.header()
@@ -47,15 +48,15 @@ class SearchResultsPanel(QWidget):
         self.hits, self.terms = hits, terms
         self.tree.clear()
         if not query:
-            self.header.setText("Pesquisa no texto dos artigos")
-            self.hint.setText("Escreva palavras na caixa de pesquisa e carregue em Enter. Maiúsculas e acentos "
-                              "são ignorados; use \"aspas\" para uma expressão exata. Só aparecem os artigos "
-                              "que contêm todos os termos.")
+            self.header.setText(tr("Pesquisa no texto dos artigos"))
+            self.hint.setText(tr("Escreva palavras na caixa de pesquisa e carregue em Enter. Maiúsculas e acentos "
+                                 "são ignorados; use \"aspas\" para uma expressão exata. Só aparecem os artigos "
+                                 "que contêm todos os termos."))
             return
         n_pages = sum(len(h.pages) for h in hits)
-        self.header.setText(f"{len(hits)} artigo{'s' if len(hits) != 1 else ''} com «{query}»")
-        self.hint.setText("Clique numa página para a abrir na pré-visualização, com os termos destacados."
-                          if hits else "Nenhum artigo contém todos os termos. Experimente menos palavras.")
+        self.header.setText(plural(len(hits), "{n} artigo com «{query}»", "{n} artigos com «{query}»", query=query))
+        self.hint.setText(tr("Clique numa página para a abrir na pré-visualização, com os termos destacados.")
+                          if hits else tr("Nenhum artigo contém todos os termos. Experimente menos palavras."))
         for hit in hits:
             top = QTreeWidgetItem([hit.article.display_title, self.group_of(hit.article), str(hit.count)])
             top.setData(0, ROLE, (hit.article, hit.pages[0].page if hit.pages else 0))
@@ -64,7 +65,7 @@ class SearchResultsPanel(QWidget):
             f.setBold(True)
             top.setFont(0, f)
             for p in hit.pages:
-                child = QTreeWidgetItem([f"p. {p.page + 1}:  {p.snippet}", "", str(p.count)])
+                child = QTreeWidgetItem([tr("p. {page}:  {snippet}", page=p.page + 1, snippet=p.snippet), "", str(p.count)])
                 child.setData(0, ROLE, (hit.article, p.page))
                 child.setToolTip(0, p.snippet)
                 top.addChild(child)

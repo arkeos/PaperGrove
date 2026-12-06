@@ -4,7 +4,7 @@
 
 #define AppName "Organizador de Artigos"
 #ifndef AppVersion
-  #define AppVersion "0.4.0"
+  #define AppVersion "0.5.0"
 #endif
 #define AppExe "OrganizadorArtigos.exe"
 #define AppURL "https://github.com/arkeos/Test01"
@@ -61,6 +61,10 @@ portuguese.TypeCustom=Personalizada
 english.TypeCustom=Custom
 portuguese.CompSemantic=Agrupamento semântico (modelo de linguagem multilingue, ~130 MB)
 english.CompSemantic=Semantic grouping (multilingual language model, ~130 MB)
+portuguese.AppLanguageCode=pt
+english.AppLanguageCode=en
+portuguese.IconComment=Organizar artigos em PDF por tema
+english.IconComment=Organise PDF articles by topic
 portuguese.Integration=Integração com o Windows:
 english.Integration=Windows integration:
 
@@ -87,10 +91,12 @@ Source: "..\dist\OrganizadorArtigos\*"; DestDir: "{app}"; Flags: ignoreversion r
 Source: "..\models\*"; DestDir: "{app}\models"; Components: semantic; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Organizar artigos em PDF por tema"
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:IconComment}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
+; Idioma inicial da aplicação = idioma escolhido no instalador (só se ainda não houver escolha).
+Root: HKCU; Subkey: "Software\OrganizadorArtigos\OrganizadorArtigos"; ValueType: string; ValueName: "language"; ValueData: "{cm:AppLanguageCode}"; Flags: createvalueifdoesntexist
 ; Clique direito numa pasta (e no fundo de uma pasta aberta) → abre e analisa essa pasta.
 Root: HKA; Subkey: "Software\Classes\Directory\shell\OrganizadorArtigos"; ValueType: string; ValueName: ""; ValueData: "{cm:ContextMenuVerb}"; Flags: uninsdeletekey; Tasks: contextmenu
 Root: HKA; Subkey: "Software\Classes\Directory\shell\OrganizadorArtigos"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"",0"; Tasks: contextmenu

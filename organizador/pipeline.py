@@ -11,6 +11,7 @@ from typing import Callable
 from .clustering import cluster_articles
 from .crossref import CrossRefClient, merge
 from .extract import apply_ocr, extract_article, find_pdfs
+from .i18n import tr
 from .models import Article, Cluster
 from .ocr import find_tessdata, ocr_pdf
 from .semantic import shared_embedder
@@ -65,7 +66,7 @@ def run_ocr(articles: list[Article], store: LocalStore, language: str, tessdata:
             report: Progress) -> None:
     pending = [a for a in articles if a.needs_ocr and not a.error]
     for i, art in enumerate(pending, 1):
-        report(i - 1, len(pending), f"OCR ({i}/{len(pending)}): {art.path.name}")
+        report(i - 1, len(pending), tr("OCR ({i}/{n}): {name}", i=i, n=len(pending), name=art.path.name))
         result = store.get_ocr(art.key, language) if art.key else None
         if result is None:
             try:
@@ -76,7 +77,7 @@ def run_ocr(articles: list[Article], store: LocalStore, language: str, tessdata:
                 store.save_ocr(art.key, language, result)
         apply_ocr(art, result)
     if pending:
-        report(len(pending), len(pending), "OCR concluído")
+        report(len(pending), len(pending), tr("OCR concluído"))
 
 
 def analyse_folder(
@@ -107,7 +108,7 @@ def analyse_folder(
     with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
         for i, art in enumerate(pool.map(extract_article, paths), 1):
             articles.append(art)
-            report(i, total, f"A ler {art.path.name}")
+            report(i, total, tr("A ler {name}", name=art.path.name))
 
     if ocr_language:
         tessdata = tessdata or find_tessdata()
@@ -119,15 +120,15 @@ def analyse_folder(
         readable = [a for a in articles if not a.error and not a.needs_ocr]
         with ThreadPoolExecutor(max_workers=4) as pool:  # o CrossRef pede uso moderado
             for i, _ in enumerate(pool.map(lambda a: enrich(a, client), readable), 1):
-                report(i, len(readable), "A obter metadados no CrossRef")
+                report(i, len(readable), tr("A obter metadados no CrossRef"))
 
     apply_saved_edits(articles, store)
 
-    report(1, 1, "A agrupar por tema")
+    report(1, 1, tr("A agrupar por tema"))
     if method == "semantic" and embedder is None:
-        report(0, 0, "A carregar o modelo semântico")
+        report(0, 0, tr("A carregar o modelo semântico"))
         embedder = shared_embedder()
     clusters = cluster_articles(articles, n_clusters=n_clusters, method=method, embedder=embedder,
-                                progress=lambda d, t: report(d, t, "A calcular o significado de cada artigo"))
+                                progress=lambda d, t: report(d, t, tr("A calcular o significado de cada artigo")))
     apply_group_names(clusters, store)
     return articles, clusters
