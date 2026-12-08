@@ -51,6 +51,7 @@ from ..semantic import unavailable_reason as semantic_unavailable_reason
 from ..store import LocalStore
 from .about import AboutDialog
 from .duplicates_dialog import DuplicatesDialog
+from .graph_view import GraphWindow
 from .updates import UpdateController
 from .models import ArticleFilterModel, ArticleTableModel
 from .preview import PreviewPanel
@@ -248,6 +249,10 @@ class MainWindow(QMainWindow):
         self.duplicate_groups: list[list[Article]] = []
         tb.addWidget(self.dup_btn)
         self._update_duplicates_button()
+        self.graph_act = QAction(tr("🕸  Grafos"), self, triggered=lambda: self.show_graphs())
+        self.graph_act.setToolTip(tr("Redes de coautoria e de palavras-chave: clique num nó para ver os artigos"))
+        tb.addAction(self.graph_act)
+        self.graph_window: GraphWindow | None = None
 
         # 2.ª linha: opções da análise.
         self.addToolBarBreak()
@@ -525,6 +530,8 @@ class MainWindow(QMainWindow):
         self.panels = []
         self.preview.set_article(None)
         if not articles:
+            if self.graph_window is not None:
+                self.graph_window.close()
             self.statusBar().showMessage(tr("Não foram encontrados PDFs nesta pasta."))
             self._show_welcome()
             return
@@ -545,6 +552,8 @@ class MainWindow(QMainWindow):
         self._set_actions_enabled(True)
         self.duplicate_groups = find_duplicates(articles)
         self._update_duplicates_button()
+        if self.graph_window is not None:
+            self.graph_window.set_data(articles, clusters, self.folder)
         n_ok = sum(1 for a in articles if a.metadata.source == "crossref")
         n_bad = sum(1 for a in articles if a.error or a.needs_ocr)
         n_ocr = sum(1 for a in articles if a.ocr_used)
@@ -616,6 +625,8 @@ class MainWindow(QMainWindow):
         self._refresh_group_item(self.panels.index(panel))
         if self.results_panel is not None:
             self.results_panel.refresh_groups()
+        if self.graph_window is not None:
+            self.graph_window.refresh_legend()
 
     def group_of(self, article: Article) -> str:
         """Nome do tema principal do artigo."""
@@ -704,6 +715,8 @@ class MainWindow(QMainWindow):
             for a in changed:
                 p.model.refresh(a)
         self._update_duplicates_button()
+        if self.graph_window is not None:
+            self.graph_window.rebuild()  # autores ou palavras-chave corrigidos
 
     def _on_note_changed(self, article: Article) -> None:
         for p in self.panels:
@@ -742,6 +755,25 @@ class MainWindow(QMainWindow):
                 panel.table.scrollTo(index)
                 break
         self.preview.set_article(article)
+
+    # ------------------------------------------------------------ grafos
+    def show_graphs(self) -> GraphWindow | None:
+        if not self.articles:
+            return None
+        if self.graph_window is None:
+            self.graph_window = GraphWindow(self.articles, self.clusters, self.group_of, self.folder, self)
+            self.graph_window.article_requested.connect(self._open_from_graph)
+            self.graph_window.destroyed.connect(lambda: setattr(self, "graph_window", None))
+            self.graph_window.setAttribute(Qt.WA_DeleteOnClose)
+        self.graph_window.show()
+        self.graph_window.raise_()
+        self.graph_window.activateWindow()
+        return self.graph_window
+
+    def _open_from_graph(self, article: Article) -> None:
+        self.select_article(article)
+        self.raise_()
+        self.activateWindow()
 
     # ------------------------------------------------------------ exportação
     def export_all(self) -> None:
@@ -877,7 +909,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, tr(APP_NAME), msg)
 
     def _set_actions_enabled(self, on: bool) -> None:
-        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_md_act):
+        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_md_act, self.graph_act):
             act.setEnabled(on)
         self.export_btn.setEnabled(on)
 

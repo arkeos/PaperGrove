@@ -366,4 +366,58 @@ EN: dict[str, str] = {
     'Não foi possível iniciar o instalador:\n{file}': 'The installer could not be started:\n{file}',
     'Não foi possível procurar atualizações:\n{error}': 'Could not check for updates:\n{error}',
     '⬆  Nova versão {v}': '⬆  New version {v}',
+    # --- grafos de coautoria e palavras-chave
+    "🕸  Grafos": "🕸  Graphs",
+    "Redes de coautoria e de palavras-chave: clique num nó para ver os artigos":
+        "Co-authorship and keyword networks: click a node to see its articles",
+    "Grafos — {app}": "Graphs — {app}",
+    "Grafo:": "Graph:",
+    "Coautoria (autores)": "Co-authorship (authors)",
+    "Coautoria: autores ligados quando assinam o mesmo artigo.\nPalavras-chave: termos ligados quando aparecem "
+    "no mesmo artigo.":
+        "Co-authorship: authors linked when they sign the same article.\nKeywords: terms linked when they appear "
+        "in the same article.",
+    "  Ligações mín.:": "  Min. links:",
+    "  Máx. nós:": "  Max. nodes:",
+    "Mostrar só ligações com pelo menos este número de artigos em comum":
+        "Only show links with at least this many articles in common",
+    "Número máximo de nós (ficam os que têm mais artigos)": "Maximum number of nodes (those with most articles stay)",
+    "Esconder nós sem ligações": "Hide unlinked nodes",
+    "Completar com termos característicos": "Fill in with characteristic terms",
+    "Os artigos sem palavras-chave usam os termos que o agrupamento temático encontrou (nós com padrão).":
+        "Articles without keywords use the terms found by the topic grouping (patterned nodes).",
+    "Procurar nó…": "Find node…",
+    "Ajustar": "Fit",
+    "Ver o grafo inteiro (a roda do rato aproxima, arrastar desloca)":
+        "Show the whole graph (mouse wheel zooms, drag to pan)",
+    "Imagem (PNG)…": "Image (PNG)…",
+    "GraphML (Gephi)…": "GraphML (Gephi)…",
+    "Exportar para o Gephi, Cytoscape ou yEd": "Export to Gephi, Cytoscape or yEd",
+    "Exportar GraphML": "Export GraphML",
+    "Guardar imagem": "Save image",
+    "Não foi possível guardar a imagem.": "The image could not be saved.",
+    "coautoria": "co-authorship",
+    "palavras-chave": "keywords",
+    "autores": "authors",
+    "Clique num nó para ver os artigos.": "Click a node to see its articles.",
+    "Clique para abrir o artigo na janela principal": "Click to open the article in the main window",
+    "Artigos:": "Articles:",
+    "Coautores:": "Co-authors:",
+    "Aparece com:": "Appears with:",
+    "Escondido pelos filtros atuais": "Hidden by the current filters",
+    "Também escrito: {names}": "Also written: {names}",
+    "(termo característico: os artigos não indicam palavras-chave)":
+        "(characteristic term: the articles list no keywords)",
+    "{a} — {b}: {n} artigo(s) em comum": "{a} — {b}: {n} article(s) in common",
+    "{shown} de {total} {what} · {links} ligações · {covered} de {n} artigos com {what}":
+        "{shown} of {total} {what} · {links} links · {covered} of {n} articles with {what}",
+    ". Os autores vêm do CrossRef (com DOI e modo online) ou dos metadados do PDF; pode acrescentá-los no "
+    "separador «Metadados / RIS» da pré-visualização.":
+        ". Authors come from CrossRef (with a DOI and online mode) or from the PDF metadata; you can add them in "
+        "the “Metadata / RIS” tab of the preview.",
+    "{n} comunidade ligada": "{n} linked community",
+    "{n} comunidades ligadas": "{n} linked communities",
+    "Cor = grupo temático mais comum: ": "Colour = most common topic group: ",
+    "outros grupos": "other groups",
+    "Nenhum nó corresponde a «{text}».": "No node matches “{text}”.",
 }
