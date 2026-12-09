@@ -89,6 +89,17 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     `git tag organizador-v0.8.0 && git push origin organizador-v0.8.0` (o workflow compila e
     cria a versão com o instalador). **Requer que as versões sejam públicas**: com o repositório
     privado, a app não as consegue ver e simplesmente não encontra atualizações.
+19. **Grafos de autores e de palavras-chave:** botão *🕸 Grafos*. Abre uma janela com a rede de
+    **coautoria** (autores ligados quando assinam o mesmo artigo) ou a rede de **palavras-chave**
+    (termos ligados quando aparecem no mesmo artigo). O tamanho do nó é o número de artigos, a
+    espessura da ligação o número de artigos em comum e a cor o grupo temático mais comum.
+    Clicar num nó mostra os seus artigos e coautores (ou termos vizinhos); clicar num artigo
+    abre-o na janela principal. As variantes do mesmo nome juntam-se («Silva, J.», «João Silva»,
+    «SILVA, Joao»): mesmo apelido e mesma inicial, sem acentos; dois nomes próprios diferentes
+    com a mesma inicial («João» e «José») ficam separados. Nas palavras-chave ignoram-se
+    maiúsculas, acentos, hífenes e o plural simples; os artigos sem palavras-chave podem usar os
+    termos característicos do agrupamento (nós com padrão). Filtros: ligações mínimas, número
+    máximo de nós, esconder nós soltos. Exporta PNG e GraphML (Gephi, Cytoscape, yEd).
 
 Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
 à parte, «Sem texto», em vez de interromperem a análise.
@@ -144,6 +155,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/markdown.py` | Conversão de artigos para Markdown |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
 | `organizador/duplicates.py` | Deteção de artigos repetidos (ficheiro, DOI, título) |
+| `organizador/graphs.py` | Grafos de coautoria e de palavras-chave, junção de variantes de nomes, disposição e GraphML |
 | `organizador/updater.py` | Procura, descarga e verificação de versões novas (GitHub Releases) |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |
 | `organizador/gui/` | Interface PySide6: janela principal, janelas temáticas, pré-visualização |
@@ -157,3 +169,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 - Sem DOI, os metadados são estimados e devem ser revistos (a tabela indica a origem:
   *CrossRef ✓*, *heurística* ou *manual*).
 - As correções ficam guardadas só neste computador (não são sincronizadas).
+- O grafo de coautoria depende dos autores identificados: vêm do CrossRef (com DOI) ou dos
+  metadados do PDF, que muitas vezes estão vazios. Podem acrescentar-se à mão no separador
+  *Metadados / RIS*. Dois investigadores com o mesmo apelido e a mesma inicial, escritos só
+  com iniciais, ficam juntos.
