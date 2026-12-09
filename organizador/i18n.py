@@ -212,10 +212,12 @@ EN: dict[str, str] = {
     "Grupo": "Group",
     "Ocorrências": "Matches",
     "Pesquisa no texto dos artigos": "Full-text search",
-    "Escreva palavras na caixa de pesquisa e carregue em Enter. Maiúsculas e acentos são ignorados; use \"aspas\" "
-    "para uma expressão exata. Só aparecem os artigos que contêm todos os termos.":
-        "Type words in the search box and press Enter. Case and accents are ignored; use \"quotes\" for an exact "
-        "phrase. Only articles containing every term are shown.",
+    "Escreva palavras na caixa de pesquisa e carregue em Enter. Maiúsculas e acentos são ignorados e cada "
+    "palavra encontra também as que começam por ela (clima → climáticas). Use \"aspas\" para uma expressão "
+    "exata, OU para alternativas (seca OU cheia) e -palavra para excluir. Também procura nas suas notas.":
+        "Type words in the search box and press Enter. Case and accents are ignored and each word also finds "
+        "words starting with it (climate → climatic). Use \"quotes\" for an exact phrase, OR for alternatives "
+        "(drought OR flood) and -word to exclude. Your notes are searched too.",
     "{n} artigo com «{query}»": "{n} article with “{query}”",
     "{n} artigos com «{query}»": "{n} articles with “{query}”",
     "Clique numa página para a abrir na pré-visualização, com os termos destacados.":
@@ -462,4 +464,12 @@ EN: dict[str, str] = {
     "revista": "journal",
     "título": "title",
     "volume": "volume",
+    # --- pesquisa no texto integral (0.11.0)
+    "pesquisa": "search",
+    " ou ": " or ",
+    " · sem: {terms}": " · without: {terms}",
+    "Exportar para um ficheiro RIS os artigos encontrados": "Export the articles found to a RIS file",
+    "Exportar resultados (RIS)…": "Export results (RIS)…",
+    "Nota:  {snippet}": "Note:  {snippet}",
+    "Procura: {terms}": "Searching for: {terms}",
 }

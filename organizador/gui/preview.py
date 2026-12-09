@@ -212,6 +212,12 @@ class PreviewPanel(QWidget):
         self.set_article(None)
 
     # ------------------------------------------------------------ PDF
+    def show_note(self, article: Article) -> None:
+        """Abre o separador de notas do artigo (resultado de pesquisa encontrado na nota)."""
+        if article is not self.article:
+            self.set_article(article)
+        self.tabs.setCurrentIndex(2)
+
     def show_page(self, article: Article, page_no: int, highlights: list[str] | None = None) -> None:
         """Abre o artigo numa página concreta, destacando os termos pesquisados."""
         if article is not self.article:

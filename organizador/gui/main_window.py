@@ -46,7 +46,7 @@ from ..ocr import find_tessdata, language_choices
 from ..pipeline import CompletionReport, analyse_folder, complete_references, default_cache_dir, default_client
 from ..markdown import write_markdown, write_markdown_per_group
 from ..ris import safe_filename, write_ris, write_ris_per_group
-from ..search import SearchIndex, highlight_terms
+from ..search import NOTE_PAGE, SearchIndex, highlight_terms, parse as parse_search
 from ..semantic import unavailable_reason as semantic_unavailable_reason
 from ..store import LocalStore
 from .about import AboutDialog
@@ -737,12 +737,20 @@ class MainWindow(QMainWindow):
         query = self.search.text().strip()
         if self.results_panel is None:
             self.results_panel = SearchResultsPanel(self.group_of)
-            self.results_panel.page_requested.connect(self.preview.show_page)
+            self.results_panel.page_requested.connect(self._open_search_hit)
+            self.results_panel.export_requested.connect(lambda arts: self._export(arts, tr("pesquisa")))
             self.tabs.insertTab(0, self.results_panel, tr("🔍  Pesquisa"))
-        hits = self.search_index.search(query) if query else []
-        self.results_panel.show_results(query, hits, highlight_terms(query))
+        parsed = parse_search(query)
+        hits = self.search_index.search(parsed) if query else []
+        self.results_panel.show_results(query, hits, highlight_terms(query), parsed)
         self.tabs.setTabText(self.tabs.indexOf(self.results_panel), tr("🔍  Pesquisa ({n})", n=len(hits)))
         self.tabs.setCurrentWidget(self.results_panel)
+
+    def _open_search_hit(self, article: Article, page: int, terms: list) -> None:
+        if page == NOTE_PAGE:
+            self.preview.show_note(article)
+        else:
+            self.preview.show_page(article, page, terms)
 
     # ------------------------------------------------------------ navegação
     def _on_group_row(self, row: int) -> None:

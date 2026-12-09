@@ -66,7 +66,7 @@ def test_safe_filename():
 def test_fold_and_query():
     assert fold("Alterações Climáticas") == "alteracoes climaticas"
     assert len(fold("Ação ÇÃ")) == len("Ação ÇÃ")
-    assert parse_query('Clima "nível do  mar" x') == ["nivel do mar", "clima"]
+    assert parse_query('Clima "nível do  mar" x') == ["clima", "nivel do mar"]
 
 
 def _multipage_pdf(path: Path) -> None:
@@ -103,3 +103,28 @@ def test_full_text_search(pdf_folder: Path, tmp_path: Path):
     assert index.search("erosão inexistente") == []  # exige todos os termos
     assert {h.article.path.name for h in index.search("neural")} == {"ml_0.pdf"}
     assert index.search("") == []
+
+
+def test_search_syntax_or_exclude_prefix_and_notes(pdf_folder: Path):
+    from organizador.search import NOTE_PAGE, highlight_terms, parse
+
+    q = parse('clima "nível do mar" -glaciar seca OU cheia ou')
+    assert q.groups == [["clima"], ["nivel do mar"], ["seca", "cheia"]] and q.excluded == ["glaciar"]
+    assert parse('-"sea level" x').excluded == ["sea level"] and not parse("-x -y")
+    assert highlight_terms('seca OU cheia -glaciar "nível do mar"') == ["seca", "cheia", "nível do mar"]
+
+    _multipage_pdf(pdf_folder / "costa.pdf")
+    costa = extract_article(pdf_folder / "costa.pdf")
+    ml = extract_article(pdf_folder / "ml_0.pdf")
+    index = SearchIndex([costa, ml])
+    # Início de palavra: «monitor» encontra «monitorização», mas «itoriz» (meio da palavra) não.
+    assert [h.article for h in index.search("monitor")] == [costa]
+    assert index.search("itoriz") == []
+    # Alternativas e exclusões.
+    assert {h.article.path.name for h in index.search("erosão OU neural")} == {"costa.pdf", "ml_0.pdf"}
+    assert [h.article for h in index.search("erosão OR neural -aveiro")] == [ml]
+    # A nota pessoal também é pesquisada, e aparece em primeiro lugar no resultado.
+    ml.note = "Usar no capítulo 3 sobre paleografia"
+    [hit] = index.search("paleografia")
+    assert hit.article is ml and hit.pages[0].page == NOTE_PAGE and "paleografia" in hit.pages[0].snippet
+    assert [h.article for h in index.search("neural paleografia")] == [ml]  # um termo no texto, outro na nota

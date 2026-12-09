@@ -59,9 +59,13 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     Todas as exportações levam o nome do grupo no campo `LB` (*Label* no EndNote), útil para
     criar grupos inteligentes.
 12. **Pesquisa no texto integral:** escolher *Pesquisar no texto* ao lado da caixa de pesquisa.
-    Procura em todas as páginas, ignora maiúsculas e acentos, aceita `"expressões exatas"` e só
-    mostra artigos com todos os termos. Clicar numa página abre-a na pré-visualização com os
-    termos destacados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
+    Procura em todas as páginas e nas notas pessoais, ignora maiúsculas e acentos e só mostra
+    artigos com todos os termos. Cada palavra é procurada no início das palavras (`clima`
+    encontra *climáticas*, mas `rat` não encontra *generation*). Aceita `"expressões exatas"`,
+    alternativas com `OU`/`OR` (`seca OU cheia`) e exclusões com `-` (`-glaciar`); por baixo
+    da caixa aparece como a pesquisa foi interpretada. Clicar numa página abre-a na
+    pré-visualização com os termos destacados (um resultado na nota abre o separador *Notas*), e
+    *Exportar resultados (RIS)* exporta os artigos encontrados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
     há destaque na imagem.
 
 13. **Idioma da aplicação:** português europeu (por omissão) ou inglês, na caixa 🌐 à direita
@@ -157,7 +161,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/semantic.py` | Embeddings multilingues offline (onnxruntime + tokenizers) |
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
 | `organizador/store.py` | Correções de metadados, notas, nomes de grupos e cache de OCR guardados entre sessões |
-| `organizador/search.py` | Pesquisa no texto integral (sem acentos/maiúsculas, excertos por página) |
+| `organizador/search.py` | Pesquisa no texto integral e nas notas (sem acentos/maiúsculas, OU, exclusões, excertos por página) |
 | `organizador/gui/about.py` | Janela «Sobre» e estatísticas da IA no desenvolvimento |
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
 | `organizador/markdown.py` | Conversão de artigos para Markdown |
