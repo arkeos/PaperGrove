@@ -52,6 +52,7 @@ from ..store import LocalStore, parse_tags
 from .about import AboutDialog
 from .duplicates_dialog import DuplicatesDialog
 from .graph_view import GraphWindow
+from .timeline_view import TimelineWindow
 from .updates import UpdateController
 from .models import ArticleFilterModel, ArticleTableModel
 from .preview import PreviewPanel
@@ -284,6 +285,10 @@ class MainWindow(QMainWindow):
         self.graph_act.setToolTip(tr("Redes de coautoria e de palavras-chave: clique num nó para ver os artigos"))
         tb.addAction(self.graph_act)
         self.graph_window: GraphWindow | None = None
+        self.timeline_act = QAction(tr("📈  Linha temporal"), self, triggered=lambda: self.show_timeline())
+        self.timeline_act.setToolTip(tr("Artigos por ano de publicação e evolução dos temas ao longo do tempo"))
+        tb.addAction(self.timeline_act)
+        self.timeline_window: TimelineWindow | None = None
 
         # 2.ª linha: opções da análise.
         self.addToolBarBreak()
@@ -556,6 +561,8 @@ class MainWindow(QMainWindow):
             self._update_duplicates_button()
             if self.graph_window is not None:
                 self.graph_window.rebuild()
+            if self.timeline_window is not None:
+                self.timeline_window.rebuild()
         if report.updated:
             msg = plural(len(report.updated), "{n} referência completada no CrossRef ({f} campos preenchidos).",
                          "{n} referências completadas no CrossRef ({f} campos preenchidos).",
@@ -630,6 +637,8 @@ class MainWindow(QMainWindow):
         if not articles:
             if self.graph_window is not None:
                 self.graph_window.close()
+            if self.timeline_window is not None:
+                self.timeline_window.close()
             self.statusBar().showMessage(tr("Não foram encontrados PDFs nesta pasta."))
             self._show_welcome()
             return
@@ -654,6 +663,8 @@ class MainWindow(QMainWindow):
         self._update_duplicates_button()
         if self.graph_window is not None:
             self.graph_window.set_data(articles, clusters, self.folder)
+        if self.timeline_window is not None:
+            self.timeline_window.set_data(articles, clusters, self.folder)
         n_ok = sum(1 for a in articles if a.metadata.source == "crossref")
         n_bad = sum(1 for a in articles if a.error or a.needs_ocr)
         n_ocr = sum(1 for a in articles if a.ocr_used)
@@ -727,6 +738,8 @@ class MainWindow(QMainWindow):
             self.results_panel.refresh_groups()
         if self.graph_window is not None:
             self.graph_window.refresh_legend()
+        if self.timeline_window is not None:
+            self.timeline_window.redraw()  # nomes dos grupos na legenda
 
     def group_of(self, article: Article) -> str:
         """Nome do tema principal do artigo."""
@@ -825,6 +838,8 @@ class MainWindow(QMainWindow):
         self._update_duplicates_button()
         if self.graph_window is not None:
             self.graph_window.rebuild()  # autores ou palavras-chave corrigidos
+        if self.timeline_window is not None:
+            self.timeline_window.rebuild()  # ano corrigido
 
     def _on_note_changed(self, article: Article) -> None:
         for p in self.panels:
@@ -943,6 +958,19 @@ class MainWindow(QMainWindow):
         self.graph_window.raise_()
         self.graph_window.activateWindow()
         return self.graph_window
+
+    def show_timeline(self) -> TimelineWindow | None:
+        if not self.articles:
+            return None
+        if self.timeline_window is None:
+            self.timeline_window = TimelineWindow(self.articles, self.clusters, self.folder, self)
+            self.timeline_window.article_requested.connect(self._open_from_graph)
+            self.timeline_window.destroyed.connect(lambda: setattr(self, "timeline_window", None))
+            self.timeline_window.setAttribute(Qt.WA_DeleteOnClose)
+        self.timeline_window.show()
+        self.timeline_window.raise_()
+        self.timeline_window.activateWindow()
+        return self.timeline_window
 
     def _open_from_graph(self, article: Article) -> None:
         self.select_article(article)
@@ -1089,6 +1117,7 @@ class MainWindow(QMainWindow):
 
     def _set_actions_enabled(self, on: bool) -> None:
         for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_md_act, self.graph_act,
+                    self.timeline_act,
                     self.complete_act):
             act.setEnabled(on)
         self.export_btn.setEnabled(on)

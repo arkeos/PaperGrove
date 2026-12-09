@@ -521,4 +521,41 @@ EN: dict[str, str] = {
     "Já usadas (clique para juntar): {tags}": "Already used (click to add): {tags}",
     "Notas pessoais e etiquetas deste artigo": "Personal notes and tags for this article",
     "Não foi possível guardar as etiquetas em disco.": "Could not save the tags to disk.",
+    # --- linha temporal (0.14.0)
+    "Artigos por ano de publicação e evolução dos temas ao longo do tempo":
+        "Articles per publication year and how the topics evolve over time",
+    "📈  Linha temporal": "📈  Timeline",
+    "Período": "Period",
+    "Sem ano": "No year",
+    "Termos mais frequentes": "Most frequent terms",
+    "Total": "Total",
+    "sem grupo": "no group",
+    "  Períodos de:": "  Periods of:",
+    " ↑ a crescer": " ↑ growing",
+    " ↓ a perder peso": " ↓ shrinking",
+    "Artigos por ano": "Articles per year",
+    "Artigos por ano: quantos artigos de cada grupo em cada período.\nEvolução dos temas: que parte dos artigos "
+    "de cada período pertence a cada grupo.":
+        "Articles per year: how many articles of each group in each period.\nTopic evolution: what share of each "
+        "period's articles belongs to each group.",
+    "Clique num período para ver os artigos.": "Click a period to see its articles.",
+    "Contagens por período e grupo, para abrir no Excel": "Counts per period and group, to open in Excel",
+    "Evolução dos temas (%)": "Topic evolution (%)",
+    "Guardar tabela": "Save table",
+    "Juntar os anos em períodos (útil com poucos artigos por ano)":
+        "Group years into periods (useful with few articles per year)",
+    "Linha temporal — {app}": "Timeline — {app}",
+    "Nenhum artigo tem ano de publicação conhecido.": "No article has a known publication year.",
+    "Tabela (CSV)…": "Table (CSV)…",
+    "Termos mais frequentes: {terms}": "Most frequent terms: {terms}",
+    "Vista:": "View:",
+    "linha temporal.csv": "timeline.csv",
+    "linha temporal.png": "timeline.png",
+    "{n} ano": "{n} year",
+    "{n} anos": "{n} years",
+    "{n} artigo sem ano não aparece (pode corrigi-lo em Metadados / RIS).":
+        "{n} article without a year is not shown (you can fix it in Metadata / RIS).",
+    "{n} artigos com ano, de {first} a {last}.": "{n} articles with a year, from {first} to {last}.",
+    "{n} artigos sem ano não aparecem (podem corrigir-se em Metadados / RIS).":
+        "{n} articles without a year are not shown (you can fix them in Metadata / RIS).",
 }

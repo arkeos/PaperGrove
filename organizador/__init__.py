@@ -1,4 +1,4 @@
 """Organizador de Artigos: agrupa PDFs científicos por tema e exporta RIS."""
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 APP_NAME = "Organizador de Artigos"

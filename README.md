@@ -104,14 +104,21 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     metadados do CrossRef, mais páginas, nome mais simples). As cópias a mais **não entram nas
     exportações RIS** (o EndNote não recebe referências repetidas) e podem ser **postas de
     parte** (uma ou todas) na subpasta `_Duplicados`, que a análise ignora. Nada é apagado.
-18. **Atualizações automáticas:** uma vez por dia a app pergunta ao GitHub (Releases) se há uma
+18. **Linha temporal:** botão *📈 Linha temporal*. Duas vistas: *Artigos por ano* (barras
+    empilhadas por grupo temático, com o total por cima) e *Evolução dos temas (%)* (que parte
+    dos artigos de cada período pertence a cada grupo). Os anos podem juntar-se em períodos de
+    2, 5 ou 10 anos; a legenda assinala os temas a crescer ou a perder peso. Passar o rato
+    mostra os números; clicar num período lista os artigos e os termos mais frequentes (clicar
+    num artigo abre-o na janela principal). Exporta PNG e CSV (Excel). As cores dos grupos são
+    as mesmas dos grafos; artigos sem ano são contados à parte.
+19. **Atualizações automáticas:** uma vez por dia a app pergunta ao GitHub (Releases) se há uma
     versão mais nova; se houver, mostra as novidades e *Instalar agora* descarrega o instalador,
     confirma o SHA-256 e instala em silêncio, voltando a abrir a app. Pode desligar-se em
     *ⓘ Sobre ▸ Procurar atualizações automaticamente*. Para publicar uma versão:
     `git tag organizador-v0.8.0 && git push origin organizador-v0.8.0` (o workflow compila e
     cria a versão com o instalador). **Requer que as versões sejam públicas**: com o repositório
     privado, a app não as consegue ver e simplesmente não encontra atualizações.
-19. **Grafos de autores e de palavras-chave:** botão *🕸 Grafos*. Abre uma janela com a rede de
+20. **Grafos de autores e de palavras-chave:** botão *🕸 Grafos*. Abre uma janela com a rede de
     **coautoria** (autores ligados quando assinam o mesmo artigo) ou a rede de **palavras-chave**
     (termos ligados quando aparecem no mesmo artigo). O tamanho do nó é o número de artigos, a
     espessura da ligação o número de artigos em comum e a cor o grupo temático mais comum.
@@ -178,6 +185,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/ris.py` | Escrita de ficheiros RIS |
 | `organizador/duplicates.py` | Deteção de artigos repetidos (ficheiro, DOI, título, outra versão), cópia a manter, pôr de parte |
 | `organizador/graphs.py` | Grafos de coautoria e de palavras-chave, junção de variantes de nomes, disposição e GraphML |
+| `organizador/timeline.py` | Linha temporal: artigos por período e grupo, termos de cada período, CSV |
 | `organizador/updater.py` | Procura, descarga e verificação de versões novas (GitHub Releases) |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |
 | `organizador/gui/` | Interface PySide6: janela principal, janelas temáticas, pré-visualização |
