@@ -49,7 +49,8 @@ class ArticleTableModel(QAbstractTableModel):
         if role == Qt.DisplayRole:
             if col == 0:
                 marks = ("↪ " if id(art) in self.secondary else "") + ("⧉ " if art.duplicates else "")
-                return marks + art.display_title + ("  ✎" if art.note else "")
+                tags = ("   🏷 " + ", ".join(art.tags)) if art.tags else ""
+                return marks + art.display_title + ("  ✎" if art.note else "") + tags
             if col == 1:
                 return _authors_short(art)
             if col == 2:
@@ -76,13 +77,16 @@ class ArticleTableModel(QAbstractTableModel):
             if art.duplicates:
                 parts.append(tr("Duplicado ({reason}) de: {files}", reason=reason_text(art.duplicate_reason),
                                 files=", ".join(d.path.name for d in art.duplicates)))
+            if art.tags:
+                parts.append(tr("Etiquetas: {tags}", tags=", ".join(art.tags)))
             if art.note:
                 note = art.note if len(art.note) <= 300 else art.note[:300] + "…"
                 parts.append(tr("Nota: {note}", note=note))
             return "\n".join(parts)
         if role == Qt.UserRole:  # texto pesquisável pelo filtro
             return " ".join([art.display_title, " ".join(m.authors), m.journal, m.year, " ".join(m.keywords),
-                             " ".join(art.top_terms), art.path.name, art.note]).lower()
+                             " ".join(art.top_terms), art.path.name, art.note,
+                             " ".join("#" + t for t in art.tags)]).lower()
         return None
 
     def refresh(self, article: Article) -> None:

@@ -121,6 +121,7 @@ def apply_saved_edits(articles: list[Article], store: LocalStore) -> int:
             art.metadata = saved
             n += 1
         art.note = store.get_note(art.key) if art.key else ""
+        art.tags = store.get_tags(art.key) if art.key else []
     return n
 
 

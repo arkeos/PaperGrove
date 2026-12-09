@@ -48,7 +48,7 @@ from ..markdown import write_markdown, write_markdown_per_group
 from ..ris import safe_filename, write_ris, write_ris_per_group
 from ..search import NOTE_PAGE, SearchIndex, highlight_terms, parse as parse_search
 from ..semantic import unavailable_reason as semantic_unavailable_reason
-from ..store import LocalStore
+from ..store import LocalStore, parse_tags
 from .about import AboutDialog
 from .duplicates_dialog import DuplicatesDialog
 from .graph_view import GraphWindow
@@ -112,6 +112,7 @@ class ThemePanel(QWidget):
     export_requested = Signal(list, str)  # artigos, nome sugerido
     rename_requested = Signal(object)  # ThemePanel
     markdown_requested = Signal(list, str)  # artigos, nome do grupo
+    tag_requested = Signal(list)  # artigos selecionados
 
     def __init__(self, cluster: Cluster, parent=None):
         super().__init__(parent)
@@ -136,8 +137,12 @@ class ThemePanel(QWidget):
             lambda: self.markdown_requested.emit(self.selected_articles() or cluster.all_articles, cluster.label))
         sel_btn = QPushButton(tr("Exportar seleção"))
         sel_btn.clicked.connect(self._export_selection)
+        tag_btn = QPushButton("🏷")
+        tag_btn.setToolTip(tr("Etiquetar: juntar uma etiqueta aos artigos selecionados (Ctrl+clique para vários)"))
+        tag_btn.clicked.connect(lambda: self.tag_requested.emit(self.selected_articles()))
         top = QHBoxLayout()
         top.addStretch(1)
+        top.addWidget(tag_btn)
         top.addWidget(rename_btn)
         top.addWidget(sel_btn)
         top.addWidget(group_btn)
@@ -408,6 +413,21 @@ class MainWindow(QMainWindow):
         self.groups.currentRowChanged.connect(self._on_group_row)
         self.groups.itemDoubleClicked.connect(lambda item: self.rename_group(self.panels[self.groups.row(item)]))
         self.groups.setToolTip(tr("Duplo clique para renomear o grupo"))
+        self.tag_list = QListWidget()
+        self.tag_list.setObjectName("groups")
+        self.tag_list.setToolTip(tr("Clique numa etiqueta para ver só os artigos com ela (de novo para limpar)"))
+        self.tag_list.itemClicked.connect(self._on_tag_clicked)
+        self.tag_title = QLabel(tr("Etiquetas"))
+        self.tag_title.setObjectName("hint")
+        self.tag_title.setIndent(10)
+        left = QWidget()
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(0, 0, 0, 0)
+        ll.addWidget(self.groups, 3)
+        ll.addWidget(self.tag_title)
+        ll.addWidget(self.tag_list, 1)
+        self.tag_title.hide()
+        self.tag_list.hide()
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -417,11 +437,12 @@ class MainWindow(QMainWindow):
         self.preview = PreviewPanel(self.store)
         self.preview.metadata_changed.connect(self._on_metadata_changed)
         self.preview.note_changed.connect(self._on_note_changed)
+        self.preview.tags_changed.connect(self._on_tags_changed)
         self.preview.export_requested.connect(lambda a: self._export([a], a.path.stem))
         self.preview.markdown_requested.connect(lambda a: self.export_markdown([a], self.group_of(a)))
 
         split = QSplitter(Qt.Horizontal)
-        split.addWidget(self.groups)
+        split.addWidget(left)
         split.addWidget(self.tabs)
         split.addWidget(self.preview)
         split.setSizes([250, 650, 500])
@@ -619,6 +640,7 @@ class MainWindow(QMainWindow):
             panel.export_requested.connect(self._export)
             panel.rename_requested.connect(self.rename_group)
             panel.markdown_requested.connect(lambda arts, label: self.export_markdown(arts, label))
+            panel.tag_requested.connect(self.ask_tag)
             panel.set_filter(self.search.text())
             self.panels.append(panel)
             self.tabs.addTab(panel, self._tab_text(panel))
@@ -626,6 +648,7 @@ class MainWindow(QMainWindow):
             self.groups.addItem(item)
             self._refresh_group_item(len(self.panels) - 1)
         self.groups.setCurrentRow(0)
+        self._refresh_tag_list()
         self._set_actions_enabled(True)
         self.duplicate_groups = find_duplicates(articles)
         self._update_duplicates_button()
@@ -806,6 +829,66 @@ class MainWindow(QMainWindow):
     def _on_note_changed(self, article: Article) -> None:
         for p in self.panels:
             p.model.refresh(article)
+
+    # ------------------------------------------------------------ etiquetas
+    def _refresh_tag_list(self) -> None:
+        counts: dict[str, int] = {}
+        names: dict[str, str] = {}
+        for a in self.articles:
+            for t in a.tags:
+                counts[t.lower()] = counts.get(t.lower(), 0) + 1
+                names.setdefault(t.lower(), t)
+        self.tag_list.clear()
+        for k in sorted(counts, key=lambda k: (-counts[k], k)):
+            item = QListWidgetItem(f"🏷 {names[k]}  ({counts[k]})")
+            item.setData(Qt.UserRole, names[k])
+            self.tag_list.addItem(item)
+        self.tag_list.setVisible(bool(counts))
+        self.tag_title.setVisible(bool(counts))
+
+    def _on_tag_clicked(self, item: QListWidgetItem) -> None:
+        needle = "#" + item.data(Qt.UserRole).lower()
+        if self.search_mode.currentData() != "meta":
+            self.search_mode.setCurrentIndex(self.search_mode.findData("meta"))
+        self.search.setText("" if self.search.text().strip().lower() == needle else needle)
+
+    def ask_tag(self, articles: list[Article]) -> None:
+        if not articles:
+            QMessageBox.information(self, tr(APP_NAME), tr("Selecione um ou mais artigos na tabela (Ctrl+clique para vários)."))
+            return
+        known = self.store.known_tags()
+        text, ok = QInputDialog.getText(
+            self, tr("Etiquetar"),
+            plural(len(articles), "Etiquetas a juntar a {n} artigo (separadas por vírgulas):",
+                   "Etiquetas a juntar a {n} artigos (separadas por vírgulas):")
+            + (tr("\nJá usadas: {tags}", tags=", ".join(known[:12])) if known else ""))
+        if ok and text.strip():
+            self.tag_articles(articles, parse_tags(text))
+
+    def tag_articles(self, articles: list[Article], tags: list[str], remove: bool = False) -> int:
+        """Junta (ou tira) etiquetas a vários artigos. Devolve quantos mudaram."""
+        changed = 0
+        lowered = {t.lower() for t in tags}
+        for a in articles:
+            new = [t for t in a.tags if t.lower() not in lowered] if remove else parse_tags(", ".join(a.tags + tags))
+            if new != a.tags:
+                a.tags = new
+                if a.key:
+                    self.store.save_tags(a.key, new, a.path)
+                changed += 1
+                self._on_tags_changed(a, refresh_list=False)
+        self._refresh_tag_list()
+        if self.preview.article in articles:
+            self.preview._fill_tags()
+            self.preview.tabs.setTabText(2, self.preview._note_tab_text())
+        return changed
+
+    def _on_tags_changed(self, article: Article, refresh_list: bool = True) -> None:
+        for p in self.panels:
+            p.model.refresh(article)
+            p.set_filter(p.proxy._needle)  # a etiqueta pode fazer o artigo entrar ou sair do filtro
+        if refresh_list:
+            self._refresh_tag_list()
 
     # ------------------------------------------------------------ duplicados
     def _update_duplicates_button(self) -> None:

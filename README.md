@@ -89,7 +89,13 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     ordem certa (coluna esquerda inteira, depois a direita).
 16. **Notas pessoais:** separador *Notas* na pré-visualização. Gravadas automaticamente
     (`notas.json`), marcadas com ✎ na tabela, incluídas no filtro, no RIS (campo `N1`, *Notes*
-    no EndNote) e no `.md` (secção *Notas pessoais*).
+    no EndNote) e no `.md` (secção *Notas pessoais*). A pesquisa no texto também procura nas notas.
+    **Etiquetas:** no mesmo separador, etiquetas livres separadas por vírgulas (`método, a ler`),
+    com as já usadas noutros artigos a um clique; o botão 🏷 de cada grupo etiqueta vários artigos
+    selecionados de uma vez. Ficam em `etiquetas.json`, aparecem na tabela (🏷) e numa lista à
+    esquerda (clicar filtra os artigos; no filtro também se pode escrever `#etiqueta`), e são
+    exportadas no RIS como `KW` (*Keywords* no EndNote; etiquetas no Zotero/Mendeley) e no `.md`
+    (`tags:` no cabeçalho, reconhecido pelo Obsidian).
 17. **Duplicados:** botão *⧉ Duplicados* quando a pasta tem artigos repetidos: o mesmo ficheiro
     (mesmo com outro nome ou noutra subpasta), o mesmo DOI, ou o mesmo título no mesmo ano
     (versão do editor e preprint). O mesmo título exato com anos próximos (até 2 anos) aparece

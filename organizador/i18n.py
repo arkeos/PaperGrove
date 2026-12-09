@@ -501,4 +501,24 @@ EN: dict[str, str] = {
         "\n\n{n} repeated copies were not exported (see “Duplicates”).",
     "{n} cópia posta de parte em «{folder}»": "{n} copy set aside in “{folder}”",
     "{n} cópias postas de parte em «{folder}»": "{n} copies set aside in “{folder}”",
+    # --- etiquetas (0.13.0)
+    "\nJá usadas: {tags}": "\nAlready used: {tags}",
+    "Clique numa etiqueta para ver só os artigos com ela (de novo para limpar)":
+        "Click a tag to show only the articles that have it (again to clear)",
+    "Etiquetar": "Tag",
+    "Etiquetas": "Tags",
+    "Etiquetas a juntar a {n} artigo (separadas por vírgulas):": "Tags to add to {n} article (comma-separated):",
+    "Etiquetas a juntar a {n} artigos (separadas por vírgulas):": "Tags to add to {n} articles (comma-separated):",
+    "Etiquetar: juntar uma etiqueta aos artigos selecionados (Ctrl+clique para vários)":
+        "Tag: add a tag to the selected articles (Ctrl+click for several)",
+    "Etiquetas: {tags}": "Tags: {tags}",
+    "As etiquetas ficam guardadas neste computador, entram na exportação RIS\n(campo Keywords) e no .md, e "
+    "servem para filtrar: escreva #etiqueta\nna caixa de filtro ou clique na etiqueta na lista à esquerda.":
+        "Tags are saved on this computer, included in the RIS export\n(Keywords field) and in the .md, and can be "
+        "used to filter: type #tag\nin the filter box or click the tag in the list on the left.",
+    "Etiquetas guardadas.": "Tags saved.",
+    "Etiquetas separadas por vírgulas: método, capítulo 2, a ler…": "Comma-separated tags: method, chapter 2, to read…",
+    "Já usadas (clique para juntar): {tags}": "Already used (click to add): {tags}",
+    "Notas pessoais e etiquetas deste artigo": "Personal notes and tags for this article",
+    "Não foi possível guardar as etiquetas em disco.": "Could not save the tags to disk.",
 }
