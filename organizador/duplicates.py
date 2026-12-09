@@ -6,18 +6,31 @@ Três sinais, do mais ao menos seguro:
 3. o mesmo título (ignorando maiúsculas, acentos e pontuação), o mesmo título com subtítulo
    acrescentado, ou ≥ 97 % de semelhança (gralhas) — e o mesmo ano, ou ano desconhecido.
    Apanha a versão do editor e o preprint do mesmo artigo, mas não «… in the Alps» / «… in the Andes».
+4. «Outra versão»: exatamente o mesmo título, com anos diferentes até 2 anos de distância
+   (tipicamente o preprint e a versão publicada). É só um aviso: as duas podem interessar.
+
+Em cada conjunto escolhe-se a cópia a manter (``keeper``): a que tem correções ou notas,
+metadados do CrossRef, mais páginas e o nome mais simples. As outras podem ser movidas para
+a subpasta «_Duplicados» (nunca apagadas), que a análise ignora, e não entram nas exportações.
 """
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
+from collections import Counter
 from difflib import SequenceMatcher
+from pathlib import Path
 
 from .i18n import tr
 from .models import Article
 from .search import fold
 
 TITLE_SIMILARITY = 0.97
+MAX_VERSION_YEARS = 2
+DUPLICATES_FOLDER = "_Duplicados"
+REASONS = ("file", "doi", "title", "version")  # do mais ao menos seguro
 MIN_TITLE_CHARS = 20
 MIN_PREFIX_CHARS = 30
 
@@ -111,6 +124,18 @@ def find_duplicates(articles: list[Article]) -> list[list[Article]]:
                 if _same_title(ti, tj):
                     link(i, j, "title")
                     years[union.find(i)] = years[ri] | years[rj]
+    # Outra versão: o mesmo título exato, anos próximos mas diferentes. Só entre artigos que
+    # não são já cópias de outros (não misturar «cópia a mais» com «versão a manter»).
+    roots = [union.find(i) for i in range(len(arts))]
+    strong = {r for r, n in Counter(roots).items() if n > 1}
+    for members in buckets.values():
+        for x, i in enumerate(members):
+            for j in members[x + 1:]:
+                (ti, yi), (tj, yj) = titles[i], titles[j]
+                if roots[i] in strong or roots[j] in strong:
+                    continue
+                if ti == tj and yi.isdigit() and yj.isdigit() and 0 < abs(int(yi) - int(yj)) <= MAX_VERSION_YEARS:
+                    link(i, j, "version")
 
     groups: dict[int, list[int]] = {}
     for i in range(len(arts)):
@@ -121,7 +146,7 @@ def find_duplicates(articles: list[Article]) -> list[list[Article]]:
             continue
         # O motivo mais forte encontrado dentro do conjunto.
         whys = {why for (i, j), why in reason.items() if i in members and j in members}
-        why = next(w for w in ("file", "doi", "title") if w in whys)
+        why = next(w for w in REASONS if w in whys)
         group = sorted((arts[i] for i in members), key=lambda a: str(a.path).lower())
         for a in group:
             a.duplicates = [b for b in group if b is not a]
@@ -135,4 +160,68 @@ def reason_text(reason: str) -> str:
         "file": tr("ficheiro idêntico"),
         "doi": tr("mesmo DOI"),
         "title": tr("título quase igual"),
+        "version": tr("outra versão (ex.: preprint e publicado)"),
     }.get(reason, reason)
+
+
+def _keep_score(a: Article) -> tuple:
+    try:
+        size = a.path.stat().st_size
+    except OSError:
+        size = 0
+    return (a.metadata.source == "manual", bool(a.note), a.metadata.source == "crossref", not a.ocr_used,
+            a.page_count, size, -len(str(a.path)))
+
+
+def keeper(group: list[Article]) -> Article:
+    """A cópia a manter num conjunto de duplicados."""
+    return max(group, key=_keep_score)
+
+
+def is_extra_copy(article: Article) -> bool:
+    """True se o artigo é uma cópia a mais (duplicado certo que não é a cópia a manter).
+
+    As «outras versões» não contam: o investigador pode querer as duas.
+    """
+    if not article.duplicates or article.duplicate_reason == "version":
+        return False
+    return keeper([article, *article.duplicates]) is not article
+
+
+def skip_extra_copies(articles: list[Article]) -> list[Article]:
+    """Tira as cópias a mais cuja cópia a manter também está na lista (para exportar sem repetidos)."""
+    present = {id(a) for a in articles}
+    out = []
+    for a in articles:
+        if is_extra_copy(a) and id(keeper([a, *a.duplicates])) in present:
+            continue
+        out.append(a)
+    return out
+
+
+def move_to_duplicates(articles: list[Article], root: Path) -> list[tuple[Path, Path]]:
+    """Move os PDFs para ``root/_Duplicados``, mantendo as subpastas. Devolve [(origem, destino)].
+
+    Nada é apagado; um nome já ocupado recebe « (2)», « (3)»… Ficheiros que não é possível
+    mover (abertos noutro programa, por exemplo) são ignorados.
+    """
+    moved = []
+    target_root = root / DUPLICATES_FOLDER
+    for a in articles:
+        src = a.path
+        try:
+            rel = src.relative_to(root)
+        except ValueError:
+            rel = Path(src.name)
+        dst = target_root / rel
+        n = 2
+        while dst.exists():
+            dst = dst.with_name(f"{src.stem} ({n}){src.suffix}")
+            n += 1
+        try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(os.fspath(src), os.fspath(dst))
+        except OSError:
+            continue
+        moved.append((src, dst))
+    return moved

@@ -24,6 +24,10 @@ class Metadata:
     publisher: str = ""
     issn: str = ""
     ris_type: str = "JOUR"
+    editors: list[str] = field(default_factory=list)  # "Apelido, Nome" (livros, atas)
+    isbn: str = ""
+    language: str = ""  # código ISO, ex. "en"
+    date: str = ""  # data completa de publicação, "AAAA/MM/DD"
     source: str = "heurística"  # "crossref", "heurística" ou "manual"
 
 
@@ -42,6 +46,7 @@ class Article:
     top_terms: list[str] = field(default_factory=list)
     cluster: int = -1
     note: str = ""  # nota pessoal do investigador (guardada em notas.json)
+    tags: list[str] = field(default_factory=list)  # etiquetas do investigador (etiquetas.json)
     duplicate_reason: str = ""  # preenchido quando o artigo tem duplicados na pasta
     duplicates: list["Article"] = field(default_factory=list, repr=False, compare=False)
 

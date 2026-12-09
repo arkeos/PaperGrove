@@ -152,8 +152,10 @@ EN: dict[str, str] = {
     "selecao": "selection",
     "Exportar RIS": "Export RIS",
     "{n} referências exportadas para:\n{target}": "{n} references exported to:\n{target}",
-    "\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). Convém revê-las no EndNote.":
-        "\n\n{n} have metadata estimated from the PDF (no DOI/CrossRef). Please review them in EndNote.",
+    "\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). Convém revê-las no EndNote, ou usar "
+    "antes «Exportar › Completar referências no CrossRef».":
+        "\n\n{n} have metadata estimated from the PDF (no DOI/CrossRef). Please review them in EndNote, or use "
+        "“Export › Complete references from CrossRef” first.",
     "\n\nNo EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» e codificação UTF-8.":
         "\n\nIn EndNote: File › Import › File, with the “Reference Manager (RIS)” option and UTF-8 encoding.",
     # --- tabela
@@ -210,10 +212,12 @@ EN: dict[str, str] = {
     "Grupo": "Group",
     "Ocorrências": "Matches",
     "Pesquisa no texto dos artigos": "Full-text search",
-    "Escreva palavras na caixa de pesquisa e carregue em Enter. Maiúsculas e acentos são ignorados; use \"aspas\" "
-    "para uma expressão exata. Só aparecem os artigos que contêm todos os termos.":
-        "Type words in the search box and press Enter. Case and accents are ignored; use \"quotes\" for an exact "
-        "phrase. Only articles containing every term are shown.",
+    "Escreva palavras na caixa de pesquisa e carregue em Enter. Maiúsculas e acentos são ignorados e cada "
+    "palavra encontra também as que começam por ela (clima → climáticas). Use \"aspas\" para uma expressão "
+    "exata, OU para alternativas (seca OU cheia) e -palavra para excluir. Também procura nas suas notas.":
+        "Type words in the search box and press Enter. Case and accents are ignored and each word also finds "
+        "words starting with it (climate → climatic). Use \"quotes\" for an exact phrase, OR for alternatives "
+        "(drought OR flood) and -word to exclude. Your notes are searched too.",
     "{n} artigo com «{query}»": "{n} article with “{query}”",
     "{n} artigos com «{query}»": "{n} articles with “{query}”",
     "Clique numa página para a abrir na pré-visualização, com os termos destacados.":
@@ -420,4 +424,138 @@ EN: dict[str, str] = {
     "Cor = grupo temático mais comum: ": "Colour = most common topic group: ",
     "outros grupos": "other groups",
     "Nenhum nó corresponde a «{text}».": "No node matches “{text}”.",
+    # --- completar referências no CrossRef (0.10.0)
+    "A completar referências no CrossRef": "Completing references from CrossRef",
+    "Alguns pedidos falharam por falta de ligação à internet: tente de novo mais tarde.":
+        "Some requests failed because there is no internet connection: try again later.",
+    "Completar referências no CrossRef (pelo DOI)": "Complete references from CrossRef (by DOI)",
+    "Nenhuma referência precisava de dados novos do CrossRef.": "No reference needed new data from CrossRef.",
+    "Preenche revista, volume, número, páginas, editora e ISSN/ISBN\nem falta, antes de exportar para o EndNote.":
+        "Fills in missing journal, volume, issue, pages, publisher and ISSN/ISBN\nbefore exporting to EndNote.",
+    "{n} artigo não foi encontrado (sem DOI ou título reconhecido).":
+        "{n} article was not found (no DOI or recognised title).",
+    "{n} artigos não foram encontrados (sem DOI ou título reconhecido).":
+        "{n} articles were not found (no DOI or recognised title).",
+    "{n} referência completada no CrossRef ({f} campos preenchidos).":
+        "{n} reference completed from CrossRef ({f} fields filled in).",
+    "{n} referências completadas no CrossRef ({f} campos preenchidos).":
+        "{n} references completed from CrossRef ({f} fields filled in).",
+    "A consultar o CrossRef…": "Querying CrossRef…",
+    "Completar pelo DOI": "Complete from DOI",
+    "Do CrossRef: {fields}. Clique em «Guardar correções» para manter.":
+        "From CrossRef: {fields}. Click “Save corrections” to keep them.",
+    "Escreva um DOI válido (ex.: 10.1038/nature14539).": "Enter a valid DOI (e.g. 10.1038/nature14539).",
+    "O CrossRef não conhece este DOI. Confirme-o no PDF.": "CrossRef does not know this DOI. Check it in the PDF.",
+    "O CrossRef não tem dados novos para este artigo.": "CrossRef has no new data for this article.",
+    "Procura este DOI no CrossRef e preenche os campos em falta\n(revista, volume, número, páginas, editora, "
+    "ISSN/ISBN…).\nNos metadados estimados a partir do PDF, substitui-os pelos do CrossRef.":
+        "Looks up this DOI in CrossRef and fills in the missing fields\n(journal, volume, issue, pages, publisher, "
+        "ISSN/ISBN…).\nMetadata estimated from the PDF is replaced by CrossRef's.",
+    "Sem ligação ao CrossRef: verifique a internet e tente de novo.":
+        "Cannot reach CrossRef: check the internet connection and try again.",
+    "ano": "year",
+    "data": "date",
+    "editora": "publisher",
+    "editores": "editors",
+    "idioma": "language",
+    "número": "issue",
+    "páginas": "pages",
+    "resumo": "abstract",
+    "revista": "journal",
+    "título": "title",
+    "volume": "volume",
+    # --- pesquisa no texto integral (0.11.0)
+    "pesquisa": "search",
+    " ou ": " or ",
+    " · sem: {terms}": " · without: {terms}",
+    "Exportar para um ficheiro RIS os artigos encontrados": "Export the articles found to a RIS file",
+    "Exportar resultados (RIS)…": "Export results (RIS)…",
+    "Nota:  {snippet}": "Note:  {snippet}",
+    "Procura: {terms}": "Searching for: {terms}",
+    # --- duplicados: cópia a manter, pôr de parte, outras versões (0.12.0)
+    "outra versão (ex.: preprint e publicado)": "another version (e.g. preprint and published)",
+    "Artigos repetidos: {groups}, em {files} ficheiros. A cópia marcada com ✓ é a que convém manter (tem "
+    "correções ou notas, metadados do CrossRef, mais páginas). As cópias a mais já não entram nas exportações "
+    "RIS e podem ser postas de parte na subpasta «{folder}»: nada é apagado.":
+        "Repeated articles: {groups}, in {files} files. The copy marked ✓ is the one worth keeping (it has "
+        "corrections or notes, CrossRef metadata, more pages). Extra copies are no longer included in RIS "
+        "exports and can be set aside in the “{folder}” subfolder: nothing is deleted.",
+    "Manter": "Keep",
+    "Mover este PDF para a subpasta «{folder}» (não é apagado)": "Move this PDF to the “{folder}” subfolder "
+                                                                 "(it is not deleted)",
+    "Mover para «{folder}» todas as cópias não marcadas com ✓.\nAs «outras versões» ficam onde estão.":
+        "Move every copy not marked ✓ to “{folder}”.\n“Other versions” stay where they are.",
+    "Mover {n} cópia a mais para a subpasta «{folder}»?\nA pasta é depois reanalisada.":
+        "Move {n} extra copy to the “{folder}” subfolder?\nThe folder is then analysed again.",
+    "Mover {n} cópias a mais para a subpasta «{folder}»?\nA pasta é depois reanalisada.":
+        "Move {n} extra copies to the “{folder}” subfolder?\nThe folder is then analysed again.",
+    "Mover «{name}» para a subpasta «{folder}»?\nA pasta é depois reanalisada.":
+        "Move “{name}” to the “{folder}” subfolder?\nThe folder is then analysed again.",
+    "Não foi possível mover {n} ficheiros (estão abertos noutro programa?).":
+        "Could not move {n} files (are they open in another program?).",
+    "Pôr de parte": "Set aside",
+    "Pôr de parte as cópias a mais ({n})…": "Set aside extra copies ({n})…",
+    "\n\n{n} cópia repetida não foi exportada (ver «Duplicados»).":
+        "\n\n{n} repeated copy was not exported (see “Duplicates”).",
+    "\n\n{n} cópias repetidas não foram exportadas (ver «Duplicados»).":
+        "\n\n{n} repeated copies were not exported (see “Duplicates”).",
+    "{n} cópia posta de parte em «{folder}»": "{n} copy set aside in “{folder}”",
+    "{n} cópias postas de parte em «{folder}»": "{n} copies set aside in “{folder}”",
+    # --- etiquetas (0.13.0)
+    "\nJá usadas: {tags}": "\nAlready used: {tags}",
+    "Clique numa etiqueta para ver só os artigos com ela (de novo para limpar)":
+        "Click a tag to show only the articles that have it (again to clear)",
+    "Etiquetar": "Tag",
+    "Etiquetas": "Tags",
+    "Etiquetas a juntar a {n} artigo (separadas por vírgulas):": "Tags to add to {n} article (comma-separated):",
+    "Etiquetas a juntar a {n} artigos (separadas por vírgulas):": "Tags to add to {n} articles (comma-separated):",
+    "Etiquetar: juntar uma etiqueta aos artigos selecionados (Ctrl+clique para vários)":
+        "Tag: add a tag to the selected articles (Ctrl+click for several)",
+    "Etiquetas: {tags}": "Tags: {tags}",
+    "As etiquetas ficam guardadas neste computador, entram na exportação RIS\n(campo Keywords) e no .md, e "
+    "servem para filtrar: escreva #etiqueta\nna caixa de filtro ou clique na etiqueta na lista à esquerda.":
+        "Tags are saved on this computer, included in the RIS export\n(Keywords field) and in the .md, and can be "
+        "used to filter: type #tag\nin the filter box or click the tag in the list on the left.",
+    "Etiquetas guardadas.": "Tags saved.",
+    "Etiquetas separadas por vírgulas: método, capítulo 2, a ler…": "Comma-separated tags: method, chapter 2, to read…",
+    "Já usadas (clique para juntar): {tags}": "Already used (click to add): {tags}",
+    "Notas pessoais e etiquetas deste artigo": "Personal notes and tags for this article",
+    "Não foi possível guardar as etiquetas em disco.": "Could not save the tags to disk.",
+    # --- linha temporal (0.14.0)
+    "Artigos por ano de publicação e evolução dos temas ao longo do tempo":
+        "Articles per publication year and how the topics evolve over time",
+    "📈  Linha temporal": "📈  Timeline",
+    "Período": "Period",
+    "Sem ano": "No year",
+    "Termos mais frequentes": "Most frequent terms",
+    "Total": "Total",
+    "sem grupo": "no group",
+    "  Períodos de:": "  Periods of:",
+    " ↑ a crescer": " ↑ growing",
+    " ↓ a perder peso": " ↓ shrinking",
+    "Artigos por ano": "Articles per year",
+    "Artigos por ano: quantos artigos de cada grupo em cada período.\nEvolução dos temas: que parte dos artigos "
+    "de cada período pertence a cada grupo.":
+        "Articles per year: how many articles of each group in each period.\nTopic evolution: what share of each "
+        "period's articles belongs to each group.",
+    "Clique num período para ver os artigos.": "Click a period to see its articles.",
+    "Contagens por período e grupo, para abrir no Excel": "Counts per period and group, to open in Excel",
+    "Evolução dos temas (%)": "Topic evolution (%)",
+    "Guardar tabela": "Save table",
+    "Juntar os anos em períodos (útil com poucos artigos por ano)":
+        "Group years into periods (useful with few articles per year)",
+    "Linha temporal — {app}": "Timeline — {app}",
+    "Nenhum artigo tem ano de publicação conhecido.": "No article has a known publication year.",
+    "Tabela (CSV)…": "Table (CSV)…",
+    "Termos mais frequentes: {terms}": "Most frequent terms: {terms}",
+    "Vista:": "View:",
+    "linha temporal.csv": "timeline.csv",
+    "linha temporal.png": "timeline.png",
+    "{n} ano": "{n} year",
+    "{n} anos": "{n} years",
+    "{n} artigo sem ano não aparece (pode corrigi-lo em Metadados / RIS).":
+        "{n} article without a year is not shown (you can fix it in Metadata / RIS).",
+    "{n} artigos com ano, de {first} a {last}.": "{n} articles with a year, from {first} to {last}.",
+    "{n} artigos sem ano não aparecem (podem corrigir-se em Metadados / RIS).":
+        "{n} articles without a year are not shown (you can fix them in Metadata / RIS).",
 }

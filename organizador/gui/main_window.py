@@ -43,15 +43,16 @@ from ..duplicates import find_duplicates
 from ..i18n import LANGUAGES, language, plural, set_language, tr
 from ..models import Article, Cluster
 from ..ocr import find_tessdata, language_choices
-from ..pipeline import analyse_folder, default_cache_dir
+from ..pipeline import CompletionReport, analyse_folder, complete_references, default_cache_dir, default_client
 from ..markdown import write_markdown, write_markdown_per_group
 from ..ris import safe_filename, write_ris, write_ris_per_group
-from ..search import SearchIndex, highlight_terms
+from ..search import NOTE_PAGE, SearchIndex, highlight_terms, parse as parse_search
 from ..semantic import unavailable_reason as semantic_unavailable_reason
-from ..store import LocalStore
+from ..store import LocalStore, parse_tags
 from .about import AboutDialog
 from .duplicates_dialog import DuplicatesDialog
 from .graph_view import GraphWindow
+from .timeline_view import TimelineWindow
 from .updates import UpdateController
 from .models import ArticleFilterModel, ArticleTableModel
 from .preview import PreviewPanel
@@ -86,6 +87,25 @@ class AnalysisWorker(QObject):
             self.failed.emit(str(exc))
 
 
+class CompleteWorker(QObject):
+    """Completa no CrossRef os metadados em falta de todos os artigos (em 2.º plano)."""
+
+    progress = Signal(int, int, str)
+    finished = Signal(object)  # CompletionReport
+
+    def __init__(self, articles: list[Article], store: LocalStore, client=None):
+        super().__init__()
+        self.articles, self.store, self.client = articles, store, client
+
+    def run(self) -> None:
+        try:
+            report = complete_references(self.articles, self.client or default_client(), self.store,
+                                         progress=lambda d, t, m: self.progress.emit(d, t, m))
+        except Exception:
+            report = CompletionReport(offline=True)
+        self.finished.emit(report)
+
+
 # --------------------------------------------------------------------- painel de um tema
 class ThemePanel(QWidget):
     article_selected = Signal(object)
@@ -93,6 +113,7 @@ class ThemePanel(QWidget):
     export_requested = Signal(list, str)  # artigos, nome sugerido
     rename_requested = Signal(object)  # ThemePanel
     markdown_requested = Signal(list, str)  # artigos, nome do grupo
+    tag_requested = Signal(list)  # artigos selecionados
 
     def __init__(self, cluster: Cluster, parent=None):
         super().__init__(parent)
@@ -117,8 +138,12 @@ class ThemePanel(QWidget):
             lambda: self.markdown_requested.emit(self.selected_articles() or cluster.all_articles, cluster.label))
         sel_btn = QPushButton(tr("Exportar seleção"))
         sel_btn.clicked.connect(self._export_selection)
+        tag_btn = QPushButton("🏷")
+        tag_btn.setToolTip(tr("Etiquetar: juntar uma etiqueta aos artigos selecionados (Ctrl+clique para vários)"))
+        tag_btn.clicked.connect(lambda: self.tag_requested.emit(self.selected_articles()))
         top = QHBoxLayout()
         top.addStretch(1)
+        top.addWidget(tag_btn)
         top.addWidget(rename_btn)
         top.addWidget(sel_btn)
         top.addWidget(group_btn)
@@ -226,7 +251,14 @@ class MainWindow(QMainWindow):
         self.export_groups_act = QAction(tr("RIS: um ficheiro por grupo…"), self, triggered=self.export_per_group)
         self.export_md_act = QAction(tr("Markdown (.md): todos os artigos, uma pasta por grupo…"), self,
                                      triggered=lambda: self.export_markdown_per_group())
+        self.complete_act = QAction(tr("Completar referências no CrossRef (pelo DOI)"), self,
+                                    triggered=lambda: self.complete_references())
+        self.complete_act.setToolTip(tr("Preenche revista, volume, número, páginas, editora e ISSN/ISBN\n"
+                                        "em falta, antes de exportar para o EndNote."))
         export_menu = QMenu(self)
+        export_menu.setToolTipsVisible(True)
+        export_menu.addAction(self.complete_act)
+        export_menu.addSeparator()
         export_menu.addAction(self.export_all_act)
         export_menu.addAction(self.export_groups_act)
         export_menu.addSeparator()
@@ -253,6 +285,10 @@ class MainWindow(QMainWindow):
         self.graph_act.setToolTip(tr("Redes de coautoria e de palavras-chave: clique num nó para ver os artigos"))
         tb.addAction(self.graph_act)
         self.graph_window: GraphWindow | None = None
+        self.timeline_act = QAction(tr("📈  Linha temporal"), self, triggered=lambda: self.show_timeline())
+        self.timeline_act.setToolTip(tr("Artigos por ano de publicação e evolução dos temas ao longo do tempo"))
+        tb.addAction(self.timeline_act)
+        self.timeline_window: TimelineWindow | None = None
 
         # 2.ª linha: opções da análise.
         self.addToolBarBreak()
@@ -382,6 +418,21 @@ class MainWindow(QMainWindow):
         self.groups.currentRowChanged.connect(self._on_group_row)
         self.groups.itemDoubleClicked.connect(lambda item: self.rename_group(self.panels[self.groups.row(item)]))
         self.groups.setToolTip(tr("Duplo clique para renomear o grupo"))
+        self.tag_list = QListWidget()
+        self.tag_list.setObjectName("groups")
+        self.tag_list.setToolTip(tr("Clique numa etiqueta para ver só os artigos com ela (de novo para limpar)"))
+        self.tag_list.itemClicked.connect(self._on_tag_clicked)
+        self.tag_title = QLabel(tr("Etiquetas"))
+        self.tag_title.setObjectName("hint")
+        self.tag_title.setIndent(10)
+        left = QWidget()
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(0, 0, 0, 0)
+        ll.addWidget(self.groups, 3)
+        ll.addWidget(self.tag_title)
+        ll.addWidget(self.tag_list, 1)
+        self.tag_title.hide()
+        self.tag_list.hide()
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -391,11 +442,12 @@ class MainWindow(QMainWindow):
         self.preview = PreviewPanel(self.store)
         self.preview.metadata_changed.connect(self._on_metadata_changed)
         self.preview.note_changed.connect(self._on_note_changed)
+        self.preview.tags_changed.connect(self._on_tags_changed)
         self.preview.export_requested.connect(lambda a: self._export([a], a.path.stem))
         self.preview.markdown_requested.connect(lambda a: self.export_markdown([a], self.group_of(a)))
 
         split = QSplitter(Qt.Horizontal)
-        split.addWidget(self.groups)
+        split.addWidget(left)
         split.addWidget(self.tabs)
         split.addWidget(self.preview)
         split.setSizes([250, 650, 500])
@@ -474,6 +526,59 @@ class MainWindow(QMainWindow):
         self.progress.setValue(done)
         self.statusBar().showMessage(message)
 
+    # ------------------------------------------------------------ completar no CrossRef
+    def complete_references(self, client=None) -> bool:
+        """Completa no CrossRef os metadados em falta de todos os artigos abertos."""
+        if not self.articles or self.thread is not None:
+            return False
+        self._set_actions_enabled(False)
+        self.open_act.setEnabled(False)
+        self.progress.setRange(0, 0)
+        self.progress.show()
+        self.statusBar().showMessage(tr("A completar referências no CrossRef"))
+        self.thread = QThread(self)
+        self.worker = CompleteWorker(self.articles, self.store, client)
+        self.worker.moveToThread(self.thread)
+        self.thread.started.connect(self.worker.run)
+        self.worker.progress.connect(self._on_progress)
+        self.worker.finished.connect(self._on_completed)
+        self.worker.finished.connect(self.thread.quit)
+        self.thread.finished.connect(self._on_thread_done)
+        self.thread.start()
+        return True
+
+    def _on_completed(self, report: CompletionReport, show: bool = True) -> str:
+        self._set_actions_enabled(True)
+        for p in self.panels:
+            for a in report.updated:
+                p.model.refresh(a)
+        current = self.preview.article
+        if current is not None and current in report.updated:
+            self.preview.title.setText(current.display_title)
+            self.preview._fill_form()
+        if report.updated:
+            self.duplicate_groups = find_duplicates(self.articles)  # um DOI novo pode revelar repetidos
+            self._update_duplicates_button()
+            if self.graph_window is not None:
+                self.graph_window.rebuild()
+            if self.timeline_window is not None:
+                self.timeline_window.rebuild()
+        if report.updated:
+            msg = plural(len(report.updated), "{n} referência completada no CrossRef ({f} campos preenchidos).",
+                         "{n} referências completadas no CrossRef ({f} campos preenchidos).",
+                         f=report.fields_filled)
+        else:
+            msg = tr("Nenhuma referência precisava de dados novos do CrossRef.")
+        if report.not_found:
+            msg += "\n" + plural(report.not_found, "{n} artigo não foi encontrado (sem DOI ou título reconhecido).",
+                                 "{n} artigos não foram encontrados (sem DOI ou título reconhecido).")
+        if report.offline:
+            msg += "\n" + tr("Alguns pedidos falharam por falta de ligação à internet: tente de novo mais tarde.")
+        self.statusBar().showMessage(msg.replace("\n", " "))
+        if show:
+            QMessageBox.information(self, tr(APP_NAME), msg)
+        return msg
+
     def _on_thread_done(self) -> None:
         self.thread.deleteLater()
         self.thread = None
@@ -532,6 +637,8 @@ class MainWindow(QMainWindow):
         if not articles:
             if self.graph_window is not None:
                 self.graph_window.close()
+            if self.timeline_window is not None:
+                self.timeline_window.close()
             self.statusBar().showMessage(tr("Não foram encontrados PDFs nesta pasta."))
             self._show_welcome()
             return
@@ -542,6 +649,7 @@ class MainWindow(QMainWindow):
             panel.export_requested.connect(self._export)
             panel.rename_requested.connect(self.rename_group)
             panel.markdown_requested.connect(lambda arts, label: self.export_markdown(arts, label))
+            panel.tag_requested.connect(self.ask_tag)
             panel.set_filter(self.search.text())
             self.panels.append(panel)
             self.tabs.addTab(panel, self._tab_text(panel))
@@ -549,11 +657,14 @@ class MainWindow(QMainWindow):
             self.groups.addItem(item)
             self._refresh_group_item(len(self.panels) - 1)
         self.groups.setCurrentRow(0)
+        self._refresh_tag_list()
         self._set_actions_enabled(True)
         self.duplicate_groups = find_duplicates(articles)
         self._update_duplicates_button()
         if self.graph_window is not None:
             self.graph_window.set_data(articles, clusters, self.folder)
+        if self.timeline_window is not None:
+            self.timeline_window.set_data(articles, clusters, self.folder)
         n_ok = sum(1 for a in articles if a.metadata.source == "crossref")
         n_bad = sum(1 for a in articles if a.error or a.needs_ocr)
         n_ocr = sum(1 for a in articles if a.ocr_used)
@@ -627,6 +738,8 @@ class MainWindow(QMainWindow):
             self.results_panel.refresh_groups()
         if self.graph_window is not None:
             self.graph_window.refresh_legend()
+        if self.timeline_window is not None:
+            self.timeline_window.redraw()  # nomes dos grupos na legenda
 
     def group_of(self, article: Article) -> str:
         """Nome do tema principal do artigo."""
@@ -660,12 +773,20 @@ class MainWindow(QMainWindow):
         query = self.search.text().strip()
         if self.results_panel is None:
             self.results_panel = SearchResultsPanel(self.group_of)
-            self.results_panel.page_requested.connect(self.preview.show_page)
+            self.results_panel.page_requested.connect(self._open_search_hit)
+            self.results_panel.export_requested.connect(lambda arts: self._export(arts, tr("pesquisa")))
             self.tabs.insertTab(0, self.results_panel, tr("🔍  Pesquisa"))
-        hits = self.search_index.search(query) if query else []
-        self.results_panel.show_results(query, hits, highlight_terms(query))
+        parsed = parse_search(query)
+        hits = self.search_index.search(parsed) if query else []
+        self.results_panel.show_results(query, hits, highlight_terms(query), parsed)
         self.tabs.setTabText(self.tabs.indexOf(self.results_panel), tr("🔍  Pesquisa ({n})", n=len(hits)))
         self.tabs.setCurrentWidget(self.results_panel)
+
+    def _open_search_hit(self, article: Article, page: int, terms: list) -> None:
+        if page == NOTE_PAGE:
+            self.preview.show_note(article)
+        else:
+            self.preview.show_page(article, page, terms)
 
     # ------------------------------------------------------------ navegação
     def _on_group_row(self, row: int) -> None:
@@ -717,10 +838,72 @@ class MainWindow(QMainWindow):
         self._update_duplicates_button()
         if self.graph_window is not None:
             self.graph_window.rebuild()  # autores ou palavras-chave corrigidos
+        if self.timeline_window is not None:
+            self.timeline_window.rebuild()  # ano corrigido
 
     def _on_note_changed(self, article: Article) -> None:
         for p in self.panels:
             p.model.refresh(article)
+
+    # ------------------------------------------------------------ etiquetas
+    def _refresh_tag_list(self) -> None:
+        counts: dict[str, int] = {}
+        names: dict[str, str] = {}
+        for a in self.articles:
+            for t in a.tags:
+                counts[t.lower()] = counts.get(t.lower(), 0) + 1
+                names.setdefault(t.lower(), t)
+        self.tag_list.clear()
+        for k in sorted(counts, key=lambda k: (-counts[k], k)):
+            item = QListWidgetItem(f"🏷 {names[k]}  ({counts[k]})")
+            item.setData(Qt.UserRole, names[k])
+            self.tag_list.addItem(item)
+        self.tag_list.setVisible(bool(counts))
+        self.tag_title.setVisible(bool(counts))
+
+    def _on_tag_clicked(self, item: QListWidgetItem) -> None:
+        needle = "#" + item.data(Qt.UserRole).lower()
+        if self.search_mode.currentData() != "meta":
+            self.search_mode.setCurrentIndex(self.search_mode.findData("meta"))
+        self.search.setText("" if self.search.text().strip().lower() == needle else needle)
+
+    def ask_tag(self, articles: list[Article]) -> None:
+        if not articles:
+            QMessageBox.information(self, tr(APP_NAME), tr("Selecione um ou mais artigos na tabela (Ctrl+clique para vários)."))
+            return
+        known = self.store.known_tags()
+        text, ok = QInputDialog.getText(
+            self, tr("Etiquetar"),
+            plural(len(articles), "Etiquetas a juntar a {n} artigo (separadas por vírgulas):",
+                   "Etiquetas a juntar a {n} artigos (separadas por vírgulas):")
+            + (tr("\nJá usadas: {tags}", tags=", ".join(known[:12])) if known else ""))
+        if ok and text.strip():
+            self.tag_articles(articles, parse_tags(text))
+
+    def tag_articles(self, articles: list[Article], tags: list[str], remove: bool = False) -> int:
+        """Junta (ou tira) etiquetas a vários artigos. Devolve quantos mudaram."""
+        changed = 0
+        lowered = {t.lower() for t in tags}
+        for a in articles:
+            new = [t for t in a.tags if t.lower() not in lowered] if remove else parse_tags(", ".join(a.tags + tags))
+            if new != a.tags:
+                a.tags = new
+                if a.key:
+                    self.store.save_tags(a.key, new, a.path)
+                changed += 1
+                self._on_tags_changed(a, refresh_list=False)
+        self._refresh_tag_list()
+        if self.preview.article in articles:
+            self.preview._fill_tags()
+            self.preview.tabs.setTabText(2, self.preview._note_tab_text())
+        return changed
+
+    def _on_tags_changed(self, article: Article, refresh_list: bool = True) -> None:
+        for p in self.panels:
+            p.model.refresh(article)
+            p.set_filter(p.proxy._needle)  # a etiqueta pode fazer o artigo entrar ou sair do filtro
+        if refresh_list:
+            self._refresh_tag_list()
 
     # ------------------------------------------------------------ duplicados
     def _update_duplicates_button(self) -> None:
@@ -733,9 +916,15 @@ class MainWindow(QMainWindow):
             return None
         dlg = DuplicatesDialog(self.duplicate_groups, self.folder, self)
         dlg.article_requested.connect(self.select_article)
+        dlg.files_moved.connect(self._on_duplicates_moved)
         if modal:
             dlg.exec()
         return dlg
+
+    def _on_duplicates_moved(self, moved: list) -> None:
+        self.statusBar().showMessage(plural(len(moved), "{n} cópia posta de parte em «{folder}»",
+                                            "{n} cópias postas de parte em «{folder}»", folder="_Duplicados"))
+        QTimer.singleShot(0, self.start_analysis)
 
     def select_article(self, article: Article) -> None:
         """Mostra o artigo no seu grupo principal e abre-o na pré-visualização."""
@@ -769,6 +958,19 @@ class MainWindow(QMainWindow):
         self.graph_window.raise_()
         self.graph_window.activateWindow()
         return self.graph_window
+
+    def show_timeline(self) -> TimelineWindow | None:
+        if not self.articles:
+            return None
+        if self.timeline_window is None:
+            self.timeline_window = TimelineWindow(self.articles, self.clusters, self.folder, self)
+            self.timeline_window.article_requested.connect(self._open_from_graph)
+            self.timeline_window.destroyed.connect(lambda: setattr(self, "timeline_window", None))
+            self.timeline_window.setAttribute(Qt.WA_DeleteOnClose)
+        self.timeline_window.show()
+        self.timeline_window.raise_()
+        self.timeline_window.activateWindow()
+        return self.timeline_window
 
     def _open_from_graph(self, article: Article) -> None:
         self.select_article(article)
@@ -899,17 +1101,24 @@ class MainWindow(QMainWindow):
         if not target:
             return
         n = write_ris(articles, Path(target), group_of=self.group_of)
+        skipped = sum(1 for a in articles if not a.error) - n
         unchecked = sum(1 for a in articles if a.metadata.source == "heurística" and not a.error)
         msg = tr("{n} referências exportadas para:\n{target}", n=n, target=target)
         if unchecked:
             msg += tr("\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). "
-                      "Convém revê-las no EndNote.", n=unchecked)
+                      "Convém revê-las no EndNote, ou usar antes «Exportar › Completar referências "
+                      "no CrossRef».", n=unchecked)
+        if skipped:
+            msg += plural(skipped, "\n\n{n} cópia repetida não foi exportada (ver «Duplicados»).",
+                          "\n\n{n} cópias repetidas não foram exportadas (ver «Duplicados»).")
         msg += tr("\n\nNo EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» "
                   "e codificação UTF-8.")
         QMessageBox.information(self, tr(APP_NAME), msg)
 
     def _set_actions_enabled(self, on: bool) -> None:
-        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_md_act, self.graph_act):
+        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_md_act, self.graph_act,
+                    self.timeline_act,
+                    self.complete_act):
             act.setEnabled(on)
         self.export_btn.setEnabled(on)
 

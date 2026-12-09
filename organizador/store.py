@@ -3,6 +3,7 @@
 - ``edicoes.json``: metadados corrigidos à mão (sobrepõem-se aos do PDF e do CrossRef);
 - ``grupos.json``: nomes dados à mão aos grupos temáticos;
 - ``notas.json``: notas pessoais sobre cada artigo;
+- ``etiquetas.json``: etiquetas que o investigador dá a cada artigo;
 - ``ocr/<chave>.json``: texto obtido por OCR (o OCR é lento, só se faz uma vez por PDF).
 
 Cada PDF é identificado por uma impressão digital do conteúdo (tamanho + início + fim
@@ -15,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 from dataclasses import asdict, fields
 from datetime import datetime
@@ -53,6 +55,23 @@ def _read_json(path: Path, default):
         return default
 
 
+def clean_tags(tags) -> list[str]:
+    """Etiquetas sem espaços a mais, sem «#» inicial e sem repetições (ignorando maiúsculas)."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for t in tags:
+        t = " ".join(str(t).split()).lstrip("#").strip(" ,;")
+        if t and t.lower() not in seen:
+            seen.add(t.lower())
+            out.append(t)
+    return out
+
+
+def parse_tags(text: str) -> list[str]:
+    """«método; revisão, cap. 2» -> ["método", "revisão", "cap. 2"]."""
+    return clean_tags(re.split(r"[;,]", text or ""))
+
+
 def jaccard(a: set, b: set) -> float:
     return len(a & b) / len(a | b) if a and b else 0.0
 
@@ -79,6 +98,8 @@ class LocalStore:
         self._groups: list[dict] = _read_json(self.groups_file, [])
         self.notes_file = self.folder / "notas.json"
         self._notes: dict[str, dict] = _read_json(self.notes_file, {})
+        self.tags_file = self.folder / "etiquetas.json"
+        self._tags: dict[str, dict] = _read_json(self.tags_file, {})
 
     # ------------------------------------------------------------ edições manuais
     def get_edit(self, key: str) -> Metadata | None:
@@ -187,6 +208,41 @@ class LocalStore:
 
     def note_count(self) -> int:
         return len(self._notes)
+
+    # ------------------------------------------------------------ etiquetas
+    def get_tags(self, key: str) -> list[str]:
+        entry = self._tags.get(key)
+        tags = entry.get("etiquetas", []) if isinstance(entry, dict) else []
+        return [t for t in tags if isinstance(t, str)]
+
+    def save_tags(self, key: str, tags: list[str], path: Path | None = None) -> bool:
+        """Guarda as etiquetas de um artigo (lista vazia apaga-as). Devolve False se o disco falhar."""
+        if not key:
+            return False
+        tags = clean_tags(tags)
+        with self._lock:
+            if not tags and key not in self._tags:
+                return True
+            if tags:
+                self._tags[key] = {"etiquetas": tags, "ficheiro": str(path) if path else "",
+                                   "guardado": datetime.now().isoformat(timespec="seconds")}
+            else:
+                self._tags.pop(key, None)
+            try:
+                _write_json_atomic(self.tags_file, self._tags)
+                return True
+            except OSError:
+                return False
+
+    def known_tags(self) -> list[str]:
+        """Todas as etiquetas já usadas, das mais às menos frequentes."""
+        counts: dict[str, int] = {}
+        names: dict[str, str] = {}
+        for key in self._tags:
+            for t in self.get_tags(key):
+                counts[t.lower()] = counts.get(t.lower(), 0) + 1
+                names.setdefault(t.lower(), t)
+        return [names[k] for k in sorted(counts, key=lambda k: (-counts[k], k))]
 
     # ------------------------------------------------------------ cache de OCR
     def _ocr_file(self, key: str, language: str) -> Path:

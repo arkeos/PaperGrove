@@ -117,6 +117,23 @@ def test_rename_export_and_search(app, pdf_folder: Path, tmp_path: Path):
     for p in win.panels:  # no modo «texto» as tabelas não são filtradas
         assert p.proxy.rowCount() == p.model.rowCount()
 
+    # Exclusão e notas: um resultado na nota abre o separador «Notas».
+    art = first.data(0, ROLE)[0]
+    art.note = "rever a cronologia deste artigo"
+    win.search.setText("cronologia -xyzabc")
+    win.run_text_search()
+    assert "xyzabc" in rp.syntax.text() and rp.export_btn.isEnabled()
+    hit = rp.tree.topLevelItem(0)
+    rp.tree.setCurrentItem(hit.child(0))
+    assert win.preview.article is art and win.preview.tabs.currentIndex() == 2
+    exported = []
+    win._export = lambda arts, name: exported.append((arts, name))
+    rp.export_btn.click()
+    assert exported == [([art], "pesquisa")]
+    win.search.setText("cronologia -rever")
+    win.run_text_search()
+    assert rp.tree.topLevelItemCount() == 0 and not rp.export_btn.isEnabled()
+
     win.search_mode.setCurrentIndex(win.search_mode.findData("meta"))
     assert win.results_panel is None
     win.close()

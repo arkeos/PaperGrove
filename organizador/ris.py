@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Callable, Iterable
 
+from .duplicates import skip_extra_copies
 from .models import Article, Cluster, Metadata
 
 
@@ -19,13 +20,19 @@ def _split_pages(pages: str) -> tuple[str, str]:
     return (parts[0], parts[1] if len(parts) > 1 else "")
 
 
-def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = "", note: str = "") -> str:
+def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = "", note: str = "",
+                    tags: list[str] | None = None) -> str:
     lines: list[tuple[str, str]] = [("TY", meta.ris_type or "JOUR")]
     for author in meta.authors:
         lines.append(("AU", author))
     lines.append(("TI", meta.title))
+    for editor in meta.editors:
+        # A2 = «Editor» nos livros e capítulos do EndNote.
+        lines.append(("A2", editor))
     if meta.year:
         lines.append(("PY", meta.year))
+    if meta.date:
+        lines.append(("DA", meta.date))
     if meta.journal:
         lines.append(("T2", meta.journal))
         if meta.ris_type == "JOUR":
@@ -34,10 +41,18 @@ def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = 
     if meta.pages:
         sp, ep = _split_pages(meta.pages)
         lines += [("SP", sp), ("EP", ep)]
-    lines += [("PB", meta.publisher), ("SN", meta.issn), ("DO", meta.doi), ("UR", meta.url)]
+    # SN: ISBN nos livros e capítulos, ISSN nas revistas.
+    book = meta.ris_type in ("BOOK", "EDBOOK", "CHAP")
+    sn = (meta.isbn or meta.issn) if book else (meta.issn or meta.isbn)
+    lines += [("PB", meta.publisher), ("SN", sn), ("DO", meta.doi), ("UR", meta.url), ("LA", meta.language)]
     lines.append(("AB", meta.abstract))
-    for kw in meta.keywords:
-        lines.append(("KW", kw))
+    seen_kw: set[str] = set()
+    # KW: palavras-chave do artigo e, a seguir, as etiquetas do investigador (o EndNote junta-as
+    # em «Keywords», o Zotero e o Mendeley transformam-nas em etiquetas).
+    for kw in [*meta.keywords, *(tags or [])]:
+        if _clean(kw) and _clean(kw).lower() not in seen_kw:
+            seen_kw.add(_clean(kw).lower())
+            lines.append(("KW", kw))
     if note:
         # N1 = «Notes» no EndNote: a nota pessoal do investigador.
         lines.append(("N1", note))
@@ -55,18 +70,25 @@ def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = 
 GroupOf = Callable[[Article], str]
 
 
-def articles_to_ris(articles: Iterable[Article], attach_pdf: bool = True, group_of: GroupOf | None = None) -> str:
+def articles_to_ris(articles: Iterable[Article], attach_pdf: bool = True, group_of: GroupOf | None = None,
+                    skip_duplicates: bool = True) -> str:
+    """Registos RIS. Com ``skip_duplicates``, as cópias a mais de um artigo repetido não entram."""
+    articles = list(articles)
+    if skip_duplicates:
+        articles = skip_extra_copies(articles)
     return "\r\n".join(
-        metadata_to_ris(a.metadata, a.path if attach_pdf else None, group_of(a) if group_of else "", a.note)
+        metadata_to_ris(a.metadata, a.path if attach_pdf else None, group_of(a) if group_of else "", a.note, a.tags)
         for a in articles if not a.error
     )
 
 
 def write_ris(articles: Iterable[Article], target: Path, attach_pdf: bool = True,
-              group_of: GroupOf | None = None) -> int:
+              group_of: GroupOf | None = None, skip_duplicates: bool = True) -> int:
     """Escreve o ficheiro RIS (UTF-8) e devolve o número de registos."""
     articles = [a for a in articles if not a.error]
-    target.write_text(articles_to_ris(articles, attach_pdf, group_of), encoding="utf-8", newline="")
+    if skip_duplicates:
+        articles = skip_extra_copies(articles)
+    target.write_text(articles_to_ris(articles, attach_pdf, group_of, False), encoding="utf-8", newline="")
     return len(articles)
 
 

@@ -1,9 +1,11 @@
 """Pesquisa no texto integral dos artigos.
 
 A pesquisa ignora maiúsculas e acentos («alteracoes» encontra «Alterações») e junta
-palavras hifenizadas na quebra de linha. Um artigo é resultado se contiver todos os
-termos (palavras ou "expressões entre aspas"); para cada um indicam-se as páginas
-onde os termos aparecem, com um excerto.
+palavras hifenizadas na quebra de linha. Cada termo é procurado no início das palavras
+(«clima» encontra «climáticas»). Um artigo é resultado se contiver todos os termos
+(palavras ou "expressões entre aspas"), pelo menos um de cada alternativa (``seca OU
+cheia``) e nenhum dos excluídos (``-glaciar``). Procura-se também na nota pessoal. Para
+cada artigo indicam-se as páginas onde os termos aparecem, com um excerto.
 """
 
 from __future__ import annotations
@@ -39,25 +41,91 @@ def clean_page(text: str) -> str:
     return _SPACE_RE.sub(" ", _HYPHEN_RE.sub(r"\1\2", text)).strip()
 
 
-def parse_query(query: str) -> list[str]:
-    """'clima "nível do mar"' -> ['clima', 'nivel do mar'] (já normalizados)."""
-    terms = [fold(_SPACE_RE.sub(" ", p).strip()) for p in re.findall(r'"([^"]+)"', query)]
-    rest = re.sub(r'"[^"]*"?', " ", query)
-    terms += [fold(w) for w in rest.split() if len(w) >= 2]
+_TOKEN_RE = re.compile(r'(-?)"([^"]*)"?|(\S+)')
+_OR_WORDS = {"ou", "or", "|"}
+
+
+@dataclass
+class Query:
+    """Pesquisa interpretada: todos os grupos têm de aparecer; num grupo, basta um dos termos.
+
+    ``clima "nível do mar" -glaciar seca OU cheia`` ->
+    groups = [["clima"], ["nivel do mar"], ["seca", "cheia"]], excluded = ["glaciar"].
+    """
+
+    groups: list[list[str]] = field(default_factory=list)
+    excluded: list[str] = field(default_factory=list)
+
+    @property
+    def terms(self) -> list[str]:
+        return [t for g in self.groups for t in g]
+
+    def __bool__(self) -> bool:
+        return bool(self.groups)
+
+
+def parse(query: str) -> Query:
+    """Interpreta a pesquisa: palavras, "expressões", -exclusões e alternativas com OU/OR."""
+    q = Query()
+    join_next = False
     seen: set[str] = set()
-    return [t for t in terms if t and not (t in seen or seen.add(t))]
+    for minus, phrase, word in _TOKEN_RE.findall(query):
+        if word and word.lower() in _OR_WORDS:
+            join_next = bool(q.groups)
+            continue
+        negative = bool(minus) or (bool(word) and word.startswith("-") and len(word) > 1)
+        raw = phrase if phrase or minus else word.lstrip("-") if negative else word
+        term = fold(_SPACE_RE.sub(" ", raw).strip().strip("*"))
+        if not term or (not phrase and len(term) < 2):
+            join_next = False
+            continue
+        if negative:
+            if term not in q.excluded:
+                q.excluded.append(term)
+        elif term not in seen:
+            seen.add(term)
+            if join_next:
+                q.groups[-1].append(term)
+            else:
+                q.groups.append([term])
+        join_next = False
+    return q
+
+
+def parse_query(query: str) -> list[str]:
+    """'clima "nível do mar" x' -> ['clima', 'nivel do mar'] (termos a procurar, já normalizados)."""
+    return parse(query).terms
+
+
+@lru_cache(maxsize=512)
+def _term_re(term: str) -> re.Pattern:
+    # O termo tem de começar no início de uma palavra: «clima» encontra «climáticas»,
+    # mas «rat» não encontra «generation».
+    return re.compile(r"(?<!\w)" + re.escape(term).replace(r"\ ", r"\s+"))
+
+
+def count_term(norm: str, term: str) -> int:
+    return sum(1 for _ in _term_re(term).finditer(norm))
 
 
 def highlight_terms(query: str) -> list[str]:
-    """Termos tal como escritos (para destacar na página do PDF)."""
-    terms = [p.strip() for p in re.findall(r'"([^"]+)"', query) if p.strip()]
-    terms += [w for w in re.sub(r'"[^"]*"?', " ", query).split() if len(w) >= 2]
+    """Termos tal como escritos (para destacar na página do PDF), sem as exclusões."""
+    terms = []
+    for minus, phrase, word in _TOKEN_RE.findall(query):
+        if minus or (word and (word.startswith("-") or word.lower() in _OR_WORDS)):
+            continue
+        t = (phrase or word).strip().strip("*")
+        if (phrase and t) or len(t) >= 2:
+            terms.append(t)
     return terms
+
+
+NOTE_PAGE = -1  # PageHit.page de um resultado encontrado na nota pessoal
 
 
 @dataclass
 class PageHit:
-    page: int  # 0 = primeira página
+    page: int  # 0 = primeira página; NOTE_PAGE = nota pessoal
     count: int
     snippet: str
 
@@ -84,34 +152,42 @@ class SearchIndex:
             self._pages[key] = [(c, fold(c)) for c in cleaned]
         return self._pages[key]
 
-    def search(self, query: str) -> list[ArticleHit]:
-        terms = parse_query(query)
-        if not terms:
+    def search(self, query: str | Query) -> list[ArticleHit]:
+        q = parse(query) if isinstance(query, str) else query
+        if not q:
             return []
+        terms = q.terms
         results: list[ArticleHit] = []
         for art in self.articles:
-            pages = self._prepared(art)
-            found = {t: False for t in terms}
+            pages = list(enumerate(self._prepared(art)))
+            if art.note:
+                note = clean_page(art.note)
+                pages.append((NOTE_PAGE, (note, fold(note))))
+            if q.excluded and any(count_term(norm, t) for _, (_, norm) in pages for t in q.excluded):
+                continue
+            found: set[str] = set()
             hits: list[tuple[int, int, PageHit]] = []
-            for no, (orig, norm) in enumerate(pages):
-                counts = {t: norm.count(t) for t in terms}
+            for no, (orig, norm) in pages:
+                counts = {t: count_term(norm, t) for t in terms}
                 present = [t for t, c in counts.items() if c]
                 if not present:
                     continue
-                for t in present:
-                    found[t] = True
+                found.update(present)
                 total = sum(counts.values())
                 hits.append((len(present), total, PageHit(no, total, _snippet(orig, norm, present))))
-            if hits and all(found.values()):
-                hits.sort(key=lambda h: (-h[0], -h[1], h[2].page))
-                best = sorted((h[2] for h in hits[:MAX_PAGES_PER_ARTICLE]), key=lambda p: p.page)
-                results.append(ArticleHit(art, sum(h[1] for h in hits), best))
+            if hits and all(any(t in found for t in g) for g in q.groups):
+                note_hits = [h[2] for h in hits if h[2].page == NOTE_PAGE]
+                page_hits = [h for h in hits if h[2].page != NOTE_PAGE]
+                page_hits.sort(key=lambda h: (-h[0], -h[1], h[2].page))
+                best = sorted((h[2] for h in page_hits[:MAX_PAGES_PER_ARTICLE]), key=lambda p: p.page)
+                results.append(ArticleHit(art, sum(h[1] for h in hits), note_hits + best))
         results.sort(key=lambda r: -r.count)
         return results
 
 
 def _snippet(orig: str, norm: str, terms: list[str]) -> str:
-    pos = min(norm.find(t) for t in terms if t in norm)
+    matches = [m for m in (_term_re(t).search(norm) for t in terms) if m]
+    pos = min(m.start() for m in matches)
     start = max(0, pos - SNIPPET_CONTEXT)
     end = min(len(orig), pos + SNIPPET_CONTEXT + max(len(t) for t in terms))
     # Não cortar palavras a meio.

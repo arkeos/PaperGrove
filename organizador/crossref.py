@@ -50,6 +50,7 @@ class CrossRefClient:
         self.session.headers["User-Agent"] = USER_AGENT
         self._lock = threading.Lock()
         self._cache: dict[str, dict] = {}
+        self.network_errors = 0  # pedidos falhados por falta de rede (não ficam em cache)
         if cache_file and cache_file.exists():
             try:
                 self._cache = json.loads(cache_file.read_text(encoding="utf-8"))
@@ -66,15 +67,20 @@ class CrossRefClient:
         except OSError:
             pass
 
-    def _get_json(self, key: str, url: str, params: dict | None = None) -> dict | None:
+    def _get_json(self, key: str, url: str, params: dict | None = None, refresh: bool = False) -> dict | None:
         with self._lock:
-            if key in self._cache:
+            if key in self._cache and not refresh:
                 return self._cache[key] or None
         try:
             resp = self.session.get(url, params=params, timeout=TIMEOUT)
         except requests.RequestException:
+            with self._lock:
+                self.network_errors += 1
             return None  # sem rede: não guardar em cache para tentar de novo mais tarde
-        data = resp.json().get("message") if resp.status_code == 200 else {}
+        try:
+            data = resp.json().get("message") if resp.status_code == 200 else {}
+        except ValueError:
+            return None  # resposta inválida (ex.: página de erro de um proxy)
         if resp.status_code in (200, 404):
             with self._lock:
                 self._cache[key] = data or {}
@@ -82,9 +88,12 @@ class CrossRefClient:
         return data or None
 
     # ---------------------------------------------------------------- API
-    def by_doi(self, doi: str) -> Metadata | None:
-        doi = doi.strip().lower()
-        msg = self._get_json(f"doi:{doi}", f"{API}/{quote(doi, safe='/')}")
+    def by_doi(self, doi: str, refresh: bool = False) -> Metadata | None:
+        """Metadados de um DOI. ``refresh=True`` ignora a cache e volta a perguntar."""
+        doi = normalize_doi(doi)
+        if not doi:
+            return None
+        msg = self._get_json(f"doi:{doi}", f"{API}/{quote(doi, safe='/')}", refresh=refresh)
         return parse_work(msg) if msg else None
 
     def by_title(self, title: str, author: str = "") -> Metadata | None:
@@ -99,6 +108,28 @@ class CrossRefClient:
             if similarity(found, title) >= TITLE_MATCH_THRESHOLD:
                 return parse_work(item)
         return None
+
+
+_DOI_PREFIX = re.compile(r"^\s*(?:https?://)?(?:dx\.)?(?:doi\.org/|doi:\s*)", re.I)
+
+
+def normalize_doi(value: str) -> str:
+    """Aceita «10.x/y», «doi:10.x/y» ou «https://doi.org/10.x/y» e devolve «10.x/y» em minúsculas."""
+    doi = _DOI_PREFIX.sub("", (value or "").strip()).strip().rstrip(".,;")
+    return doi.lower() if re.match(r"^10\.\d{4,9}/\S+$", doi) else ""
+
+
+_shared: dict[str, CrossRefClient] = {}
+_shared_lock = threading.Lock()
+
+
+def shared_client(cache_file: Path) -> CrossRefClient:
+    """Um único cliente por ficheiro de cache (a análise e a interface escrevem no mesmo)."""
+    with _shared_lock:
+        key = str(cache_file)
+        if key not in _shared:
+            _shared[key] = CrossRefClient(cache_file)
+        return _shared[key]
 
 
 def similarity(a: str, b: str) -> float:
@@ -125,12 +156,21 @@ def parse_work(msg: dict) -> Metadata:
             meta.authors.append(f"{a['family']}, {a.get('given', '')}".strip().rstrip(","))
         elif a.get("name"):
             meta.authors.append(a["name"])
+    for a in msg.get("editor", []) or []:
+        if a.get("family"):
+            meta.editors.append(f"{a['family']}, {a.get('given', '')}".strip().rstrip(","))
+        elif a.get("name"):
+            meta.editors.append(a["name"])
     for key in ("published-print", "published-online", "issued", "created"):
         parts = (msg.get(key) or {}).get("date-parts") or [[None]]
         if parts[0] and parts[0][0]:
             meta.year = str(parts[0][0])
+            date = [str(parts[0][0])] + [f"{int(p):02d}" for p in parts[0][1:3] if p]
+            meta.date = "/".join(date) if len(date) > 1 else ""
             break
     meta.journal = _strip_jats((msg.get("container-title") or [""])[0])
+    if not meta.journal and msg.get("type") == "proceedings-article":
+        meta.journal = _strip_jats((msg.get("event") or {}).get("name", ""))
     meta.volume = str(msg.get("volume", "") or "")
     meta.issue = str(msg.get("issue", "") or "")
     meta.pages = str(msg.get("page", "") or "")
@@ -140,17 +180,36 @@ def parse_work(msg: dict) -> Metadata:
     meta.keywords = list(msg.get("subject", []) or [])
     meta.publisher = msg.get("publisher", "") or ""
     meta.issn = ", ".join(msg.get("ISSN", []) or [])
+    meta.isbn = ", ".join(msg.get("ISBN", []) or [])
+    meta.language = str(msg.get("language", "") or "")
     meta.ris_type = _TYPE_MAP.get(msg.get("type", ""), "JOUR")
     return meta
 
 
+# Campos que o CrossRef pode completar (por esta ordem, para mostrar ao utilizador).
+FIELDS = ("title", "authors", "year", "journal", "volume", "issue", "pages", "doi", "url", "abstract",
+          "keywords", "publisher", "issn", "isbn", "editors", "language", "date")
+
+
+def fill_missing(target: Metadata, source: Metadata, fields: tuple[str, ...] = FIELDS) -> list[str]:
+    """Copia para ``target`` os campos de ``source`` que em ``target`` estão vazios.
+
+    Nunca apaga nem substitui o que já existe. Devolve os nomes dos campos preenchidos.
+    """
+    filled = []
+    for name in fields:
+        value = getattr(source, name)
+        if value and not getattr(target, name):
+            setattr(target, name, list(value) if isinstance(value, list) else value)
+            filled.append(name)
+    if "journal" in filled and target.ris_type == "JOUR" and source.ris_type:
+        target.ris_type = source.ris_type
+    return filled
+
+
 def merge(online: Metadata, local: Metadata) -> Metadata:
     """Usa os dados do CrossRef e completa campos em falta com os heurísticos."""
-    for field in ("title", "year", "abstract", "doi", "url"):
-        if not getattr(online, field):
-            setattr(online, field, getattr(local, field))
-    if not online.authors:
-        online.authors = local.authors
+    fill_missing(online, local, tuple(f for f in FIELDS if f != "keywords"))
     # As palavras-chave do autor (no PDF) são mais úteis do que as áreas do CrossRef.
     if local.keywords:
         online.keywords = local.keywords

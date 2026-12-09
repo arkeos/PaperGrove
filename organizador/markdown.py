@@ -212,6 +212,7 @@ def article_to_markdown(article: Article, group: str = "", full_text: bool = Tru
         "doi": m.doi,
         "url": m.url,
         "keywords": m.keywords,
+        "tags": article.tags,
         "group": group,
         "type": m.ris_type,
         "metadata_source": m.source,
@@ -232,6 +233,8 @@ def article_to_markdown(article: Article, group: str = "", full_text: bool = Tru
         facts.append(f"**DOI:** [{m.doi}](https://doi.org/{m.doi})")
     if m.keywords:
         facts.append(f"**{tr('Palavras-chave')}:** " + "; ".join(m.keywords))
+    if article.tags:
+        facts.append(f"**{tr('Etiquetas')}:** " + ", ".join(article.tags))
     if group:
         facts.append(f"**{tr('Grupo')}:** {group}")
     if facts:

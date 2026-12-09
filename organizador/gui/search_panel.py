@@ -5,17 +5,19 @@ from __future__ import annotations
 from typing import Callable
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHeaderView, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem,
+                               QVBoxLayout, QWidget)
 
 from ..i18n import plural, tr
 from ..models import Article
-from ..search import ArticleHit
+from ..search import NOTE_PAGE, ArticleHit, Query
 
 ROLE = Qt.UserRole + 1
 
 
 class SearchResultsPanel(QWidget):
-    page_requested = Signal(object, int, list)  # artigo, página (0 = 1.ª), termos a destacar
+    page_requested = Signal(object, int, list)  # artigo, página (0 = 1.ª; NOTE_PAGE = nota), termos a destacar
+    export_requested = Signal(list)  # artigos encontrados
 
     def __init__(self, group_of: Callable[[Article], str], parent=None):
         super().__init__(parent)
@@ -38,20 +40,33 @@ class SearchResultsPanel(QWidget):
         hh.setStretchLastSection(False)
         self.tree.setColumnWidth(1, 200)
         self.tree.currentItemChanged.connect(self._on_current)
+        self.export_btn = QPushButton(tr("Exportar resultados (RIS)…"))
+        self.export_btn.setToolTip(tr("Exportar para um ficheiro RIS os artigos encontrados"))
+        self.export_btn.clicked.connect(lambda: self.hits and self.export_requested.emit([h.article for h in self.hits]))
+        self.syntax = QLabel()
+        self.syntax.setObjectName("hint")
+        self.syntax.setWordWrap(True)
+        top = QHBoxLayout()
+        top.addWidget(self.header, 1)
+        top.addWidget(self.export_btn)
         layout = QVBoxLayout(self)
-        layout.addWidget(self.header)
+        layout.addLayout(top)
+        layout.addWidget(self.syntax)
         layout.addWidget(self.hint)
         layout.addWidget(self.tree)
         self.hits: list[ArticleHit] = []
 
-    def show_results(self, query: str, hits: list[ArticleHit], terms: list[str]) -> None:
+    def show_results(self, query: str, hits: list[ArticleHit], terms: list[str], parsed: Query | None = None) -> None:
         self.hits, self.terms = hits, terms
         self.tree.clear()
+        self.export_btn.setEnabled(bool(hits))
+        self.syntax.setText(self._describe(parsed) if parsed else "")
         if not query:
             self.header.setText(tr("Pesquisa no texto dos artigos"))
             self.hint.setText(tr("Escreva palavras na caixa de pesquisa e carregue em Enter. Maiúsculas e acentos "
-                                 "são ignorados; use \"aspas\" para uma expressão exata. Só aparecem os artigos "
-                                 "que contêm todos os termos."))
+                                 "são ignorados e cada palavra encontra também as que começam por ela (clima → "
+                                 "climáticas). Use \"aspas\" para uma expressão exata, OU para alternativas "
+                                 "(seca OU cheia) e -palavra para excluir. Também procura nas suas notas."))
             return
         n_pages = sum(len(h.pages) for h in hits)
         self.header.setText(plural(len(hits), "{n} artigo com «{query}»", "{n} artigos com «{query}»", query=query))
@@ -65,13 +80,24 @@ class SearchResultsPanel(QWidget):
             f.setBold(True)
             top.setFont(0, f)
             for p in hit.pages:
-                child = QTreeWidgetItem([tr("p. {page}:  {snippet}", page=p.page + 1, snippet=p.snippet), "", str(p.count)])
+                label = (tr("Nota:  {snippet}", snippet=p.snippet) if p.page == NOTE_PAGE
+                         else tr("p. {page}:  {snippet}", page=p.page + 1, snippet=p.snippet))
+                child = QTreeWidgetItem([label, "", str(p.count)])
                 child.setData(0, ROLE, (hit.article, p.page))
                 child.setToolTip(0, p.snippet)
                 top.addChild(child)
             self.tree.addTopLevelItem(top)
         if len(hits) <= 10 or n_pages <= 40:
             self.tree.expandAll()
+
+    @staticmethod
+    def _describe(q: Query) -> str:
+        """Como a pesquisa foi interpretada: «Procura: clima · seca ou cheia · sem: glaciar»."""
+        parts = [tr(" ou ").join(f"«{t}»" for t in g) for g in q.groups]
+        text = tr("Procura: {terms}", terms=" · ".join(parts)) if parts else ""
+        if q.excluded:
+            text += tr(" · sem: {terms}", terms=", ".join(f"«{t}»" for t in q.excluded))
+        return text
 
     def refresh_groups(self) -> None:
         for i in range(self.tree.topLevelItemCount()):

@@ -12,7 +12,14 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
 3. **Metadados fiáveis:** quando há DOI (ou um título que coincide quase exatamente), os
    metadados vêm do **CrossRef**. As respostas ficam em cache em
    `%LOCALAPPDATA%\OrganizadorArtigos\crossref.json`, por isso a segunda análise é instantânea
-   e funciona sem internet.
+   e funciona sem internet. O DOI é procurado na primeira página, nos metadados XMP do PDF
+   (`prism:doi`, onde as editoras o guardam) e só depois no resto do texto, para não confundir
+   o artigo com um DOI da bibliografia.
+   **Completar referências:** *Exportar › Completar referências no CrossRef* preenche, em todos
+   os artigos, a revista, volume, número, páginas, editora, ISSN/ISBN, editores, idioma e data
+   em falta. As correções manuais nunca são substituídas: só se completam os campos vazios (e
+   ficam guardadas). No separador *Metadados / RIS*, o botão **Completar pelo DOI** faz o mesmo
+   para um artigo, por exemplo depois de colar um DOI (aceita `https://doi.org/…` ou `doi:…`).
 4. **Agrupamento temático**, com três métodos à escolha (barra *Agrupamento*). Em todos, o
    número de grupos é escolhido automaticamente pelo índice de silhueta, ou fixado pelo
    utilizador, e cada grupo recebe um nome com os seus termos mais característicos.
@@ -32,7 +39,8 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
 6. Clicar num artigo mostra a **pré-visualização** (páginas, zoom, abrir no leitor de PDF).
    No separador *Metadados / RIS* é possível corrigir os dados antes de exportar.
 7. **Exportação RIS** de todos os artigos, de um grupo ou da seleção. Cada registo inclui
-   o caminho do PDF (`L1`), para que o EndNote o anexe.
+   o caminho do PDF (`L1`), para que o EndNote o anexe, e, quando o CrossRef os tem, os
+   editores (`A2`), a data completa (`DA`), o ISBN nos livros e capítulos (`SN`) e o idioma (`LA`).
 
 8. **As correções de metadados ficam guardadas** neste computador
    (`%LOCALAPPDATA%\OrganizadorArtigos\edicoes.json`) e são reaplicadas sempre que o PDF
@@ -51,9 +59,13 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     Todas as exportações levam o nome do grupo no campo `LB` (*Label* no EndNote), útil para
     criar grupos inteligentes.
 12. **Pesquisa no texto integral:** escolher *Pesquisar no texto* ao lado da caixa de pesquisa.
-    Procura em todas as páginas, ignora maiúsculas e acentos, aceita `"expressões exatas"` e só
-    mostra artigos com todos os termos. Clicar numa página abre-a na pré-visualização com os
-    termos destacados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
+    Procura em todas as páginas e nas notas pessoais, ignora maiúsculas e acentos e só mostra
+    artigos com todos os termos. Cada palavra é procurada no início das palavras (`clima`
+    encontra *climáticas*, mas `rat` não encontra *generation*). Aceita `"expressões exatas"`,
+    alternativas com `OU`/`OR` (`seca OU cheia`) e exclusões com `-` (`-glaciar`); por baixo
+    da caixa aparece como a pesquisa foi interpretada. Clicar numa página abre-a na
+    pré-visualização com os termos destacados (um resultado na nota abre o separador *Notas*), e
+    *Exportar resultados (RIS)* exporta os artigos encontrados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
     há destaque na imagem.
 
 13. **Idioma da aplicação:** português europeu (por omissão) ou inglês, na caixa 🌐 à direita
@@ -77,19 +89,36 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     ordem certa (coluna esquerda inteira, depois a direita).
 16. **Notas pessoais:** separador *Notas* na pré-visualização. Gravadas automaticamente
     (`notas.json`), marcadas com ✎ na tabela, incluídas no filtro, no RIS (campo `N1`, *Notes*
-    no EndNote) e no `.md` (secção *Notas pessoais*).
+    no EndNote) e no `.md` (secção *Notas pessoais*). A pesquisa no texto também procura nas notas.
+    **Etiquetas:** no mesmo separador, etiquetas livres separadas por vírgulas (`método, a ler`),
+    com as já usadas noutros artigos a um clique; o botão 🏷 de cada grupo etiqueta vários artigos
+    selecionados de uma vez. Ficam em `etiquetas.json`, aparecem na tabela (🏷) e numa lista à
+    esquerda (clicar filtra os artigos; no filtro também se pode escrever `#etiqueta`), e são
+    exportadas no RIS como `KW` (*Keywords* no EndNote; etiquetas no Zotero/Mendeley) e no `.md`
+    (`tags:` no cabeçalho, reconhecido pelo Obsidian).
 17. **Duplicados:** botão *⧉ Duplicados* quando a pasta tem artigos repetidos: o mesmo ficheiro
     (mesmo com outro nome ou noutra subpasta), o mesmo DOI, ou o mesmo título no mesmo ano
-    (versão do editor e preprint). Marcados com ⧉ na tabela; a janela mostra onde está cada
-    cópia. Nada é apagado pela app.
-18. **Atualizações automáticas:** uma vez por dia a app pergunta ao GitHub (Releases) se há uma
+    (versão do editor e preprint). O mesmo título exato com anos próximos (até 2 anos) aparece
+    como *outra versão* (preprint e publicado), só como aviso. Marcados com ⧉ na tabela; a janela
+    mostra onde está cada cópia e marca com ✓ a cópia a manter (a que tem correções ou notas,
+    metadados do CrossRef, mais páginas, nome mais simples). As cópias a mais **não entram nas
+    exportações RIS** (o EndNote não recebe referências repetidas) e podem ser **postas de
+    parte** (uma ou todas) na subpasta `_Duplicados`, que a análise ignora. Nada é apagado.
+18. **Linha temporal:** botão *📈 Linha temporal*. Duas vistas: *Artigos por ano* (barras
+    empilhadas por grupo temático, com o total por cima) e *Evolução dos temas (%)* (que parte
+    dos artigos de cada período pertence a cada grupo). Os anos podem juntar-se em períodos de
+    2, 5 ou 10 anos; a legenda assinala os temas a crescer ou a perder peso. Passar o rato
+    mostra os números; clicar num período lista os artigos e os termos mais frequentes (clicar
+    num artigo abre-o na janela principal). Exporta PNG e CSV (Excel). As cores dos grupos são
+    as mesmas dos grafos; artigos sem ano são contados à parte.
+19. **Atualizações automáticas:** uma vez por dia a app pergunta ao GitHub (Releases) se há uma
     versão mais nova; se houver, mostra as novidades e *Instalar agora* descarrega o instalador,
     confirma o SHA-256 e instala em silêncio, voltando a abrir a app. Pode desligar-se em
     *ⓘ Sobre ▸ Procurar atualizações automaticamente*. Para publicar uma versão:
     `git tag organizador-v0.8.0 && git push origin organizador-v0.8.0` (o workflow compila e
     cria a versão com o instalador). **Requer que as versões sejam públicas**: com o repositório
     privado, a app não as consegue ver e simplesmente não encontra atualizações.
-19. **Grafos de autores e de palavras-chave:** botão *🕸 Grafos*. Abre uma janela com a rede de
+20. **Grafos de autores e de palavras-chave:** botão *🕸 Grafos*. Abre uma janela com a rede de
     **coautoria** (autores ligados quando assinam o mesmo artigo) ou a rede de **palavras-chave**
     (termos ligados quando aparecem no mesmo artigo). O tamanho do nó é o número de artigos, a
     espessura da ligação o número de artigos em comum e a cor o grupo temático mais comum.
@@ -144,18 +173,19 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | Ficheiro | Função |
 |---|---|
 | `organizador/extract.py` | Texto e metadados heurísticos (título pelo tamanho da letra, DOI, ano, resumo, palavras-chave) |
-| `organizador/crossref.py` | Consulta ao CrossRef por DOI ou título, com cache |
+| `organizador/crossref.py` | Consulta ao CrossRef por DOI ou título, com cache; completar campos em falta |
 | `organizador/clustering.py` | Os três métodos de agrupamento e os rótulos dos grupos |
 | `organizador/semantic.py` | Embeddings multilingues offline (onnxruntime + tokenizers) |
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
 | `organizador/store.py` | Correções de metadados, notas, nomes de grupos e cache de OCR guardados entre sessões |
-| `organizador/search.py` | Pesquisa no texto integral (sem acentos/maiúsculas, excertos por página) |
+| `organizador/search.py` | Pesquisa no texto integral e nas notas (sem acentos/maiúsculas, OU, exclusões, excertos por página) |
 | `organizador/gui/about.py` | Janela «Sobre» e estatísticas da IA no desenvolvimento |
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
 | `organizador/markdown.py` | Conversão de artigos para Markdown |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
-| `organizador/duplicates.py` | Deteção de artigos repetidos (ficheiro, DOI, título) |
+| `organizador/duplicates.py` | Deteção de artigos repetidos (ficheiro, DOI, título, outra versão), cópia a manter, pôr de parte |
 | `organizador/graphs.py` | Grafos de coautoria e de palavras-chave, junção de variantes de nomes, disposição e GraphML |
+| `organizador/timeline.py` | Linha temporal: artigos por período e grupo, termos de cada período, CSV |
 | `organizador/updater.py` | Procura, descarga e verificação de versões novas (GitHub Releases) |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |
 | `organizador/gui/` | Interface PySide6: janela principal, janelas temáticas, pré-visualização |
