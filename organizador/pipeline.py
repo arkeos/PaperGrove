@@ -5,11 +5,13 @@ from __future__ import annotations
 import copy
 import os
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
 from .clustering import cluster_articles
-from .crossref import CrossRefClient, merge
+
+from .crossref import CrossRefClient, fill_missing, merge, normalize_doi, shared_client
 from .duplicates import find_duplicates
 from .extract import apply_ocr, extract_article, find_pdfs
 from .i18n import tr
@@ -26,17 +28,87 @@ def default_cache_dir() -> Path:
     return Path(base) / "OrganizadorArtigos"
 
 
+def default_client() -> CrossRefClient:
+    return shared_client(default_cache_dir() / "crossref.json")
+
+
 def enrich(article: Article, client: CrossRefClient) -> None:
     """Substitui os metadados heurísticos pelos do CrossRef quando possível."""
-    local = article.metadata
-    online = None
-    if local.doi:
-        online = client.by_doi(local.doi)
-    if online is None and local.title:
-        first_author = local.authors[0].split(",")[0] if local.authors else ""
-        online = client.by_title(local.title, first_author)
+    online = lookup(article, client)
     if online is not None:
-        article.metadata = merge(online, local)
+        article.metadata = merge(online, article.metadata)
+
+
+def lookup(article: Article, client: CrossRefClient, refresh: bool = False):
+    """Procura o artigo no CrossRef: pelo DOI e, sem resultado, pelo título."""
+    meta = article.metadata
+    online = client.by_doi(meta.doi, refresh=refresh) if normalize_doi(meta.doi) else None
+    if online is None and meta.title:
+        first_author = meta.authors[0].split(",")[0] if meta.authors else ""
+        online = client.by_title(meta.title, first_author)
+    return online
+
+
+@dataclass
+class CompletionReport:
+    """Resultado de «Completar referências no CrossRef»."""
+
+    updated: list[Article] = field(default_factory=list)  # artigos que ganharam dados
+    fields_filled: int = 0
+    not_found: int = 0  # sem DOI nem título reconhecido no CrossRef
+    offline: bool = False  # houve pedidos que falharam por falta de rede
+
+
+def complete_article(article: Article, client: CrossRefClient, store: LocalStore | None = None,
+                     refresh: bool = False) -> list[str] | None:
+    """Completa os metadados de um artigo com o CrossRef.
+
+    - metadados estimados (heurística): passam a ser os do CrossRef, como na análise online;
+    - metadados do CrossRef ou corrigidos à mão: só se preenchem os campos vazios, e as
+      correções manuais assim completadas ficam guardadas.
+
+    Devolve os campos preenchidos, ou ``None`` se o artigo não foi encontrado.
+    """
+    online = lookup(article, client, refresh)
+    if online is None:
+        return None
+    meta = article.metadata
+    if meta.source == "heurística":
+        before = copy.deepcopy(meta)
+        article.metadata = merge(online, meta)
+        filled = [f for f in ("title", "authors", "year", "journal", "volume", "issue", "pages", "doi",
+                              "publisher", "issn", "isbn", "editors", "language", "date")
+                  if getattr(article.metadata, f) != getattr(before, f)]
+        article.auto_metadata = copy.deepcopy(article.metadata)
+        return filled
+    filled = fill_missing(meta, online)
+    if filled and meta.source == "manual":
+        if store is not None and article.key:
+            store.save_edit(article.key, meta, article.path)
+    elif filled and article.auto_metadata is not None:
+        article.auto_metadata = copy.deepcopy(meta)
+    return filled
+
+
+def complete_references(articles: list[Article], client: CrossRefClient, store: LocalStore | None = None,
+                        refresh: bool = False, progress: Progress | None = None) -> CompletionReport:
+    """Completa no CrossRef os metadados em falta de vários artigos (ação «Completar referências»)."""
+    report = progress or (lambda *_: None)
+    todo = [a for a in articles if not a.error and (a.metadata.doi or a.metadata.title)]
+    result = CompletionReport()
+    errors_before = client.network_errors
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(complete_article, a, client, store, refresh) for a in todo]
+        for i, (art, fut) in enumerate(zip(todo, futures), 1):
+            filled = fut.result()
+            report(i, len(todo), tr("A completar referências no CrossRef"))
+            if filled is None:
+                result.not_found += 1
+            elif filled:
+                result.updated.append(art)
+                result.fields_filled += len(filled)
+    result.offline = client.network_errors > errors_before
+    return result
 
 
 def apply_saved_edits(articles: list[Article], store: LocalStore) -> int:
@@ -118,7 +190,7 @@ def analyse_folder(
             run_ocr(articles, store, ocr_language, tessdata, report)
 
     if online:
-        client = client or CrossRefClient(default_cache_dir() / "crossref.json")
+        client = client or default_client()
         readable = [a for a in articles if not a.error and not a.needs_ocr]
         with ThreadPoolExecutor(max_workers=4) as pool:  # o CrossRef pede uso moderado
             for i, _ in enumerate(pool.map(lambda a: enrich(a, client), readable), 1):

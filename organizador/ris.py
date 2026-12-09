@@ -24,8 +24,13 @@ def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = 
     for author in meta.authors:
         lines.append(("AU", author))
     lines.append(("TI", meta.title))
+    for editor in meta.editors:
+        # A2 = «Editor» nos livros e capítulos do EndNote.
+        lines.append(("A2", editor))
     if meta.year:
         lines.append(("PY", meta.year))
+    if meta.date:
+        lines.append(("DA", meta.date))
     if meta.journal:
         lines.append(("T2", meta.journal))
         if meta.ris_type == "JOUR":
@@ -34,7 +39,10 @@ def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = 
     if meta.pages:
         sp, ep = _split_pages(meta.pages)
         lines += [("SP", sp), ("EP", ep)]
-    lines += [("PB", meta.publisher), ("SN", meta.issn), ("DO", meta.doi), ("UR", meta.url)]
+    # SN: ISBN nos livros e capítulos, ISSN nas revistas.
+    book = meta.ris_type in ("BOOK", "EDBOOK", "CHAP")
+    sn = (meta.isbn or meta.issn) if book else (meta.issn or meta.isbn)
+    lines += [("PB", meta.publisher), ("SN", sn), ("DO", meta.doi), ("UR", meta.url), ("LA", meta.language)]
     lines.append(("AB", meta.abstract))
     for kw in meta.keywords:
         lines.append(("KW", kw))

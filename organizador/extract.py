@@ -172,7 +172,30 @@ def _year_from_pdf_date(raw: str) -> str:
 def heuristic_metadata(doc: "fitz.Document", text: str) -> Metadata:
     first_page_text = doc[0].get_text() if doc.page_count else ""
     layout_title = title_from_layout(doc[0]) if doc.page_count else ""
-    return metadata_from_text(doc.metadata or {}, first_page_text, text, layout_title)
+    info = dict(doc.metadata or {})
+    try:
+        info["xmp"] = doc.get_xml_metadata() or ""
+    except Exception:
+        pass
+    return metadata_from_text(info, first_page_text, text, layout_title)
+
+
+# Nos metadados XMP, as editoras guardam o DOI em prism:doi, dc:identifier ou pdfx:doi.
+_XMP_DOI_RE = re.compile(r"<(?:prism:doi|pdfx:doi|dc:identifier|prism:url)[^>]*>\s*(?:<rdf:li>\s*)?"
+                         r"(?:doi:|https?://(?:dx\.)?doi\.org/)?(10\.\d{4,9}/[^\s<\"]+)", re.I)
+
+
+def doi_from_pdf_info(info: dict) -> str:
+    """DOI declarado nos metadados do próprio PDF (XMP, assunto ou palavras-chave).
+
+    É mais fiável do que procurar no texto todo, onde aparecem os DOIs da bibliografia.
+    """
+    match = _XMP_DOI_RE.search(info.get("xmp") or "")
+    if match:
+        doi = clean_doi(match.group(1))
+        if len(doi) > 10:
+            return doi
+    return find_doi(" ".join(str(info.get(k) or "") for k in ("subject", "keywords")))
 
 
 _JUNK_PDF_TITLE = re.compile(
@@ -186,7 +209,7 @@ def metadata_from_text(info: dict, first_page_text: str, text: str, layout_title
     """Metadados a partir do texto (extraído do PDF ou obtido por OCR)."""
     meta = Metadata(source="heurística")
 
-    meta.doi = find_doi(first_page_text) or find_doi(text[:20000])
+    meta.doi = find_doi(first_page_text) or doi_from_pdf_info(info) or find_doi(text[:20000])
     if meta.doi:
         meta.url = f"https://doi.org/{meta.doi}"
 
@@ -225,7 +248,8 @@ def apply_ocr(article: Article, result: dict) -> None:
         return
     try:
         with fitz.open(article.path) as doc:
-            info = doc.metadata or {}
+            info = dict(doc.metadata or {})
+            info["xmp"] = doc.get_xml_metadata() or ""
     except Exception:
         info = {}
     article.text = text

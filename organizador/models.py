@@ -24,6 +24,10 @@ class Metadata:
     publisher: str = ""
     issn: str = ""
     ris_type: str = "JOUR"
+    editors: list[str] = field(default_factory=list)  # "Apelido, Nome" (livros, atas)
+    isbn: str = ""
+    language: str = ""  # código ISO, ex. "en"
+    date: str = ""  # data completa de publicação, "AAAA/MM/DD"
     source: str = "heurística"  # "crossref", "heurística" ou "manual"
 
 

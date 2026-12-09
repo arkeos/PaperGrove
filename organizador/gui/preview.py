@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import threading
 
 import pymupdf as fitz
 from PySide6.QtCore import QRectF, QTimer, QUrl, Qt, Signal
@@ -23,8 +24,9 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME
+from ..crossref import fill_missing, normalize_doi
 from ..i18n import tr
-from ..models import Article
+from ..models import Article, Metadata
 from ..store import LocalStore
 
 
@@ -53,6 +55,10 @@ class PreviewPanel(QWidget):
     export_requested = Signal(object)  # Article
     markdown_requested = Signal(object)  # Article
     note_changed = Signal(object)  # Article
+    _lookup_done = Signal(object, object, bool)  # Article, Metadata | None, sem rede
+
+    # Campos que não aparecem no formulário mas entram no RIS (completados pelo CrossRef).
+    HIDDEN_FIELDS = ("publisher", "issn", "isbn", "editors", "language", "date")
 
     def __init__(self, store: LocalStore | None = None, parent=None):
         super().__init__(parent)
@@ -104,6 +110,18 @@ class PreviewPanel(QWidget):
         self.f_issue = QLineEdit()
         self.f_pages = QLineEdit()
         self.f_doi = QLineEdit()
+        self.f_doi.setPlaceholderText("10.xxxx/…")
+        self.doi_btn = QPushButton(tr("Completar pelo DOI"))
+        self.doi_btn.setToolTip(tr("Procura este DOI no CrossRef e preenche os campos em falta\n"
+                                   "(revista, volume, número, páginas, editora, ISSN/ISBN…).\n"
+                                   "Nos metadados estimados a partir do PDF, substitui-os pelos do CrossRef."))
+        self.doi_btn.clicked.connect(self.lookup_doi)
+        self.lookup_lbl = QLabel()
+        self.lookup_lbl.setObjectName("hint")
+        self.lookup_lbl.setWordWrap(True)
+        self._lookup_done.connect(self.apply_lookup)
+        self._pending_online: tuple[Article, Metadata, bool] | None = None
+        self._client = None
         self.f_keywords = QLineEdit()
         self.f_keywords.setPlaceholderText(tr("separadas por ;"))
         self.f_abstract = QPlainTextEdit()
@@ -124,7 +142,11 @@ class PreviewPanel(QWidget):
             vip.addWidget(QLabel(lbl))
             vip.addWidget(w)
         form.addRow("", vip)
-        form.addRow("DOI", self.f_doi)
+        doi_row = QHBoxLayout()
+        doi_row.addWidget(self.f_doi, 1)
+        doi_row.addWidget(self.doi_btn)
+        form.addRow("DOI", doi_row)
+        form.addRow("", self.lookup_lbl)
         form.addRow(tr("Palavras-chave"), self.f_keywords)
         form.addRow(tr("Resumo"), self.f_abstract)
         form.addRow("", self.source_lbl)
@@ -210,9 +232,11 @@ class PreviewPanel(QWidget):
             self.doc = None
         self.article = article
         self.page_no = 0
+        self._pending_online = None
+        self.lookup_lbl.setText("")
         enabled = article is not None
         for w in (self.prev_btn, self.next_btn, self.zoom_in, self.zoom_out, self.open_btn, self.md_btn,
-                  self.save_btn, self.ris_btn):
+                  self.save_btn, self.ris_btn, self.doi_btn):
             w.setEnabled(enabled)
         if article is None:
             self.title.setText(tr("Pré-visualização"))
@@ -318,6 +342,7 @@ class PreviewPanel(QWidget):
         self.f_issue.setText(m.issue if m else "")
         self.f_pages.setText(m.pages if m else "")
         self.f_doi.setText(m.doi if m else "")
+        self.f_doi.setCursorPosition(0)
         self.f_keywords.setText("; ".join(m.keywords) if m else "")
         self.f_abstract.setPlainText(m.abstract if m else "")
         if a is None:
@@ -347,11 +372,23 @@ class PreviewPanel(QWidget):
         m.volume = self.f_volume.text().strip()
         m.issue = self.f_issue.text().strip()
         m.pages = self.f_pages.text().strip()
-        m.doi = self.f_doi.text().strip().lower()
+        m.doi = normalize_doi(self.f_doi.text()) or self.f_doi.text().strip().lower()
         if m.doi:
             m.url = f"https://doi.org/{m.doi}"
         m.keywords = [k.strip() for k in self.f_keywords.text().split(";") if k.strip()]
         m.abstract = self.f_abstract.toPlainText().strip()
+        pending = self._pending_online
+        if pending is not None and pending[0] is self.article:
+            _, online, replace = pending
+            if replace:  # os metadados estimados dão lugar aos do CrossRef
+                for name in self.HIDDEN_FIELDS:
+                    if getattr(online, name):
+                        setattr(m, name, copy.deepcopy(getattr(online, name)))
+                m.ris_type = online.ris_type or m.ris_type
+            else:
+                fill_missing(m, online, self.HIDDEN_FIELDS)
+        self._pending_online = None
+        self.lookup_lbl.setText("")
         m.source = "manual"
         if self.store is not None and self.article.key:
             if not self.store.save_edit(self.article.key, m, self.article.path):
@@ -360,6 +397,74 @@ class PreviewPanel(QWidget):
         self.title.setText(self.article.display_title)
         self._fill_form()
         self.metadata_changed.emit(self.article)
+
+    # ------------------------------------------------------------ CrossRef
+    def client(self):
+        if self._client is None:
+            from ..crossref import shared_client
+            from ..pipeline import default_cache_dir
+            folder = self.store.folder if self.store is not None else default_cache_dir()
+            self._client = shared_client(folder / "crossref.json")
+        return self._client
+
+    def lookup_doi(self) -> bool:
+        """Consulta o DOI do formulário no CrossRef (em 2.º plano). Devolve False se o DOI não for válido."""
+        if self.article is None:
+            return False
+        doi = normalize_doi(self.f_doi.text())
+        if not doi:
+            self.lookup_lbl.setText(tr("Escreva um DOI válido (ex.: 10.1038/nature14539)."))
+            return False
+        self.doi_btn.setEnabled(False)
+        self.lookup_lbl.setText(tr("A consultar o CrossRef…"))
+        article, client = self.article, self.client()
+
+        def work():
+            errors = client.network_errors
+            try:
+                online = client.by_doi(doi, refresh=True)
+            except Exception:
+                online = None
+            self._lookup_done.emit(article, online, online is None and client.network_errors > errors)
+
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def apply_lookup(self, article: Article, online: Metadata | None, offline: bool = False) -> list[str]:
+        """Preenche o formulário com a resposta do CrossRef. Devolve os nomes dos campos preenchidos."""
+        self.doi_btn.setEnabled(self.article is not None)
+        if article is not self.article:
+            return []  # o utilizador mudou de artigo entretanto
+        if online is None:
+            self.lookup_lbl.setText(tr("Sem ligação ao CrossRef: verifique a internet e tente de novo.") if offline
+                                    else tr("O CrossRef não conhece este DOI. Confirme-o no PDF."))
+            return []
+        m = article.metadata
+        replace = m.source == "heurística"
+        labels = {"title": tr("título"), "authors": tr("autores"), "year": tr("ano"), "journal": tr("revista"),
+                  "volume": tr("volume"), "issue": tr("número"), "pages": tr("páginas"), "doi": "DOI",
+                  "abstract": tr("resumo"), "publisher": tr("editora"), "issn": "ISSN", "isbn": "ISBN",
+                  "editors": tr("editores"), "language": tr("idioma"), "date": tr("data")}
+        visible = (("title", self.f_title, online.title), ("authors", self.f_authors, "\n".join(online.authors)),
+                   ("year", self.f_year, online.year), ("journal", self.f_journal, online.journal),
+                   ("volume", self.f_volume, online.volume), ("issue", self.f_issue, online.issue),
+                   ("pages", self.f_pages, online.pages), ("doi", self.f_doi, online.doi),
+                   ("abstract", self.f_abstract, online.abstract))
+        filled = []
+        for name, widget, value in visible:
+            current = (widget.toPlainText() if isinstance(widget, QPlainTextEdit) else widget.text()).strip()
+            if value and (not current or (replace and current != value)):
+                widget.setPlainText(value) if isinstance(widget, QPlainTextEdit) else widget.setText(value)
+                filled.append(name)
+        filled += [n for n in self.HIDDEN_FIELDS
+                   if getattr(online, n) and (replace or not getattr(m, n)) and getattr(online, n) != getattr(m, n)]
+        self._pending_online = (article, online, replace)
+        if filled:
+            self.lookup_lbl.setText(tr("Do CrossRef: {fields}. Clique em «Guardar correções» para manter.",
+                                       fields=", ".join(labels[n] for n in filled)))
+        else:
+            self.lookup_lbl.setText(tr("O CrossRef não tem dados novos para este artigo."))
+        return filled
 
     def reset_metadata(self, confirm: bool = True) -> None:
         a = self.article

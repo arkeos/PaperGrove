@@ -152,8 +152,10 @@ EN: dict[str, str] = {
     "selecao": "selection",
     "Exportar RIS": "Export RIS",
     "{n} referências exportadas para:\n{target}": "{n} references exported to:\n{target}",
-    "\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). Convém revê-las no EndNote.":
-        "\n\n{n} have metadata estimated from the PDF (no DOI/CrossRef). Please review them in EndNote.",
+    "\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). Convém revê-las no EndNote, ou usar "
+    "antes «Exportar › Completar referências no CrossRef».":
+        "\n\n{n} have metadata estimated from the PDF (no DOI/CrossRef). Please review them in EndNote, or use "
+        "“Export › Complete references from CrossRef” first.",
     "\n\nNo EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» e codificação UTF-8.":
         "\n\nIn EndNote: File › Import › File, with the “Reference Manager (RIS)” option and UTF-8 encoding.",
     # --- tabela
@@ -420,4 +422,44 @@ EN: dict[str, str] = {
     "Cor = grupo temático mais comum: ": "Colour = most common topic group: ",
     "outros grupos": "other groups",
     "Nenhum nó corresponde a «{text}».": "No node matches “{text}”.",
+    # --- completar referências no CrossRef (0.10.0)
+    "A completar referências no CrossRef": "Completing references from CrossRef",
+    "Alguns pedidos falharam por falta de ligação à internet: tente de novo mais tarde.":
+        "Some requests failed because there is no internet connection: try again later.",
+    "Completar referências no CrossRef (pelo DOI)": "Complete references from CrossRef (by DOI)",
+    "Nenhuma referência precisava de dados novos do CrossRef.": "No reference needed new data from CrossRef.",
+    "Preenche revista, volume, número, páginas, editora e ISSN/ISBN\nem falta, antes de exportar para o EndNote.":
+        "Fills in missing journal, volume, issue, pages, publisher and ISSN/ISBN\nbefore exporting to EndNote.",
+    "{n} artigo não foi encontrado (sem DOI ou título reconhecido).":
+        "{n} article was not found (no DOI or recognised title).",
+    "{n} artigos não foram encontrados (sem DOI ou título reconhecido).":
+        "{n} articles were not found (no DOI or recognised title).",
+    "{n} referência completada no CrossRef ({f} campos preenchidos).":
+        "{n} reference completed from CrossRef ({f} fields filled in).",
+    "{n} referências completadas no CrossRef ({f} campos preenchidos).":
+        "{n} references completed from CrossRef ({f} fields filled in).",
+    "A consultar o CrossRef…": "Querying CrossRef…",
+    "Completar pelo DOI": "Complete from DOI",
+    "Do CrossRef: {fields}. Clique em «Guardar correções» para manter.":
+        "From CrossRef: {fields}. Click “Save corrections” to keep them.",
+    "Escreva um DOI válido (ex.: 10.1038/nature14539).": "Enter a valid DOI (e.g. 10.1038/nature14539).",
+    "O CrossRef não conhece este DOI. Confirme-o no PDF.": "CrossRef does not know this DOI. Check it in the PDF.",
+    "O CrossRef não tem dados novos para este artigo.": "CrossRef has no new data for this article.",
+    "Procura este DOI no CrossRef e preenche os campos em falta\n(revista, volume, número, páginas, editora, "
+    "ISSN/ISBN…).\nNos metadados estimados a partir do PDF, substitui-os pelos do CrossRef.":
+        "Looks up this DOI in CrossRef and fills in the missing fields\n(journal, volume, issue, pages, publisher, "
+        "ISSN/ISBN…).\nMetadata estimated from the PDF is replaced by CrossRef's.",
+    "Sem ligação ao CrossRef: verifique a internet e tente de novo.":
+        "Cannot reach CrossRef: check the internet connection and try again.",
+    "ano": "year",
+    "data": "date",
+    "editora": "publisher",
+    "editores": "editors",
+    "idioma": "language",
+    "número": "issue",
+    "páginas": "pages",
+    "resumo": "abstract",
+    "revista": "journal",
+    "título": "title",
+    "volume": "volume",
 }

@@ -12,7 +12,14 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
 3. **Metadados fiáveis:** quando há DOI (ou um título que coincide quase exatamente), os
    metadados vêm do **CrossRef**. As respostas ficam em cache em
    `%LOCALAPPDATA%\OrganizadorArtigos\crossref.json`, por isso a segunda análise é instantânea
-   e funciona sem internet.
+   e funciona sem internet. O DOI é procurado na primeira página, nos metadados XMP do PDF
+   (`prism:doi`, onde as editoras o guardam) e só depois no resto do texto, para não confundir
+   o artigo com um DOI da bibliografia.
+   **Completar referências:** *Exportar › Completar referências no CrossRef* preenche, em todos
+   os artigos, a revista, volume, número, páginas, editora, ISSN/ISBN, editores, idioma e data
+   em falta. As correções manuais nunca são substituídas: só se completam os campos vazios (e
+   ficam guardadas). No separador *Metadados / RIS*, o botão **Completar pelo DOI** faz o mesmo
+   para um artigo, por exemplo depois de colar um DOI (aceita `https://doi.org/…` ou `doi:…`).
 4. **Agrupamento temático**, com três métodos à escolha (barra *Agrupamento*). Em todos, o
    número de grupos é escolhido automaticamente pelo índice de silhueta, ou fixado pelo
    utilizador, e cada grupo recebe um nome com os seus termos mais característicos.
@@ -32,7 +39,8 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
 6. Clicar num artigo mostra a **pré-visualização** (páginas, zoom, abrir no leitor de PDF).
    No separador *Metadados / RIS* é possível corrigir os dados antes de exportar.
 7. **Exportação RIS** de todos os artigos, de um grupo ou da seleção. Cada registo inclui
-   o caminho do PDF (`L1`), para que o EndNote o anexe.
+   o caminho do PDF (`L1`), para que o EndNote o anexe, e, quando o CrossRef os tem, os
+   editores (`A2`), a data completa (`DA`), o ISBN nos livros e capítulos (`SN`) e o idioma (`LA`).
 
 8. **As correções de metadados ficam guardadas** neste computador
    (`%LOCALAPPDATA%\OrganizadorArtigos\edicoes.json`) e são reaplicadas sempre que o PDF
@@ -144,7 +152,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | Ficheiro | Função |
 |---|---|
 | `organizador/extract.py` | Texto e metadados heurísticos (título pelo tamanho da letra, DOI, ano, resumo, palavras-chave) |
-| `organizador/crossref.py` | Consulta ao CrossRef por DOI ou título, com cache |
+| `organizador/crossref.py` | Consulta ao CrossRef por DOI ou título, com cache; completar campos em falta |
 | `organizador/clustering.py` | Os três métodos de agrupamento e os rótulos dos grupos |
 | `organizador/semantic.py` | Embeddings multilingues offline (onnxruntime + tokenizers) |
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |

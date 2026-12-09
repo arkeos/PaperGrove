@@ -43,7 +43,7 @@ from ..duplicates import find_duplicates
 from ..i18n import LANGUAGES, language, plural, set_language, tr
 from ..models import Article, Cluster
 from ..ocr import find_tessdata, language_choices
-from ..pipeline import analyse_folder, default_cache_dir
+from ..pipeline import CompletionReport, analyse_folder, complete_references, default_cache_dir, default_client
 from ..markdown import write_markdown, write_markdown_per_group
 from ..ris import safe_filename, write_ris, write_ris_per_group
 from ..search import SearchIndex, highlight_terms
@@ -84,6 +84,25 @@ class AnalysisWorker(QObject):
             self.finished.emit(articles, clusters)
         except Exception as exc:
             self.failed.emit(str(exc))
+
+
+class CompleteWorker(QObject):
+    """Completa no CrossRef os metadados em falta de todos os artigos (em 2.º plano)."""
+
+    progress = Signal(int, int, str)
+    finished = Signal(object)  # CompletionReport
+
+    def __init__(self, articles: list[Article], store: LocalStore, client=None):
+        super().__init__()
+        self.articles, self.store, self.client = articles, store, client
+
+    def run(self) -> None:
+        try:
+            report = complete_references(self.articles, self.client or default_client(), self.store,
+                                         progress=lambda d, t, m: self.progress.emit(d, t, m))
+        except Exception:
+            report = CompletionReport(offline=True)
+        self.finished.emit(report)
 
 
 # --------------------------------------------------------------------- painel de um tema
@@ -226,7 +245,14 @@ class MainWindow(QMainWindow):
         self.export_groups_act = QAction(tr("RIS: um ficheiro por grupo…"), self, triggered=self.export_per_group)
         self.export_md_act = QAction(tr("Markdown (.md): todos os artigos, uma pasta por grupo…"), self,
                                      triggered=lambda: self.export_markdown_per_group())
+        self.complete_act = QAction(tr("Completar referências no CrossRef (pelo DOI)"), self,
+                                    triggered=lambda: self.complete_references())
+        self.complete_act.setToolTip(tr("Preenche revista, volume, número, páginas, editora e ISSN/ISBN\n"
+                                        "em falta, antes de exportar para o EndNote."))
         export_menu = QMenu(self)
+        export_menu.setToolTipsVisible(True)
+        export_menu.addAction(self.complete_act)
+        export_menu.addSeparator()
         export_menu.addAction(self.export_all_act)
         export_menu.addAction(self.export_groups_act)
         export_menu.addSeparator()
@@ -473,6 +499,57 @@ class MainWindow(QMainWindow):
         self.progress.setRange(0, total)
         self.progress.setValue(done)
         self.statusBar().showMessage(message)
+
+    # ------------------------------------------------------------ completar no CrossRef
+    def complete_references(self, client=None) -> bool:
+        """Completa no CrossRef os metadados em falta de todos os artigos abertos."""
+        if not self.articles or self.thread is not None:
+            return False
+        self._set_actions_enabled(False)
+        self.open_act.setEnabled(False)
+        self.progress.setRange(0, 0)
+        self.progress.show()
+        self.statusBar().showMessage(tr("A completar referências no CrossRef"))
+        self.thread = QThread(self)
+        self.worker = CompleteWorker(self.articles, self.store, client)
+        self.worker.moveToThread(self.thread)
+        self.thread.started.connect(self.worker.run)
+        self.worker.progress.connect(self._on_progress)
+        self.worker.finished.connect(self._on_completed)
+        self.worker.finished.connect(self.thread.quit)
+        self.thread.finished.connect(self._on_thread_done)
+        self.thread.start()
+        return True
+
+    def _on_completed(self, report: CompletionReport, show: bool = True) -> str:
+        self._set_actions_enabled(True)
+        for p in self.panels:
+            for a in report.updated:
+                p.model.refresh(a)
+        current = self.preview.article
+        if current is not None and current in report.updated:
+            self.preview.title.setText(current.display_title)
+            self.preview._fill_form()
+        if report.updated:
+            self.duplicate_groups = find_duplicates(self.articles)  # um DOI novo pode revelar repetidos
+            self._update_duplicates_button()
+            if self.graph_window is not None:
+                self.graph_window.rebuild()
+        if report.updated:
+            msg = plural(len(report.updated), "{n} referência completada no CrossRef ({f} campos preenchidos).",
+                         "{n} referências completadas no CrossRef ({f} campos preenchidos).",
+                         f=report.fields_filled)
+        else:
+            msg = tr("Nenhuma referência precisava de dados novos do CrossRef.")
+        if report.not_found:
+            msg += "\n" + plural(report.not_found, "{n} artigo não foi encontrado (sem DOI ou título reconhecido).",
+                                 "{n} artigos não foram encontrados (sem DOI ou título reconhecido).")
+        if report.offline:
+            msg += "\n" + tr("Alguns pedidos falharam por falta de ligação à internet: tente de novo mais tarde.")
+        self.statusBar().showMessage(msg.replace("\n", " "))
+        if show:
+            QMessageBox.information(self, tr(APP_NAME), msg)
+        return msg
 
     def _on_thread_done(self) -> None:
         self.thread.deleteLater()
@@ -903,13 +980,15 @@ class MainWindow(QMainWindow):
         msg = tr("{n} referências exportadas para:\n{target}", n=n, target=target)
         if unchecked:
             msg += tr("\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). "
-                      "Convém revê-las no EndNote.", n=unchecked)
+                      "Convém revê-las no EndNote, ou usar antes «Exportar › Completar referências "
+                      "no CrossRef».", n=unchecked)
         msg += tr("\n\nNo EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» "
                   "e codificação UTF-8.")
         QMessageBox.information(self, tr(APP_NAME), msg)
 
     def _set_actions_enabled(self, on: bool) -> None:
-        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_md_act, self.graph_act):
+        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_md_act, self.graph_act,
+                    self.complete_act):
             act.setEnabled(on)
         self.export_btn.setEnabled(on)
 
