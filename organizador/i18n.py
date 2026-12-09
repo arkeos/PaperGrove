@@ -472,4 +472,33 @@ EN: dict[str, str] = {
     "Exportar resultados (RIS)…": "Export results (RIS)…",
     "Nota:  {snippet}": "Note:  {snippet}",
     "Procura: {terms}": "Searching for: {terms}",
+    # --- duplicados: cópia a manter, pôr de parte, outras versões (0.12.0)
+    "outra versão (ex.: preprint e publicado)": "another version (e.g. preprint and published)",
+    "Artigos repetidos: {groups}, em {files} ficheiros. A cópia marcada com ✓ é a que convém manter (tem "
+    "correções ou notas, metadados do CrossRef, mais páginas). As cópias a mais já não entram nas exportações "
+    "RIS e podem ser postas de parte na subpasta «{folder}»: nada é apagado.":
+        "Repeated articles: {groups}, in {files} files. The copy marked ✓ is the one worth keeping (it has "
+        "corrections or notes, CrossRef metadata, more pages). Extra copies are no longer included in RIS "
+        "exports and can be set aside in the “{folder}” subfolder: nothing is deleted.",
+    "Manter": "Keep",
+    "Mover este PDF para a subpasta «{folder}» (não é apagado)": "Move this PDF to the “{folder}” subfolder "
+                                                                 "(it is not deleted)",
+    "Mover para «{folder}» todas as cópias não marcadas com ✓.\nAs «outras versões» ficam onde estão.":
+        "Move every copy not marked ✓ to “{folder}”.\n“Other versions” stay where they are.",
+    "Mover {n} cópia a mais para a subpasta «{folder}»?\nA pasta é depois reanalisada.":
+        "Move {n} extra copy to the “{folder}” subfolder?\nThe folder is then analysed again.",
+    "Mover {n} cópias a mais para a subpasta «{folder}»?\nA pasta é depois reanalisada.":
+        "Move {n} extra copies to the “{folder}” subfolder?\nThe folder is then analysed again.",
+    "Mover «{name}» para a subpasta «{folder}»?\nA pasta é depois reanalisada.":
+        "Move “{name}” to the “{folder}” subfolder?\nThe folder is then analysed again.",
+    "Não foi possível mover {n} ficheiros (estão abertos noutro programa?).":
+        "Could not move {n} files (are they open in another program?).",
+    "Pôr de parte": "Set aside",
+    "Pôr de parte as cópias a mais ({n})…": "Set aside extra copies ({n})…",
+    "\n\n{n} cópia repetida não foi exportada (ver «Duplicados»).":
+        "\n\n{n} repeated copy was not exported (see “Duplicates”).",
+    "\n\n{n} cópias repetidas não foram exportadas (ver «Duplicados»).":
+        "\n\n{n} repeated copies were not exported (see “Duplicates”).",
+    "{n} cópia posta de parte em «{folder}»": "{n} copy set aside in “{folder}”",
+    "{n} cópias postas de parte em «{folder}»": "{n} copies set aside in “{folder}”",
 }

@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Callable, Iterable
 
+from .duplicates import skip_extra_copies
 from .models import Article, Cluster, Metadata
 
 
@@ -63,7 +64,12 @@ def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = 
 GroupOf = Callable[[Article], str]
 
 
-def articles_to_ris(articles: Iterable[Article], attach_pdf: bool = True, group_of: GroupOf | None = None) -> str:
+def articles_to_ris(articles: Iterable[Article], attach_pdf: bool = True, group_of: GroupOf | None = None,
+                    skip_duplicates: bool = True) -> str:
+    """Registos RIS. Com ``skip_duplicates``, as cópias a mais de um artigo repetido não entram."""
+    articles = list(articles)
+    if skip_duplicates:
+        articles = skip_extra_copies(articles)
     return "\r\n".join(
         metadata_to_ris(a.metadata, a.path if attach_pdf else None, group_of(a) if group_of else "", a.note)
         for a in articles if not a.error
@@ -71,10 +77,12 @@ def articles_to_ris(articles: Iterable[Article], attach_pdf: bool = True, group_
 
 
 def write_ris(articles: Iterable[Article], target: Path, attach_pdf: bool = True,
-              group_of: GroupOf | None = None) -> int:
+              group_of: GroupOf | None = None, skip_duplicates: bool = True) -> int:
     """Escreve o ficheiro RIS (UTF-8) e devolve o número de registos."""
     articles = [a for a in articles if not a.error]
-    target.write_text(articles_to_ris(articles, attach_pdf, group_of), encoding="utf-8", newline="")
+    if skip_duplicates:
+        articles = skip_extra_copies(articles)
+    target.write_text(articles_to_ris(articles, attach_pdf, group_of, False), encoding="utf-8", newline="")
     return len(articles)
 
 

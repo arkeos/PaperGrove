@@ -818,9 +818,15 @@ class MainWindow(QMainWindow):
             return None
         dlg = DuplicatesDialog(self.duplicate_groups, self.folder, self)
         dlg.article_requested.connect(self.select_article)
+        dlg.files_moved.connect(self._on_duplicates_moved)
         if modal:
             dlg.exec()
         return dlg
+
+    def _on_duplicates_moved(self, moved: list) -> None:
+        self.statusBar().showMessage(plural(len(moved), "{n} cópia posta de parte em «{folder}»",
+                                            "{n} cópias postas de parte em «{folder}»", folder="_Duplicados"))
+        QTimer.singleShot(0, self.start_analysis)
 
     def select_article(self, article: Article) -> None:
         """Mostra o artigo no seu grupo principal e abre-o na pré-visualização."""
@@ -984,12 +990,16 @@ class MainWindow(QMainWindow):
         if not target:
             return
         n = write_ris(articles, Path(target), group_of=self.group_of)
+        skipped = sum(1 for a in articles if not a.error) - n
         unchecked = sum(1 for a in articles if a.metadata.source == "heurística" and not a.error)
         msg = tr("{n} referências exportadas para:\n{target}", n=n, target=target)
         if unchecked:
             msg += tr("\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). "
                       "Convém revê-las no EndNote, ou usar antes «Exportar › Completar referências "
                       "no CrossRef».", n=unchecked)
+        if skipped:
+            msg += plural(skipped, "\n\n{n} cópia repetida não foi exportada (ver «Duplicados»).",
+                          "\n\n{n} cópias repetidas não foram exportadas (ver «Duplicados»).")
         msg += tr("\n\nNo EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» "
                   "e codificação UTF-8.")
         QMessageBox.information(self, tr(APP_NAME), msg)

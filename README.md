@@ -92,8 +92,12 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     no EndNote) e no `.md` (secção *Notas pessoais*).
 17. **Duplicados:** botão *⧉ Duplicados* quando a pasta tem artigos repetidos: o mesmo ficheiro
     (mesmo com outro nome ou noutra subpasta), o mesmo DOI, ou o mesmo título no mesmo ano
-    (versão do editor e preprint). Marcados com ⧉ na tabela; a janela mostra onde está cada
-    cópia. Nada é apagado pela app.
+    (versão do editor e preprint). O mesmo título exato com anos próximos (até 2 anos) aparece
+    como *outra versão* (preprint e publicado), só como aviso. Marcados com ⧉ na tabela; a janela
+    mostra onde está cada cópia e marca com ✓ a cópia a manter (a que tem correções ou notas,
+    metadados do CrossRef, mais páginas, nome mais simples). As cópias a mais **não entram nas
+    exportações RIS** (o EndNote não recebe referências repetidas) e podem ser **postas de
+    parte** (uma ou todas) na subpasta `_Duplicados`, que a análise ignora. Nada é apagado.
 18. **Atualizações automáticas:** uma vez por dia a app pergunta ao GitHub (Releases) se há uma
     versão mais nova; se houver, mostra as novidades e *Instalar agora* descarrega o instalador,
     confirma o SHA-256 e instala em silêncio, voltando a abrir a app. Pode desligar-se em
@@ -166,7 +170,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
 | `organizador/markdown.py` | Conversão de artigos para Markdown |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
-| `organizador/duplicates.py` | Deteção de artigos repetidos (ficheiro, DOI, título) |
+| `organizador/duplicates.py` | Deteção de artigos repetidos (ficheiro, DOI, título, outra versão), cópia a manter, pôr de parte |
 | `organizador/graphs.py` | Grafos de coautoria e de palavras-chave, junção de variantes de nomes, disposição e GraphML |
 | `organizador/updater.py` | Procura, descarga e verificação de versões novas (GitHub Releases) |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |

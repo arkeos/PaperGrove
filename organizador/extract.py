@@ -281,5 +281,8 @@ def extract_article(path: Path) -> Article:
 
 
 def find_pdfs(folder: Path, recursive: bool = True) -> list[Path]:
+    from .duplicates import DUPLICATES_FOLDER
     pattern = "**/*" if recursive else "*"
-    return sorted(p for p in folder.glob(pattern) if p.is_file() and p.suffix.lower() == ".pdf")
+    # A subpasta «_Duplicados» (cópias postas de parte pela aplicação) não é analisada.
+    return sorted(p for p in folder.glob(pattern) if p.is_file() and p.suffix.lower() == ".pdf"
+                  and DUPLICATES_FOLDER.lower() not in (part.lower() for part in p.relative_to(folder).parts[:-1]))
