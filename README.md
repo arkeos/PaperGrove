@@ -135,6 +135,19 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     maiúsculas, acentos, hífenes e o plural simples; os artigos sem palavras-chave podem usar os
     termos característicos do agrupamento (nós com padrão). Filtros: ligações mínimas, número
     máximo de nós, esconder nós soltos. Exporta PNG e GraphML (Gephi, Cytoscape, yEd).
+21. **Renomear os PDFs:** *🗂 Pasta › Renomear PDFs…*. Escolhe-se um padrão (por omissão
+    `{autor}_{ano}_{titulo}`; também `{autores}` = Silva, Silva_Costa ou Silva_et_al,
+    `{titulo_completo}` e `{revista}`) e a janela mostra o nome atual e o novo de cada PDF antes
+    de mudar; só os marcados são renomeados. Os campos vazios desaparecem com o separador, os
+    nomes são válidos no Windows (caracteres proibidos, nomes reservados, caminho < 260) e nunca
+    substituem outro ficheiro (` (2)`, ` (3)`…). Opção para nomes sem acentos nem espaços.
+    Correções, notas e etiquetas não se perdem (estão ligadas ao conteúdo do PDF). *Desfazer a
+    última renomeação* repõe os nomes anteriores (`renomeacoes.json`).
+22. **Vigiar a pasta:** *🗂 Pasta › Vigiar a pasta* (ligado por omissão). Os PDFs copiados para
+    a pasta (ou subpastas) são lidos como na análise (texto, OCR, CrossRef, correções) assim que
+    acabam de ser copiados, e postos no grupo existente mais parecido (TF-IDF, semelhança do
+    cosseno com o centro de cada grupo); os grupos e os seus nomes não mudam. Os PDFs apagados
+    saem da lista. Para reorganizar tudo de raiz, *⟳ Reanalisar*.
 
 Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
 à parte, «Sem texto», em vez de interromperem a análise.
@@ -189,6 +202,8 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
 | `organizador/markdown.py` | Conversão de artigos para Markdown |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
+| `organizador/rename.py` | Nomes de ficheiro a partir dos metadados (padrão, Windows, sem colisões) e desfazer |
+| `organizador/watch.py` | PDFs novos ou apagados na pasta vigiada, colocação no grupo mais próximo |
 | `organizador/formats.py` | Exportação em BibTeX e CSL-JSON (chaves de citação, tipos, datas) e um ficheiro por grupo |
 | `organizador/duplicates.py` | Deteção de artigos repetidos (ficheiro, DOI, título, outra versão), cópia a manter, pôr de parte |
 | `organizador/graphs.py` | Grafos de coautoria e de palavras-chave, junção de variantes de nomes, disposição e GraphML |

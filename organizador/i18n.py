@@ -560,6 +560,61 @@ EN: dict[str, str] = {
     "Exportar os artigos encontrados em RIS, BibTeX ou CSL-JSON": "Export the articles found as RIS, BibTeX or CSL-JSON",
     "Exportar referência…": "Export reference…",
     "Exportar a referência deste artigo em RIS, BibTeX ou CSL-JSON": "Export this article's reference as RIS, BibTeX or CSL-JSON",
+    # --- renomear PDFs e vigiar a pasta (0.16.0)
+    " {n} já não estava onde ficou.": " {n} was no longer where it had been left.",
+    " {n} já não estavam onde ficaram.": " {n} were no longer where they had been left.",
+    " {n} não foi possível renomear (aberto noutro programa?).": " {n} could not be renamed (open in another program?).",
+    " {n} não foi possível renomear (abertos noutro programa?).": " {n} could not be renamed (open in another program?).",
+    "A ler {n} PDF novo…": "Reading {n} new PDF…",
+    "A ler {n} PDFs novos…": "Reading {n} new PDFs…",
+    "Desfazer a última renomeação": "Undo the last renaming",
+    "Dá a cada PDF um nome a partir dos metadados, com um padrão à escolha,\ndepois de mostrar os nomes novos para "
+    "confirmar.":
+        "Gives each PDF a name built from its metadata, with a pattern of your choice,\nafter showing the new names "
+        "for confirmation.",
+    "Os PDFs que forem copiados para a pasta são lidos e postos no grupo\nmais parecido, sem refazer a análise. Os "
+    "que forem apagados saem da lista.":
+        "PDFs copied into the folder are read and placed in the most similar\ngroup, without redoing the analysis. "
+        "Deleted ones leave the list.",
+    "PDF novo: «{name}» foi para o grupo «{group}».": "New PDF: «{name}» went to the group «{group}».",
+    "Renomear PDFs (Autor_Ano_Título)…": "Rename PDFs (Author_Year_Title)…",
+    "Renomear os PDFs e vigiar a pasta": "Rename the PDFs and watch the folder",
+    "Vigiar a pasta: pôr os PDFs novos no grupo certo": "Watch the folder: put new PDFs in the right group",
+    "{n} PDF novo foi posto em: {groups}.": "{n} new PDF was placed in: {groups}.",
+    "{n} PDFs novos foram postos em: {groups}.": "{n} new PDFs were placed in: {groups}.",
+    "{n} PDF renomeado.": "{n} PDF renamed.",
+    "{n} PDFs renomeados.": "{n} PDFs renamed.",
+    "{n} PDF saiu da pasta e da lista.": "{n} PDF left the folder and the list.",
+    "{n} PDFs saíram da pasta e da lista.": "{n} PDFs left the folder and the list.",
+    "{n} PDF voltou ao nome anterior.": "{n} PDF went back to its previous name.",
+    "{n} PDFs voltaram ao nome anterior.": "{n} PDFs went back to their previous names.",
+    "🗂  Pasta": "🗂  Folder",
+    " · {n} fica como está (sem título nem autor)": " · {n} stays as it is (no title or author)",
+    " · {n} ficam como estão (sem título nem autor)": " · {n} stay as they are (no title or author)",
+    " · {n} já tem este nome": " · {n} already has this name",
+    " · {n} já têm este nome": " · {n} already have this name",
+    "(fica igual: faltam o título e o autor)": "(unchanged: title and author are missing)",
+    "Campo desconhecido: {fields}": "Unknown field: {fields}",
+    "Campos: {autor} apelido do 1.º autor · {autores} Silva, Silva_Costa ou Silva_et_al · {ano} · {titulo} "
+    "primeiras 8 palavras, sem subtítulo · {titulo_completo} · {revista}. Os campos vazios desaparecem com o "
+    "separador.":
+        "Fields: {autor} first author's surname · {autores} Silva, Silva_Costa or Silva_et_al · {ano} year · "
+        "{titulo} first 8 words, no subtitle · {titulo_completo} full title · {revista} journal. Empty fields "
+        "disappear with their separator.",
+    "Nome atual": "Current name",
+    "Nome novo": "New name",
+    "Padrão do nome": "Name pattern",
+    "Renomear PDFs": "Rename PDFs",
+    "Renomear {n} ficheiro": "Rename {n} file",
+    "Renomear {n} ficheiros": "Rename {n} files",
+    "Só letras sem acentos e sem espaços (para programas antigos)": "Only unaccented letters and no spaces (for older programs)",
+    "Só muda o nome dos ficheiros, na mesma pasta. As correções, notas e etiquetas acompanham o PDF. Pode desfazer "
+    "em «Pasta › Desfazer a última renomeação».":
+        "Only the file names change, in the same folder. Corrections, notes and tags follow the PDF. You can undo "
+        "with «Folder › Undo the last renaming».",
+    "{n} PDF com nome novo": "{n} PDF with a new name",
+    "{n} PDFs com nome novo": "{n} PDFs with a new name",
+    "Artigos novos": "New articles",
     # --- linha temporal (0.14.0)
     "Artigos por ano de publicação e evolução dos temas ao longo do tempo":
         "Articles per publication year and how the topics evolve over time",

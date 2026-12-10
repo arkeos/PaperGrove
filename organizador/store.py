@@ -244,6 +244,55 @@ class LocalStore:
                 names.setdefault(t.lower(), t)
         return [names[k] for k in sorted(counts, key=lambda k: (-counts[k], k))]
 
+    # ------------------------------------------------------------ ficheiros renomeados (0.16.0)
+    def update_file_paths(self, moves: dict[str, Path]) -> bool:
+        """Atualiza o campo «ficheiro» das correções, notas e etiquetas depois de renomear PDFs.
+
+        ``moves``: chave do artigo -> caminho novo. As chaves (impressão digital do conteúdo)
+        não mudam com o nome, por isso nada se perde; isto só mantém os ficheiros JSON legíveis.
+        """
+        ok = True
+        with self._lock:
+            for data, target in ((self._edits, self.edits_file), (self._notes, self.notes_file),
+                                 (self._tags, self.tags_file)):
+                changed = False
+                for key, path in moves.items():
+                    entry = data.get(key)
+                    if isinstance(entry, dict) and entry.get("ficheiro") != str(path):
+                        entry["ficheiro"] = str(path)
+                        changed = True
+                if changed:
+                    try:
+                        _write_json_atomic(target, data)
+                    except OSError:
+                        ok = False
+        return ok
+
+    @property
+    def renames_file(self) -> Path:
+        return self.folder / "renomeacoes.json"
+
+    def save_rename_batch(self, pairs: list[tuple[Path, Path]]) -> bool:
+        """Guarda a última renomeação [(antes, depois)], para poder ser desfeita."""
+        data = {"feito": datetime.now().isoformat(timespec="seconds"),
+                "ficheiros": [[str(a), str(b)] for a, b in pairs]}
+        try:
+            _write_json_atomic(self.renames_file, data)
+            return True
+        except OSError:
+            return False
+
+    def last_rename_batch(self) -> list[tuple[Path, Path]]:
+        data = _read_json(self.renames_file, {})
+        pairs = data.get("ficheiros", []) if isinstance(data, dict) else []
+        return [(Path(a), Path(b)) for a, b in pairs if isinstance(a, str) and isinstance(b, str)]
+
+    def clear_rename_batch(self) -> None:
+        try:
+            self.renames_file.unlink()
+        except OSError:
+            pass
+
     # ------------------------------------------------------------ cache de OCR
     def _ocr_file(self, key: str, language: str) -> Path:
         return self.folder / "ocr" / f"{key}.{language.replace('+', '-')}.json"

@@ -49,6 +49,9 @@ jobs:
         with:
           name: OrganizadorArtigos-Setup
           path: dist/installer/*.exe
+          # O instalador tem ~200 MB e o espaço de artefactos do repositório privado é limitado:
+          # guardá-lo 14 dias chega para o instalar e evita esgotar a quota.
+          retention-days: 14
 
   release:
     needs: build
