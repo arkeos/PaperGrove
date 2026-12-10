@@ -521,6 +521,45 @@ EN: dict[str, str] = {
     "Já usadas (clique para juntar): {tags}": "Already used (click to add): {tags}",
     "Notas pessoais e etiquetas deste artigo": "Personal notes and tags for this article",
     "Não foi possível guardar as etiquetas em disco.": "Could not save the tags to disk.",
+    # --- BibTeX e CSL-JSON (0.15.0)
+    "Exportar grupo…": "Export group…",
+    "Exportar as referências do grupo em RIS, BibTeX ou CSL-JSON": "Export the group's references as RIS, BibTeX or CSL-JSON",
+    "Tudo num só ficheiro (RIS, BibTeX ou CSL-JSON)…": "Everything in one file (RIS, BibTeX or CSL-JSON)…",
+    "RIS para o EndNote, BibTeX para LaTeX/JabRef, CSL-JSON para o Zotero,\no Mendeley e o Pandoc: escolha o tipo "
+    "de ficheiro ao gravar.":
+        "RIS for EndNote, BibTeX for LaTeX/JabRef, CSL-JSON for Zotero,\nMendeley and Pandoc: choose the file type "
+        "when saving.",
+    "BibTeX: um ficheiro por grupo…": "BibTeX: one file per group…",
+    "CSL-JSON: um ficheiro por grupo…": "CSL-JSON: one file per group…",
+    "Pasta para os ficheiros {format} (um por grupo)": "Folder for the {format} files (one per group)",
+    "{n} ficheiro(s) {format} com o mesmo nome já existem nesta pasta e serão substituídos:\n{files}\n\nContinuar?":
+        "{n} {format} file(s) with the same name already exist in this folder and will be replaced:\n{files}"
+        "\n\nContinue?",
+    "{n} ficheiros {format} criados em:\n{folder}\n\n{lines}": "{n} {format} files created in:\n{folder}\n\n{lines}",
+    "Em LaTeX: \\bibliography ou \\addbibresource (BibLaTeX). No Zotero: Ficheiro › Importar…; "
+    "no JabRef: Ficheiro › Abrir. O grupo vai no campo «groups» e a nota pessoal em «annote».":
+        "In LaTeX: \\bibliography or \\addbibresource (BibLaTeX). In Zotero: File › Import…; in JabRef: "
+        "File › Open. The group goes in the «groups» field and the personal note in «annote».",
+    "No Zotero: Ficheiro › Importar…; no Pandoc/Quarto: --bibliography=ficheiro.json. As etiquetas vão em "
+    "«keyword» e a nota pessoal em «note».":
+        "In Zotero: File › Import…; in Pandoc/Quarto: --bibliography=file.json. Tags go in «keyword» and the "
+        "personal note in «note».",
+    "Cada referência leva o nome do grupo no campo «Label» do EndNote. Pode importar cada ficheiro para um grupo "
+    "do EndNote (File › Import › File…, com «Reference Manager (RIS)»).":
+        "Each reference carries the group name in EndNote's «Label» field. You can import each file into an EndNote "
+        "group (File › Import › File…, with «Reference Manager (RIS)»).",
+    "No EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» e codificação UTF-8.":
+        "In EndNote: File › Import › File, with the «Reference Manager (RIS)» option and UTF-8 encoding.",
+    "Exportar referências": "Export references",
+    "Não foi possível escrever o ficheiro:\n{error}": "Could not write the file:\n{error}",
+    "\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). Convém revê-las no gestor de "
+    "referências, ou usar antes «Exportar › Completar referências no CrossRef».":
+        "\n\n{n} have metadata estimated from the PDF (no DOI/CrossRef). Review them in your reference manager, "
+        "or use «Export › Complete references from CrossRef» first.",
+    "Exportar resultados…": "Export results…",
+    "Exportar os artigos encontrados em RIS, BibTeX ou CSL-JSON": "Export the articles found as RIS, BibTeX or CSL-JSON",
+    "Exportar referência…": "Export reference…",
+    "Exportar a referência deste artigo em RIS, BibTeX ou CSL-JSON": "Export this article's reference as RIS, BibTeX or CSL-JSON",
     # --- linha temporal (0.14.0)
     "Artigos por ano de publicação e evolução dos temas ao longo do tempo":
         "Articles per publication year and how the topics evolve over time",

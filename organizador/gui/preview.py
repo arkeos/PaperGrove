@@ -160,9 +160,9 @@ class PreviewPanel(QWidget):
         self.reset_btn.setToolTip(tr("Repor os metadados automáticos (do PDF/CrossRef),\n"
                                      "apagando as correções manuais deste artigo."))
         self.reset_btn.clicked.connect(lambda: self.reset_metadata())
-        self.ris_btn = QPushButton(tr("Exportar RIS…"))
+        self.ris_btn = QPushButton(tr("Exportar referência…"))
         self.ris_btn.setObjectName("primary")
-        self.ris_btn.setToolTip(tr("Exportar a referência deste artigo para um ficheiro RIS"))
+        self.ris_btn.setToolTip(tr("Exportar a referência deste artigo em RIS, BibTeX ou CSL-JSON"))
         self.ris_btn.clicked.connect(lambda: self.article and self.export_requested.emit(self.article))
         btns = QHBoxLayout()
         btns.addWidget(self.save_btn)

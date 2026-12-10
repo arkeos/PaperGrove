@@ -41,6 +41,12 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
 7. **Exportação RIS** de todos os artigos, de um grupo ou da seleção. Cada registo inclui
    o caminho do PDF (`L1`), para que o EndNote o anexe, e, quando o CrossRef os tem, os
    editores (`A2`), a data completa (`DA`), o ISBN nos livros e capítulos (`SN`) e o idioma (`LA`).
+   **Também em BibTeX (`.bib`) e CSL-JSON (`.json`)**: ao gravar escolhe-se o tipo de ficheiro
+   (a app lembra o último). O BibTeX serve para LaTeX/BibLaTeX, JabRef e Overleaf, e o
+   CSL-JSON para o Zotero, o Mendeley e o Pandoc/Quarto. Levam a mesma informação que o RIS:
+   palavras-chave + etiquetas (`keywords` / `keyword`), nota pessoal (`annote` / `note`), grupo
+   (`groups` no BibTeX, `custom.group` no CSL-JSON) e o PDF (`file`). As chaves de citação são
+   `apelidoAnoPalavra` (ex.: `silva2021climate`, com `a`, `b`… quando se repetem).
 
 8. **As correções de metadados ficam guardadas** neste computador
    (`%LOCALAPPDATA%\OrganizadorArtigos\edicoes.json`) e são reaplicadas sempre que o PDF
@@ -55,7 +61,7 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
 10. **Grupos com nome próprio:** botão *Renomear…*, duplo clique no grupo ou F2. O nome fica
     guardado (`grupos.json`) e é reconhecido na análise seguinte mesmo que o grupo mude um pouco
     (basta partilhar metade dos artigos). Um nome vazio repõe o automático.
-11. **RIS por grupo:** *Exportar RIS › Um ficheiro por grupo…* cria um `.ris` por tema numa pasta.
+11. **RIS por grupo:** *Exportar › RIS / BibTeX / CSL-JSON: um ficheiro por grupo…* cria um ficheiro por tema numa pasta.
     Todas as exportações levam o nome do grupo no campo `LB` (*Label* no EndNote), útil para
     criar grupos inteligentes.
 12. **Pesquisa no texto integral:** escolher *Pesquisar no texto* ao lado da caixa de pesquisa.
@@ -65,7 +71,7 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     alternativas com `OU`/`OR` (`seca OU cheia`) e exclusões com `-` (`-glaciar`); por baixo
     da caixa aparece como a pesquisa foi interpretada. Clicar numa página abre-a na
     pré-visualização com os termos destacados (um resultado na nota abre o separador *Notas*), e
-    *Exportar resultados (RIS)* exporta os artigos encontrados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
+    *Exportar resultados…* exporta os artigos encontrados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
     há destaque na imagem.
 
 13. **Idioma da aplicação:** português europeu (por omissão) ou inglês, na caixa 🌐 à direita
@@ -153,7 +159,7 @@ pip install -r requirements-dev.txt
 python packaging/get_tessdata.py                   # ficheiros de idioma do OCR (opcional)
 python packaging/get_model.py                      # modelo do agrupamento semântico (opcional)
 python -m organizador                              # interface gráfica
-python -m organizador --cli C:\Artigos --ris todos.ris   # modo texto (--sem-ocr, --ocr-idioma eng, -m topics|semantic)
+python -m organizador --cli C:\Artigos --ris todos.ris   # modo texto (--bib, --csl, --sem-ocr, --ocr-idioma eng, -m topics|semantic)
 pytest -q                                          # testes (a interface corre sem ecrã)
 ```
 
@@ -183,6 +189,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
 | `organizador/markdown.py` | Conversão de artigos para Markdown |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
+| `organizador/formats.py` | Exportação em BibTeX e CSL-JSON (chaves de citação, tipos, datas) e um ficheiro por grupo |
 | `organizador/duplicates.py` | Deteção de artigos repetidos (ficheiro, DOI, título, outra versão), cópia a manter, pôr de parte |
 | `organizador/graphs.py` | Grafos de coautoria e de palavras-chave, junção de variantes de nomes, disposição e GraphML |
 | `organizador/timeline.py` | Linha temporal: artigos por período e grupo, termos de cada período, CSV |

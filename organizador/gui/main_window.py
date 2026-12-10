@@ -45,7 +45,7 @@ from ..models import Article, Cluster
 from ..ocr import find_tessdata, language_choices
 from ..pipeline import CompletionReport, analyse_folder, complete_references, default_cache_dir, default_client
 from ..markdown import write_markdown, write_markdown_per_group
-from ..ris import safe_filename, write_ris, write_ris_per_group
+from ..formats import FORMATS, file_filter, format_from_path, per_group_names, write_per_group, write_references
 from ..search import NOTE_PAGE, SearchIndex, highlight_terms, parse as parse_search
 from ..semantic import unavailable_reason as semantic_unavailable_reason
 from ..store import LocalStore, parse_tags
@@ -126,7 +126,8 @@ class ThemePanel(QWidget):
         terms.setWordWrap(True)
         self.detach_btn = QPushButton(tr("Abrir em janela própria"))
         self.detach_btn.clicked.connect(lambda: self.detach_requested.emit(self))
-        group_btn = QPushButton(tr("Exportar grupo (RIS)"))
+        group_btn = QPushButton(tr("Exportar grupo…"))
+        group_btn.setToolTip(tr("Exportar as referências do grupo em RIS, BibTeX ou CSL-JSON"))
         group_btn.clicked.connect(
             lambda: self.export_requested.emit(cluster.all_articles, cluster.label.replace(" · ", "_")))
         rename_btn = QPushButton(tr("Renomear…"))
@@ -247,8 +248,16 @@ class MainWindow(QMainWindow):
 
         self.open_act = QAction(tr("📂  Abrir pasta…"), self, shortcut=QKeySequence.Open, triggered=self.choose_folder)
         self.reload_act = QAction(tr("⟳  Reanalisar"), self, shortcut=QKeySequence.Refresh, triggered=self.start_analysis)
-        self.export_all_act = QAction(tr("RIS: tudo num só ficheiro…"), self, triggered=self.export_all)
-        self.export_groups_act = QAction(tr("RIS: um ficheiro por grupo…"), self, triggered=self.export_per_group)
+        self.export_all_act = QAction(tr("Tudo num só ficheiro (RIS, BibTeX ou CSL-JSON)…"), self,
+                                      triggered=self.export_all)
+        self.export_all_act.setToolTip(tr("RIS para o EndNote, BibTeX para LaTeX/JabRef, CSL-JSON para o Zotero,\n"
+                                          "o Mendeley e o Pandoc: escolha o tipo de ficheiro ao gravar."))
+        self.export_groups_act = QAction(tr("RIS: um ficheiro por grupo…"), self,
+                                         triggered=lambda: self.export_per_group(fmt="ris"))
+        self.export_groups_bib_act = QAction(tr("BibTeX: um ficheiro por grupo…"), self,
+                                             triggered=lambda: self.export_per_group(fmt="bibtex"))
+        self.export_groups_csl_act = QAction(tr("CSL-JSON: um ficheiro por grupo…"), self,
+                                             triggered=lambda: self.export_per_group(fmt="csljson"))
         self.export_md_act = QAction(tr("Markdown (.md): todos os artigos, uma pasta por grupo…"), self,
                                      triggered=lambda: self.export_markdown_per_group())
         self.complete_act = QAction(tr("Completar referências no CrossRef (pelo DOI)"), self,
@@ -261,6 +270,8 @@ class MainWindow(QMainWindow):
         export_menu.addSeparator()
         export_menu.addAction(self.export_all_act)
         export_menu.addAction(self.export_groups_act)
+        export_menu.addAction(self.export_groups_bib_act)
+        export_menu.addAction(self.export_groups_csl_act)
         export_menu.addSeparator()
         export_menu.addAction(self.export_md_act)
         self.export_btn = QToolButton()
@@ -981,39 +992,54 @@ class MainWindow(QMainWindow):
     def export_all(self) -> None:
         self._export(self.articles, tr("artigos"))
 
-    def export_per_group(self, folder: Path | None = None) -> list:
-        """Um ficheiro RIS por grupo. Com ``folder`` dado não mostra diálogos (uso programático)."""
+    def export_per_group(self, folder: Path | None = None, fmt: str = "ris") -> list:
+        """Um ficheiro por grupo (RIS, BibTeX ou CSL-JSON). Com ``folder`` dado não mostra diálogos."""
         if not self.clusters:
             return []
+        name = FORMATS[fmt][1]
         interactive = folder is None
         if interactive:
             start = self.settings.value("ris_folder", str(self.folder or Path.home()))
-            chosen = QFileDialog.getExistingDirectory(self, tr("Pasta para os ficheiros RIS (um por grupo)"), start)
+            chosen = QFileDialog.getExistingDirectory(
+                self, tr("Pasta para os ficheiros {format} (um por grupo)", format=name), start)
             if not chosen:
                 return []
             folder = Path(chosen)
             self.settings.setValue("ris_folder", str(folder))
-            existing = sorted({f"{safe_filename(c.label)}.ris" for c in self.clusters
-                               if (folder / f"{safe_filename(c.label)}.ris").exists()})
+            existing = sorted(f for _c, f in per_group_names(self.clusters, fmt) if (folder / f).exists())
             if existing and QMessageBox.question(
                     self, tr(APP_NAME),
-                    tr("{n} ficheiro(s) RIS com o mesmo nome já existem nesta pasta e serão substituídos:\n{files}"
-                       "\n\nContinuar?", n=len(existing), files="\n".join(existing[:8]))) != QMessageBox.Yes:
+                    tr("{n} ficheiro(s) {format} com o mesmo nome já existem nesta pasta e serão substituídos:\n"
+                       "{files}\n\nContinuar?", n=len(existing), format=name, files="\n".join(existing[:8]))
+            ) != QMessageBox.Yes:
                 return []
         try:
-            written = write_ris_per_group(self.clusters, folder)
+            written = write_per_group(self.clusters, folder, fmt)
         except OSError as exc:
             if interactive:
                 QMessageBox.critical(self, tr(APP_NAME), tr("Não foi possível escrever os ficheiros:\n{error}", error=exc))
             return []
         if interactive:
             lines = "\n".join(f"• {p.name}  ({n})" for p, n in written)
-            QMessageBox.information(
-                self, tr(APP_NAME),
-                tr("{n} ficheiros RIS criados em:\n{folder}\n\n{lines}\n\nCada referência leva o nome do grupo "
-                   "no campo «Label» do EndNote. Pode importar cada ficheiro para um grupo do EndNote (File › "
-                   "Import › File…, com «Reference Manager (RIS)»).", n=len(written), folder=folder, lines=lines))
+            msg = tr("{n} ficheiros {format} criados em:\n{folder}\n\n{lines}", n=len(written), format=name,
+                     folder=folder, lines=lines)
+            QMessageBox.information(self, tr(APP_NAME), msg + "\n\n" + self._import_hint(fmt, per_group=True))
         return written
+
+    @staticmethod
+    def _import_hint(fmt: str, per_group: bool = False) -> str:
+        if fmt == "bibtex":
+            return tr("Em LaTeX: \\bibliography ou \\addbibresource (BibLaTeX). No Zotero: "
+                      "Ficheiro › Importar…; no JabRef: Ficheiro › Abrir. O grupo vai no campo «groups» e a nota "
+                      "pessoal em «annote».")
+        if fmt == "csljson":
+            return tr("No Zotero: Ficheiro › Importar…; no Pandoc/Quarto: --bibliography=ficheiro.json. "
+                      "As etiquetas vão em «keyword» e a nota pessoal em «note».")
+        if per_group:
+            return tr("Cada referência leva o nome do grupo no campo «Label» do EndNote. Pode importar cada "
+                      "ficheiro para um grupo do EndNote (File › Import › File…, com «Reference Manager (RIS)»).")
+        return tr("No EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» "
+                  "e codificação UTF-8.")
 
     # ------------------------------------------------------------ Markdown
     def _progress_dialog(self, title: str):
@@ -1092,31 +1118,57 @@ class MainWindow(QMainWindow):
         if box.clickedButton() is open_btn:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
-    def _export(self, articles: list[Article], suggested: str) -> None:
+    def _export(self, articles: list[Article], suggested: str, target: Path | None = None) -> int:
+        """Exporta referências em RIS, BibTeX ou CSL-JSON (pelo tipo escolhido ou pela extensão de ``target``).
+
+        Com ``target`` dado não mostra diálogos (uso programático). Devolve o n.º de registos."""
         if not articles:
-            return
-        safe = "".join(ch for ch in suggested if ch.isalnum() or ch in " _-").strip() or tr("artigos")
-        start = str((self.folder or Path.home()) / f"{safe}.ris")
-        target, _ = QFileDialog.getSaveFileName(self, tr("Exportar RIS"), start, "RIS (*.ris)")
-        if not target:
-            return
-        n = write_ris(articles, Path(target), group_of=self.group_of)
+            return 0
+        interactive = target is None
+        if interactive:
+            safe = "".join(ch for ch in suggested if ch.isalnum() or ch in " _-").strip() or tr("artigos")
+            last = self.settings.value("export_format", "ris")
+            last = last if last in FORMATS else "ris"
+            filters = [file_filter(f) for f in FORMATS]
+            start = str((self.folder or Path.home()) / f"{safe}{FORMATS[last][0]}")
+            chosen, selected = QFileDialog.getSaveFileName(self, tr("Exportar referências"), start,
+                                                           ";;".join(filters), file_filter(last))
+            if not chosen:
+                return 0
+            target = Path(chosen)
+            fmt = next((f for f in FORMATS if file_filter(f) == selected), last)
+            if format_from_path(target, ""):
+                fmt = format_from_path(target)  # a extensão escrita pelo utilizador manda
+            else:
+                # O diálogo do Windows nem sempre acrescenta a extensão do tipo escolhido.
+                target = target.with_name(target.name + FORMATS[fmt][0])
+            self.settings.setValue("export_format", fmt)
+        else:
+            fmt = format_from_path(target)
+        try:
+            n = write_references(articles, target, fmt, group_of=self.group_of)
+        except OSError as exc:
+            if interactive:
+                QMessageBox.critical(self, tr(APP_NAME), tr("Não foi possível escrever o ficheiro:\n{error}", error=exc))
+            return 0
+        if not interactive:
+            return n
         skipped = sum(1 for a in articles if not a.error) - n
         unchecked = sum(1 for a in articles if a.metadata.source == "heurística" and not a.error)
         msg = tr("{n} referências exportadas para:\n{target}", n=n, target=target)
         if unchecked:
             msg += tr("\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). "
-                      "Convém revê-las no EndNote, ou usar antes «Exportar › Completar referências "
-                      "no CrossRef».", n=unchecked)
+                      "Convém revê-las no gestor de referências, ou usar antes «Exportar › Completar "
+                      "referências no CrossRef».", n=unchecked)
         if skipped:
             msg += plural(skipped, "\n\n{n} cópia repetida não foi exportada (ver «Duplicados»).",
                           "\n\n{n} cópias repetidas não foram exportadas (ver «Duplicados»).")
-        msg += tr("\n\nNo EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» "
-                  "e codificação UTF-8.")
-        QMessageBox.information(self, tr(APP_NAME), msg)
+        QMessageBox.information(self, tr(APP_NAME), msg + "\n\n" + self._import_hint(fmt))
+        return n
 
     def _set_actions_enabled(self, on: bool) -> None:
-        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_md_act, self.graph_act,
+        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_groups_bib_act,
+                    self.export_groups_csl_act, self.export_md_act, self.graph_act,
                     self.timeline_act,
                     self.complete_act):
             act.setEnabled(on)
