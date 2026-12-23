@@ -6,7 +6,8 @@ on:
     # Uma etiqueta «organizador-vX.Y.Z» publica a versão (GitHub Releases), que a app instalada
     # encontra pela procura automática de atualizações.
     tags: ["organizador-v*"]
-  pull_request:
+    # Sem «pull_request»: cada envio era compilado duas vezes e os dois instaladores (~200 MB cada)
+    # esgotavam o espaço de artefactos. O resultado deste build aparece na mesma no pull request.
   workflow_dispatch:
 
 permissions:

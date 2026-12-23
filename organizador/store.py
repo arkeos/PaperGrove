@@ -18,6 +18,7 @@ import json
 import os
 import re
 import threading
+import time
 from dataclasses import asdict, fields
 from datetime import datetime
 from pathlib import Path
@@ -55,6 +56,16 @@ def _read_json(path: Path, default):
         return default
 
 
+def _set_aside(path: Path) -> bool:
+    """Guarda um ficheiro ilegível com outro nome, para a próxima gravação não o apagar."""
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    try:
+        os.replace(path, path.with_name(f"{path.stem}.ilegivel-{stamp}{path.suffix}"))
+        return True
+    except OSError:
+        return False
+
+
 def clean_tags(tags) -> list[str]:
     """Etiquetas sem espaços a mais, sem «#» inicial e sem repetições (ignorando maiúsculas)."""
     out: list[str] = []
@@ -84,7 +95,10 @@ GROUP_MATCH_THRESHOLD = 0.5
 def _write_json_atomic(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=1))
+        f.flush()
+        os.fsync(f.fileno())  # senão uma falha de energia pode deixar o ficheiro vazio
     os.replace(tmp, path)  # nunca deixa um ficheiro meio escrito
 
 
@@ -94,12 +108,37 @@ class LocalStore:
         self.edits_file = self.folder / "edicoes.json"
         self.groups_file = self.folder / "grupos.json"
         self._lock = threading.Lock()
-        self._edits: dict[str, dict] = _read_json(self.edits_file, {})
-        self._groups: list[dict] = _read_json(self.groups_file, [])
+        self._protected: set[Path] = set()  # ficheiros que não foi possível ler nem pôr de lado
+        self._edits: dict[str, dict] = self._load(self.edits_file, {})
+        self._groups: list[dict] = self._load(self.groups_file, [])
         self.notes_file = self.folder / "notas.json"
-        self._notes: dict[str, dict] = _read_json(self.notes_file, {})
+        self._notes: dict[str, dict] = self._load(self.notes_file, {})
         self.tags_file = self.folder / "etiquetas.json"
-        self._tags: dict[str, dict] = _read_json(self.tags_file, {})
+        self._tags: dict[str, dict] = self._load(self.tags_file, {})
+
+    def _load(self, path: Path, default):
+        """Lê um ficheiro do investigador. Se não se conseguir ler, nunca se escreve por cima dele."""
+        for attempt in range(4):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, type(default)):
+                    return data
+                break
+            except FileNotFoundError:
+                return default
+            except OSError:  # ocupado por momentos (antivírus, sincronização)
+                if attempt < 3:
+                    time.sleep(0.15)
+            except ValueError:
+                break
+        if not _set_aside(path):
+            self._protected.add(path)
+        return default
+
+    def _write(self, path: Path, data) -> None:
+        if path in self._protected:
+            raise OSError(f"{path} não foi lido: não se escreve por cima")
+        _write_json_atomic(path, data)
 
     # ------------------------------------------------------------ edições manuais
     def get_edit(self, key: str) -> Metadata | None:
@@ -131,7 +170,7 @@ class LocalStore:
 
     def _flush(self) -> bool:
         try:
-            _write_json_atomic(self.edits_file, self._edits)
+            self._write(self.edits_file, self._edits)
             return True
         except OSError:
             return False
@@ -158,7 +197,7 @@ class LocalStore:
                 self._groups.append({"nome": name.strip(), "membros": sorted(members),
                                      "guardado": datetime.now().isoformat(timespec="seconds")})
             try:
-                _write_json_atomic(self.groups_file, self._groups)
+                self._write(self.groups_file, self._groups)
                 return True
             except OSError:
                 return False
@@ -201,7 +240,7 @@ class LocalStore:
             else:
                 self._notes.pop(key, None)
             try:
-                _write_json_atomic(self.notes_file, self._notes)
+                self._write(self.notes_file, self._notes)
                 return True
             except OSError:
                 return False
@@ -229,7 +268,7 @@ class LocalStore:
             else:
                 self._tags.pop(key, None)
             try:
-                _write_json_atomic(self.tags_file, self._tags)
+                self._write(self.tags_file, self._tags)
                 return True
             except OSError:
                 return False
@@ -263,7 +302,7 @@ class LocalStore:
                         changed = True
                 if changed:
                     try:
-                        _write_json_atomic(target, data)
+                        self._write(target, data)
                     except OSError:
                         ok = False
         return ok

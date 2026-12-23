@@ -10,7 +10,9 @@ from __future__ import annotations
 import html
 import json
 import re
+import os
 import threading
+import time
 from difflib import SequenceMatcher
 from pathlib import Path
 from urllib.parse import quote
@@ -23,6 +25,7 @@ from .models import Metadata
 API = "https://api.crossref.org/works"
 USER_AGENT = f"OrganizadorArtigos/{__version__} (https://github.com/arkeos/organizador-de-artigos)"
 TIMEOUT = 15
+SAVE_INTERVAL = 5.0  # segundos entre gravações da cache durante uma análise
 TITLE_MATCH_THRESHOLD = 0.9
 
 # Tipos CrossRef -> tipos RIS
@@ -43,6 +46,18 @@ _TYPE_MAP = {
 }
 
 
+# O que parse_work usa. O resto (sobretudo a lista de referências) multiplicava o tamanho da cache.
+_KEPT_FIELDS = ("title", "subtitle", "author", "editor", "published-print", "published-online", "issued", "created",
+                "container-title", "type", "event", "volume", "issue", "page", "DOI", "URL", "abstract", "subject",
+                "publisher", "ISSN", "ISBN", "language")
+
+
+def _slim(msg: dict) -> dict:
+    if isinstance(msg.get("items"), list):
+        return {"items": [_slim(i) for i in msg["items"] if isinstance(i, dict)]}
+    return {k: msg[k] for k in _KEPT_FIELDS if k in msg}
+
+
 class CrossRefClient:
     def __init__(self, cache_file: Path | None = None, session: requests.Session | None = None):
         self.cache_file = cache_file
@@ -50,10 +65,13 @@ class CrossRefClient:
         self.session.headers["User-Agent"] = USER_AGENT
         self._lock = threading.Lock()
         self._cache: dict[str, dict] = {}
+        self._dirty = False
+        self._saved_at = -SAVE_INTERVAL
         self.network_errors = 0  # pedidos falhados por falta de rede (não ficam em cache)
         if cache_file and cache_file.exists():
             try:
-                self._cache = json.loads(cache_file.read_text(encoding="utf-8"))
+                data = json.loads(cache_file.read_text(encoding="utf-8"))
+                self._cache = data if isinstance(data, dict) else {}
             except (OSError, ValueError):
                 self._cache = {}
 
@@ -63,9 +81,19 @@ class CrossRefClient:
             return
         try:
             self.cache_file.parent.mkdir(parents=True, exist_ok=True)
-            self.cache_file.write_text(json.dumps(self._cache, ensure_ascii=False), encoding="utf-8")
-        except OSError:
+            tmp = self.cache_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self._cache, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, self.cache_file)
+        except (OSError, ValueError):
             pass
+        self._dirty = False
+        self._saved_at = time.monotonic()
+
+    def flush(self) -> None:
+        """Grava o que falta da cache (chamado no fim de cada análise)."""
+        with self._lock:
+            if self._dirty:
+                self._save_cache()
 
     def _get_json(self, key: str, url: str, params: dict | None = None, refresh: bool = False) -> dict | None:
         with self._lock:
@@ -79,12 +107,16 @@ class CrossRefClient:
             return None  # sem rede: não guardar em cache para tentar de novo mais tarde
         try:
             data = resp.json().get("message") if resp.status_code == 200 else {}
-        except ValueError:
+            data = _slim(data or {})
+        except (ValueError, AttributeError):
             return None  # resposta inválida (ex.: página de erro de um proxy)
         if resp.status_code in (200, 404):
             with self._lock:
-                self._cache[key] = data or {}
-                self._save_cache()
+                self._cache[key] = data
+                self._dirty = True
+                # A cache é um só ficheiro: gravá-lo a cada artigo tornava lentas as pastas grandes.
+                if time.monotonic() - self._saved_at >= SAVE_INTERVAL:
+                    self._save_cache()
         return data or None
 
     # ---------------------------------------------------------------- API

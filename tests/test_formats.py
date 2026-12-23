@@ -64,7 +64,7 @@ def test_csl_json():
     art.tags = ["a ler"]
     [item] = articles_to_csl([art], group_of=lambda _a: "Clima")
     assert item["type"] == "article-journal" and item["id"] == "silva2021climate"
-    assert item["author"] == [{"family": "Silva", "given": "Ana"}, {"family": "Organization", "given": "World Health"}]
+    assert item["author"] == [{"family": "Silva", "given": "Ana"}, {"literal": "World Health Organization"}]
     assert item["issued"] == {"date-parts": [[2021, 5, 3]]}
     assert item["container-title"] == "Journal of Testing" and item["page"] == "10-25"
     assert item["DOI"] == "10.1/abc" and item["language"] == "en"

@@ -68,7 +68,20 @@ def _count_text(c: Cluster) -> str:
 
 
 # --------------------------------------------------------------------- análise em 2.º plano
-class AnalysisWorker(QObject):
+class Cancelled(Exception):
+    """A janela foi fechada a meio de um trabalho em 2.º plano."""
+
+
+class CancellableWorker(QObject):
+    cancelled = False
+
+    def _report(self, done: int, total: int, message: str) -> None:
+        if self.cancelled:
+            raise Cancelled
+        self.progress.emit(done, total, message)
+
+
+class AnalysisWorker(CancellableWorker):
     progress = Signal(int, int, str)
     finished = Signal(list, list)
     failed = Signal(str)
@@ -83,15 +96,18 @@ class AnalysisWorker(QObject):
         try:
             articles, clusters = analyse_folder(
                 self.folder, online=self.online, n_clusters=self.n_clusters,
-                progress=lambda d, t, m: self.progress.emit(d, t, m),
+                progress=self._report,
                 store=self.store, ocr_language=self.ocr_language, method=self.method)
             self.finished.emit(articles, clusters)
+        except Cancelled:
+            pass
         except Exception as exc:
             self.failed.emit(str(exc))
 
 
-class WatchWorker(QObject):
+class WatchWorker(CancellableWorker):
     """Lê os PDFs que apareceram na pasta vigiada (0.16.0)."""
+    progress = Signal(int, int, str)
     finished = Signal(list)
 
     def __init__(self, paths: list[Path], store: LocalStore, online: bool, ocr_language: str | None):
@@ -100,13 +116,16 @@ class WatchWorker(QObject):
 
     def run(self) -> None:
         try:
-            articles = analyse_new(self.paths, self.store, online=self.online, ocr_language=self.ocr_language)
+            articles = analyse_new(self.paths, self.store, online=self.online, ocr_language=self.ocr_language,
+                                   progress=self._report)
+        except Cancelled:
+            return
         except Exception:
             articles = []
         self.finished.emit(articles)
 
 
-class CompleteWorker(QObject):
+class CompleteWorker(CancellableWorker):
     """Completa no CrossRef os metadados em falta de todos os artigos (em 2.º plano)."""
 
     progress = Signal(int, int, str)
@@ -119,7 +138,9 @@ class CompleteWorker(QObject):
     def run(self) -> None:
         try:
             report = complete_references(self.articles, self.client or default_client(), self.store,
-                                         progress=lambda d, t, m: self.progress.emit(d, t, m))
+                                         progress=self._report)
+        except Cancelled:
+            return
         except Exception:
             report = CompletionReport(offline=True)
         self.finished.emit(report)
@@ -261,6 +282,8 @@ class MainWindow(QMainWindow):
         self.fs_watcher.directoryChanged.connect(lambda *_: self.watch_timer.start())
         self.watch_timer = QTimer(self, singleShot=True, interval=2500, timeout=self.check_folder)
         self.watch_thread: QThread | None = None
+        self.worker: CancellableWorker | None = None
+        self.watch_worker: CancellableWorker | None = None
         self._pending_sizes: dict[Path, int] = {}
         self.last_placements: list = []
 
@@ -690,6 +713,9 @@ class MainWindow(QMainWindow):
             self.start_analysis()
 
     def _on_failed(self, message: str) -> None:
+        # Os botões tinham ficado desligados: sem isto era preciso reabrir a aplicação para tentar de novo.
+        self._set_actions_enabled(bool(self.articles))
+        self.reload_act.setEnabled(True)
         QMessageBox.critical(self, tr(APP_NAME), tr("A análise falhou:\n{message}", message=message))
 
     def _on_finished(self, articles: list, clusters: list) -> None:
@@ -698,8 +724,13 @@ class MainWindow(QMainWindow):
         self.set_watching(self.watch_act.isChecked())
         for win in list(self.windows.values()):
             win.close()
+            win.deleteLater()
         self.windows.clear()
+        # O QTabWidget só retira os separadores: sem os apagar, cada análise guardava em memória a anterior.
+        old_tabs = [self.tabs.widget(i) for i in range(self.tabs.count())]
         self.tabs.clear()
+        for w in old_tabs:
+            w.deleteLater()
         self.results_panel = None
         self.search_index = SearchIndex(articles)
         self.groups.clear()
@@ -710,6 +741,11 @@ class MainWindow(QMainWindow):
                 self.graph_window.close()
             if self.timeline_window is not None:
                 self.timeline_window.close()
+            self.duplicate_groups = []
+            self._update_duplicates_button()
+            self._refresh_tag_list()
+            self._set_actions_enabled(False)
+            self.reload_act.setEnabled(True)  # para tentar de novo depois de lá pôr os PDFs
             self.statusBar().showMessage(tr("Não foram encontrados PDFs nesta pasta."))
             self._show_welcome()
             return
@@ -987,6 +1023,7 @@ class MainWindow(QMainWindow):
             return None
         dlg = DuplicatesDialog(self.duplicate_groups, self.folder, self)
         dlg.article_requested.connect(self.select_article)
+        dlg.about_to_move.connect(lambda: self.preview.set_article(None))
         dlg.files_moved.connect(self._on_duplicates_moved)
         if modal:
             dlg.exec()
@@ -1202,6 +1239,11 @@ class MainWindow(QMainWindow):
             else:
                 # O diálogo do Windows nem sempre acrescenta a extensão do tipo escolhido.
                 target = target.with_name(target.name + FORMATS[fmt][0])
+                # O diálogo só confirmou o nome sem extensão.
+                if target.exists() and QMessageBox.question(
+                        self, tr(APP_NAME), tr("«{name}» já existe. Substituir?", name=target.name)
+                ) != QMessageBox.Yes:
+                    return 0
             self.settings.setValue("export_format", fmt)
         else:
             fmt = format_from_path(target)
@@ -1340,6 +1382,11 @@ class MainWindow(QMainWindow):
         if self.thread is not None or self.watch_thread is not None:
             self.watch_timer.start()  # há uma análise a correr: tenta mais tarde
             return False
+        if not self.folder.is_dir():
+            # Pasta de rede ou pen desligada: os PDFs não foram apagados, a lista fica como está.
+            self.statusBar().showMessage(tr("A pasta {folder} não está acessível. A lista de artigos mantém-se.",
+                                            folder=self.folder))
+            return False
         self.set_watching(True)  # subpastas novas também passam a ser vigiadas
         gone = gone_articles(self.articles)
         if gone:
@@ -1385,7 +1432,9 @@ class MainWindow(QMainWindow):
 
     def _on_new_articles(self, new: list) -> None:
         known = {a.path.resolve() for a in self.articles}
-        new = [a for a in new if a.path.resolve() not in known and a.path.exists()]
+        # A pasta pode ter mudado enquanto os PDFs eram lidos: os da pasta anterior não entram nesta.
+        new = [a for a in new if a.path.resolve() not in known and a.path.exists()
+               and self.folder is not None and a.path.is_relative_to(self.folder)]
         if not new:
             return
         n_clusters = len(self.clusters)
@@ -1403,10 +1452,15 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(msg, 15000)
 
     def closeEvent(self, event):
+        self.preview.set_article(None)  # guarda a nota ou as etiquetas acabadas de escrever
         self._pause_watching()
-        for th in (self.thread, self.watch_thread):
-            if th is not None:
-                th.quit()
-                th.wait(3000)
+        self.hide()
+        running = [(th, w) for th, w in ((self.thread, self.worker), (self.watch_thread, self.watch_worker))
+                   if th is not None]
+        for _th, worker in running:
+            worker.cancelled = True
+        for th, _worker in running:
+            th.quit()
+            th.wait(30000)  # acaba o artigo em curso (OCR ou CrossRef); fechar antes disso fazia a app falhar
         super().closeEvent(event)
 

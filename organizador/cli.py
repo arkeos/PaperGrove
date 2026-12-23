@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 from .pipeline import analyse_folder
@@ -22,6 +23,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="agrupamento: classic (palavras-chave), topics (NMF) ou semantic (embeddings)")
     parser.add_argument("-k", "--grupos", type=int, default=0, help="n.º de grupos (0 = automático)")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")  # a consola do Windows não tem todos os carateres dos títulos
 
     articles, clusters = analyse_folder(args.pasta, online=not args.offline, n_clusters=args.grupos,
                                        ocr_language=None if args.sem_ocr else args.ocr_idioma,

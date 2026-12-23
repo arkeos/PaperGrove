@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import os
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -23,6 +24,18 @@ from .store import LocalStore
 Progress = Callable[[int, int, str], None]  # (feitos, total, mensagem)
 
 
+@contextmanager
+def _pool(workers: int):
+    """ThreadPoolExecutor que, se a análise for interrompida, desiste do que ainda não começou."""
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        yield pool
+    except BaseException:
+        pool.shutdown(wait=True, cancel_futures=True)
+        raise
+    pool.shutdown()
+
+
 def default_cache_dir() -> Path:
     base = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
     return Path(base) / "OrganizadorArtigos"
@@ -37,6 +50,13 @@ def enrich(article: Article, client: CrossRefClient) -> None:
     online = lookup(article, client)
     if online is not None:
         article.metadata = merge(online, article.metadata)
+
+
+def _try_enrich(article: Article, client: CrossRefClient) -> None:
+    try:
+        enrich(article, client)
+    except Exception:  # um registo estranho do CrossRef não pode parar a análise da pasta
+        pass
 
 
 def lookup(article: Article, client: CrossRefClient, refresh: bool = False):
@@ -97,16 +117,20 @@ def complete_references(articles: list[Article], client: CrossRefClient, store: 
     todo = [a for a in articles if not a.error and (a.metadata.doi or a.metadata.title)]
     result = CompletionReport()
     errors_before = client.network_errors
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with _pool(4) as pool:
         futures = [pool.submit(complete_article, a, client, store, refresh) for a in todo]
         for i, (art, fut) in enumerate(zip(todo, futures), 1):
-            filled = fut.result()
+            try:
+                filled = fut.result()
+            except Exception:  # um registo estranho não pode perder o resultado dos outros
+                filled = None
             report(i, len(todo), tr("A completar referências no CrossRef"))
             if filled is None:
                 result.not_found += 1
             elif filled:
                 result.updated.append(art)
                 result.fields_filled += len(filled)
+    client.flush()
     result.offline = client.network_errors > errors_before
     return result
 
@@ -180,7 +204,7 @@ def analyse_folder(
         return [], []
 
     articles: list[Article] = []
-    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
+    with _pool(min(8, os.cpu_count() or 2)) as pool:
         for i, art in enumerate(pool.map(extract_article, paths), 1):
             articles.append(art)
             report(i, total, tr("A ler {name}", name=art.path.name))
@@ -193,9 +217,10 @@ def analyse_folder(
     if online:
         client = client or default_client()
         readable = [a for a in articles if not a.error and not a.needs_ocr]
-        with ThreadPoolExecutor(max_workers=4) as pool:  # o CrossRef pede uso moderado
-            for i, _ in enumerate(pool.map(lambda a: enrich(a, client), readable), 1):
+        with _pool(4) as pool:  # o CrossRef pede uso moderado
+            for i, _ in enumerate(pool.map(lambda a: _try_enrich(a, client), readable), 1):
                 report(i, len(readable), tr("A obter metadados no CrossRef"))
+        client.flush()
 
     apply_saved_edits(articles, store)
     find_duplicates(articles)

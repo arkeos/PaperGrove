@@ -145,6 +145,7 @@ def analyse_new(paths: list[Path], store, online: bool = False, client=None, ocr
                     enrich(a, client)
                 except Exception:
                     pass
+        client.flush()
     apply_saved_edits(articles, store)
     report(len(paths), len(paths), "")
     return articles

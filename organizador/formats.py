@@ -18,6 +18,7 @@ from typing import Iterable
 from .duplicates import skip_extra_copies
 from .models import Article, Cluster, Metadata
 from .ris import GroupOf, articles_to_ris, safe_filename
+from .textutil import clean_text
 
 # Formatos: chave -> (extensão, nome para o utilizador)
 FORMATS: dict[str, tuple[str, str]] = {
@@ -41,7 +42,17 @@ def file_filter(fmt: str) -> str:
 
 
 def _clean(value: str) -> str:
-    return re.sub(r"\s+", " ", value or "").strip()
+    return re.sub(r"\s+", " ", clean_text(value)).strip()
+
+
+_ORGANISATION_RE = re.compile(
+    r"\b(?:(?:and|for|of the)\b|organi[sz]a|institut|universi|committee|comiss|commission|consorti|associa|society|sociedade|"
+    r"agency|ag[êe]ncia|minist|collaboration|working group|network|council|foundation|funda[çc])", re.I)
+
+
+def _is_organisation(name: str) -> bool:
+    """Autores coletivos («Food and Agriculture Organization»): não têm apelido nem nome próprio."""
+    return "," not in name and " " in name.strip() and bool(_ORGANISATION_RE.search(name))
 
 
 def _split_name(name: str) -> tuple[str, str]:
@@ -59,9 +70,10 @@ def _split_name(name: str) -> tuple[str, str]:
 def _date_parts(meta: Metadata) -> list[int]:
     """[ano, mês, dia] a partir de ``date`` («AAAA/MM/DD», parcial) ou do ano."""
     nums = [int(x) for x in re.findall(r"\d+", meta.date or "")][:3]
-    if nums and 1000 <= nums[0] <= 2999:
-        return [n for n in nums if n] or nums[:1]
     m = re.search(r"\d{4}", meta.year or "")
+    # Se o ano foi corrigido à mão e já não bate certo com a data completa, manda o ano.
+    if nums and 1000 <= nums[0] <= 2999 and (not m or int(m.group()) == nums[0]):
+        return [n for n in nums if n] or nums[:1]
     return [int(m.group())] if m else []
 
 
@@ -101,6 +113,11 @@ _BIB_ESCAPES = {
 def _bib_escape(value: str) -> str:
     """Escapa os caracteres especiais do LaTeX. Acentos ficam em UTF-8 (BibLaTeX, Zotero, JabRef)."""
     return "".join(_BIB_ESCAPES.get(ch, ch) for ch in _clean(value))
+
+
+def _bib_name(name: str) -> str:
+    # Chavetas: sem elas o BibTeX parte «Food and Agriculture Organization» em dois autores.
+    return f"{{{_bib_escape(name)}}}" if _is_organisation(name) else _bib_escape(name)
 
 
 def _ascii(text: str) -> str:
@@ -160,9 +177,9 @@ def metadata_to_bibtex(meta: Metadata, key: str, file_path: Path | None = None, 
     entry = _BIB_TYPES.get(meta.ris_type or "JOUR", "misc")
     fields: list[tuple[str, str]] = []
     if meta.authors:
-        fields.append(("author", " and ".join(_bib_escape(a) for a in meta.authors)))
+        fields.append(("author", " and ".join(_bib_name(a) for a in meta.authors)))
     if meta.editors:
-        fields.append(("editor", " and ".join(_bib_escape(e) for e in meta.editors)))
+        fields.append(("editor", " and ".join(_bib_name(e) for e in meta.editors)))
     fields.append(("title", _bib_escape(meta.title)))
     container = {"article": "journal", "incollection": "booktitle", "inproceedings": "booktitle"}.get(entry)
     if meta.journal:
@@ -215,6 +232,8 @@ _CSL_TYPES = {
 
 
 def _csl_name(name: str) -> dict:
+    if _is_organisation(name):
+        return {"literal": _clean(name)}
     family, given = _split_name(name)
     return {"family": family, "given": given} if given else {"literal": family}
 

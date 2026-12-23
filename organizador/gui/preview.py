@@ -273,6 +273,10 @@ class PreviewPanel(QWidget):
         self.title.setText(article.display_title)
         try:
             self.doc = fitz.open(article.path)
+            if self.doc.needs_pass:
+                self.doc.close()
+                self.doc = None
+                self.view.show_image(None, tr("PDF protegido por palavra-passe"))
         except Exception as exc:
             self.view.show_image(None, tr("Não foi possível abrir o PDF:\n{error}", error=exc))
         self._fill_form()
@@ -282,6 +286,15 @@ class PreviewPanel(QWidget):
     def render(self) -> None:
         if self.doc is None or not self.doc.page_count:
             return
+        try:
+            self._render_page()
+        except Exception as exc:  # página danificada: as outras podem estar bem
+            self.view.show_image(None, tr("Não foi possível mostrar esta página:\n{error}", error=exc))
+        self.page_lbl.setText(tr("Página {page} de {total}", page=self.page_no + 1, total=self.doc.page_count))
+        self.prev_btn.setEnabled(self.page_no > 0)
+        self.next_btn.setEnabled(self.page_no < self.doc.page_count - 1)
+
+    def _render_page(self) -> None:
         page = self.doc[self.page_no]
         # Ajusta à largura disponível; o zoom do utilizador multiplica.
         avail = max(300, self.view.viewport().width() - 24)
@@ -296,9 +309,6 @@ class PreviewPanel(QWidget):
                     painter.fillRect(QRectF(r.x0 * scale, r.y0 * scale, r.width * scale, r.height * scale), color)
             painter.end()
         self.view.show_image(img)
-        self.page_lbl.setText(tr("Página {page} de {total}", page=self.page_no + 1, total=self.doc.page_count))
-        self.prev_btn.setEnabled(self.page_no > 0)
-        self.next_btn.setEnabled(self.page_no < self.doc.page_count - 1)
 
     def go(self, delta: int) -> None:
         if self.doc is None:
@@ -445,6 +455,8 @@ class PreviewPanel(QWidget):
         m.doi = normalize_doi(self.f_doi.text()) or self.f_doi.text().strip().lower()
         if m.doi:
             m.url = f"https://doi.org/{m.doi}"
+        elif "doi.org/" in m.url:
+            m.url = ""  # o DOI foi apagado por estar errado: o endereço também estava
         m.keywords = [k.strip() for k in self.f_keywords.text().split(";") if k.strip()]
         m.abstract = self.f_abstract.toPlainText().strip()
         pending = self._pending_online
@@ -457,6 +469,8 @@ class PreviewPanel(QWidget):
                 m.ris_type = online.ris_type or m.ris_type
             else:
                 fill_missing(m, online, self.HIDDEN_FIELDS)
+        if m.date and not m.date.startswith(m.year):
+            m.date = ""  # o ano foi corrigido: a data completa era a do ano errado
         self._pending_online = None
         self.lookup_lbl.setText("")
         m.source = "manual"

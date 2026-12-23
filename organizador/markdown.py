@@ -255,7 +255,10 @@ def article_to_markdown(article: Article, group: str = "", full_text: bool = Tru
         elif article.error or article.needs_ocr:
             parts += [f"> {tr('Sem texto extraível (PDF digitalizado sem OCR ou ilegível).')}", ""]
         else:
-            parts.append(pdf_to_markdown_body(article.path, title=m.title))
+            try:
+                parts.append(pdf_to_markdown_body(article.path, title=m.title))
+            except Exception as exc:  # um PDF apagado ou danificado não pode parar a exportação dos outros
+                parts += [f"> {tr('Não foi possível ler o PDF: {error}', error=exc)}", ""]
     return "\n".join(parts).rstrip() + "\n"
 
 

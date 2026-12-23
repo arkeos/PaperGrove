@@ -170,76 +170,111 @@ class RenameResult:
     failed: list[tuple[Article, str]]
 
 
+def _free_name(path: Path) -> Path:
+    """``path`` ou, se já existir, «nome (2).pdf», «nome (3).pdf»…"""
+    candidate, n = path, 2
+    while candidate.exists():
+        candidate, n = path.with_name(f"{path.stem} ({n}){path.suffix}"), n + 1
+    return candidate
+
+
 def _move(old: Path, new: Path) -> None:
+    """Muda o nome sem nunca substituir outro ficheiro."""
+    if new.exists() and not os.path.samefile(old, new):
+        raise FileExistsError(f"{new.name}: já existe")
     if old.name.lower() == new.name.lower() and old.parent == new.parent:
         # Só muda maiúsculas/minúsculas: no Windows é preciso passar por um nome temporário.
-        tmp = old.with_name(old.name + ".renomear.tmp")
-        os.replace(old, tmp)
-        os.replace(tmp, new)
+        tmp = _free_name(old.with_name(old.name + ".renomear.tmp"))
+        os.rename(old, tmp)
+        try:
+            os.rename(tmp, new)
+        except OSError:
+            os.rename(tmp, old)
+            raise
     else:
-        if new.exists():
-            raise FileExistsError(str(new))
         os.rename(old, new)
 
 
-def apply_renames(plans: list[RenamePlan], store=None) -> RenameResult:
-    """Renomeia os ficheiros, atualiza ``article.path`` e os registos locais. Nada é apagado."""
-    todo = [p for p in plans if p.changes]
-    # Primeiro tira do caminho os ficheiros cujo nome antigo é o nome novo de outro (trocas).
-    targets = {p.new.resolve() for p in todo}
+def _rename_all(plans: list[RenamePlan]) -> RenameResult:
+    """Executa as mudanças de nome, incluindo trocas (A↔B) e cadeias (A→B→C).
+
+    Os ficheiros cujo nome antigo é o nome novo de outro saem primeiro do caminho. Antes de dar
+    qualquer nome definitivo confirma-se que todos os destinos ficaram livres: se um ficheiro não
+    puder ser mudado (aberto noutro programa), quem dependia dele volta ao nome que tinha.
+    """
+    targets = {p.new.resolve() for p in plans}
     staged: list[tuple[RenamePlan, Path]] = []
+    renamed: list[tuple[Article, Path, Path]] = []
     failed: list[tuple[Article, str]] = []
-    for p in todo:
+    for p in plans:
         src = p.old
         if src.resolve() in targets:
-            tmp = src.with_name(src.name + ".renomear.tmp")
+            tmp = _free_name(src.with_name(src.name + ".renomear.tmp"))
             try:
-                os.replace(src, tmp)
+                os.rename(src, tmp)
                 src = tmp
             except OSError as exc:
                 failed.append((p.article, str(exc)))
                 continue
         staged.append((p, src))
-    renamed: list[tuple[Article, Path, Path]] = []
+
+    def give_up(p: RenamePlan, src: Path, why: str) -> None:
+        failed.append((p.article, why))
+        if src != p.old:
+            back = _free_name(p.old)
+            try:
+                os.rename(src, back)
+            except OSError:
+                back = src
+            p.article.path = back
+
+    blocked = True
+    while blocked:
+        blocked = [(p, src) for p, src in staged
+                   if p.new.exists() and not (src.exists() and os.path.samefile(src, p.new))]
+        for p, src in blocked:
+            give_up(p, src, f"{p.new.name}: já existe")
+        staged = [s for s in staged if s not in blocked]
     for p, src in staged:
         try:
             _move(src, p.new)
         except OSError as exc:
-            if src != p.old:
-                try:
-                    os.replace(src, p.old)
-                except OSError:
-                    pass
-            failed.append((p.article, str(exc)))
+            give_up(p, src, str(exc))
             continue
         renamed.append((p.article, p.old, p.new))
         p.article.path = p.new
-    if store is not None and renamed:
-        store.update_file_paths({a.key: new for a, _old, new in renamed if a.key})
-        store.save_rename_batch([(old, new) for _a, old, new in renamed])
     return RenameResult(renamed, failed)
+
+
+def apply_renames(plans: list[RenamePlan], store=None) -> RenameResult:
+    """Renomeia os ficheiros, atualiza ``article.path`` e os registos locais. Nada é apagado."""
+    result = _rename_all([p for p in plans if p.changes])
+    if store is not None and result.renamed:
+        store.update_file_paths({a.key: new for a, _old, new in result.renamed if a.key})
+        store.save_rename_batch([(old, new) for _a, old, new in result.renamed])
+    return result
 
 
 def undo_renames(store, articles: list[Article] | None = None) -> RenameResult:
-    """Desfaz a última renomeação guardada. Os ficheiros que entretanto mudaram ficam como estão."""
+    """Desfaz a última renomeação guardada. Os ficheiros que entretanto mudaram ficam como estão.
+
+    Os que não foi possível repor (abertos noutro programa) continuam guardados, para tentar de novo.
+    """
     by_path = {a.path.resolve(): a for a in (articles or [])}
-    renamed, failed = [], []
-    for old, new in reversed(store.last_rename_batch()):
+    plans, missing = [], []
+    for old, new in store.last_rename_batch():
         art = by_path.get(new.resolve()) or Article(path=new)
-        if not new.exists():
-            failed.append((art, f"{new.name}: não existe"))
-            continue
-        if old.exists() and old.name.lower() != new.name.lower():
-            failed.append((art, f"{old.name}: já existe"))
-            continue
-        try:
-            _move(new, old)
-        except OSError as exc:
-            failed.append((art, str(exc)))
-            continue
-        art.path = old
-        renamed.append((art, new, old))
-    if renamed:
-        store.update_file_paths({a.key: old for a, _new, old in renamed if a.key})
-    store.clear_rename_batch()
-    return RenameResult(renamed, failed)
+        if new.exists():
+            plans.append(RenamePlan(art, new, old, "rename"))
+        else:
+            missing.append((art, f"{new.name}: não existe"))
+    result = _rename_all(plans)
+    if result.renamed:
+        store.update_file_paths({a.key: old for a, _new, old in result.renamed if a.key})
+    done = {id(a) for a, _new, _old in result.renamed}
+    left = [(p.new, p.old) for p in plans if id(p.article) not in done and p.old.exists()]
+    if left:
+        store.save_rename_batch(left)
+    else:
+        store.clear_rename_batch()
+    return RenameResult(result.renamed, missing + result.failed)
