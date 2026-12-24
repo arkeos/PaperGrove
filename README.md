@@ -159,8 +159,8 @@ Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam n
 
 ## Instalar
 
-Descarregar `OrganizadorArtigos-Setup-x.y.z.exe` dos artefactos do workflow
-*Organizador de Artigos (Windows)* no separador **Actions** do GitHub e executar.
+Descarregar `OrganizadorArtigos-Setup-x.y.z.exe` das
+[Releases](https://github.com/arkeos/organizador-de-artigos/releases) do repositório e executar.
 O instalador não pede privilégios de administrador. Opcionalmente, acrescenta
 *Organizar com o Organizador de Artigos* ao menu de clique direito das pastas no Explorador.
 
