@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QFontInfo  # noqa: E402
+from PySide6.QtGui import QFont, QFontDatabase, QFontInfo  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 from organizador.gui import main_window as mw  # noqa: E402
@@ -123,12 +123,19 @@ def test_reset_undoes_unsaved_changes_first(win):
 @pytest.fixture
 def real_look(app):
     """O estilo com que a aplicação arranca (app.py). O nativo do Windows tem outras medidas."""
-    before = app.style().objectName()
+    before, font = app.style().objectName(), app.font()
+    # Sem ecrã, o Qt no Windows não encontra tipos de letra e mede quadrados largos: carrega-se o da app.
+    fonts = Path(os.environ.get("WINDIR", "")) / "Fonts"
+    if os.name == "nt":
+        ids = [QFontDatabase.addApplicationFont(str(fonts / f)) for f in ("segoeui.ttf", "seguisb.ttf")]
+        assert ids[0] >= 0
+        app.setFont(QFont(QFontDatabase.applicationFontFamilies(ids[0])[0], 9))
     app.setStyle("Fusion")
     app.setStyleSheet(STYLESHEET)
     yield
     app.setStyleSheet("")
     app.setStyle(before)
+    app.setFont(font)
 
 
 def test_metadata_buttons_visible_on_a_laptop(app, real_look, win):
