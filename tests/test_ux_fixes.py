@@ -12,10 +12,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer  # noqa: E402
+from PySide6.QtGui import QFontInfo  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 from organizador.gui import main_window as mw  # noqa: E402
 from organizador.gui.main_window import MainWindow  # noqa: E402
+from organizador.gui.style import STYLESHEET  # noqa: E402
 from organizador.models import Metadata  # noqa: E402
 from organizador.pipeline import CompletionReport, analyse_folder  # noqa: E402
 from organizador.store import LocalStore  # noqa: E402
@@ -118,12 +120,27 @@ def test_reset_undoes_unsaved_changes_first(win):
 
 
 # ------------------------------------------------------------ 2. botões sempre à vista
-def test_metadata_buttons_visible_on_a_laptop(app, win):
+@pytest.fixture
+def real_look(app):
+    """O estilo com que a aplicação arranca (app.py). O nativo do Windows tem outras medidas."""
+    before = app.style().objectName()
+    app.setStyle("Fusion")
+    app.setStyleSheet(STYLESHEET)
+    yield
+    app.setStyleSheet("")
+    app.setStyle(before)
+
+
+def test_metadata_buttons_visible_on_a_laptop(app, real_look, win):
     win.resize(1280, 640)
     win.panels[0].table.selectRow(0)
     win.preview.tabs.setCurrentIndex(1)
     app.processEvents()
-    assert win.width() <= 1280
+    font = QFontInfo(win.font())
+    parts = {"grupos": win.groups, "tema": win.panels[0], "pré-visualização": win.preview,
+             "formulário": win.preview.meta_scroll.widget()}
+    assert win.width() <= 1280, (font.family(), font.pointSizeF(), win.logicalDpiX(),
+                                 {k: w.minimumSizeHint().width() for k, w in parts.items()})
     assert win.search.isVisible() and win.search.width() >= 120  # não saiu da barra
     pv = win.preview
     for b in (pv.save_btn, pv.reset_btn, pv.ris_btn):
