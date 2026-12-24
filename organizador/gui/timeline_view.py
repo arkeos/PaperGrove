@@ -34,6 +34,7 @@ from ..i18n import plural, tr
 from ..models import Article, Cluster
 from ..timeline import PERIODS, Timeline, build_timeline, write_csv
 from .graph_view import OTHER, cluster_color
+from .style import ACCENT
 
 COUNT, SHARE = "count", "share"
 SURFACE = QColor("#ffffff")
@@ -72,6 +73,8 @@ class TimelineChart(QWidget):
         self.series: list[int] = []
         self.setMouseTracking(True)
         self.setMinimumSize(520, 320)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setAccessibleName(tr("Artigos por período"))
 
     def set_data(self, timeline: Timeline, mode: str) -> None:
         self.timeline, self.mode = timeline, mode
@@ -115,6 +118,10 @@ class TimelineChart(QWidget):
     def paintEvent(self, _event):
         painter = QPainter(self)
         self.paint(painter, self.width(), self.height())
+        if self.hasFocus():  # só no ecrã: não entra na imagem exportada
+            painter.setPen(QPen(QColor(ACCENT), 2))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRect(QRectF(1, 1, self.width() - 2, self.height() - 2))
 
     def paint(self, painter: QPainter, width: int, height: int) -> None:
         painter.setRenderHint(QPainter.Antialiasing)
@@ -243,12 +250,29 @@ class TimelineChart(QWidget):
             QToolTip.hideText()
             self.unsetCursor()
 
+    def select(self, i: int) -> None:
+        self.selected = i
+        p = self.timeline.periods[i]
+        self.setAccessibleDescription(f"{p.label}: " + plural(p.total, "{n} artigo", "{n} artigos"))
+        self.update()
+        self.period_clicked.emit(i)
+
     def mousePressEvent(self, event):
         i = self.period_at(event.position().x())
         if i >= 0:
-            self.selected = i
-            self.update()
-            self.period_clicked.emit(i)
+            self.select(i)
+
+    def keyPressEvent(self, event):
+        """Setas, Início e Fim escolhem o período (os vazios são saltados)."""
+        filled = [i for i, p in enumerate(self.timeline.periods) if p.total] if self.timeline else []
+        after = [i for i in filled if i > self.selected]
+        before = [i for i in filled if i < self.selected]
+        targets = {Qt.Key_Right: after[:1], Qt.Key_Left: before[-1:], Qt.Key_Home: filled[:1],
+                   Qt.Key_End: filled[-1:]}
+        if event.key() not in targets:
+            super().keyPressEvent(event)
+        elif targets[event.key()]:
+            self.select(targets[event.key()][0])
 
     def to_image(self, width: int = 1600, height: int = 800) -> QImage:
         image = QImage(width, height, QImage.Format_ARGB32)
@@ -317,6 +341,7 @@ class TimelineWindow(QWidget):
         self.article_list.setWordWrap(True)
         self.article_list.setToolTip(tr("Clique para abrir o artigo na janela principal"))
         self.article_list.itemClicked.connect(lambda it: self.article_requested.emit(it.data(Qt.UserRole)))
+        self.article_list.itemActivated.connect(lambda it: self.article_requested.emit(it.data(Qt.UserRole)))
         sl = QVBoxLayout(side)
         sl.addWidget(self.period_title)
         sl.addWidget(self.period_terms)

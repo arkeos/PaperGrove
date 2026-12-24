@@ -204,7 +204,7 @@ def test_preview_complete_from_doi(app, pdf_folder: Path, tmp_path: Path):
     filled = panel.apply_lookup(art, parse_work(CHAPTER))
     assert {"journal", "pages", "doi", "isbn", "editors"} <= set(filled)
     assert panel.f_journal.text() == "Medieval Archives Revisited"
-    assert "Guardar" in panel.lookup_lbl.text()
+    assert "Repor" in panel.lookup_lbl.text()
     panel.save_metadata()
     m = store.get_edit(art.key)
     assert m.ris_type == "CHAP" and m.isbn == "978-3-030-00001-1" and m.editors == ["Mattoso, João"]

@@ -22,19 +22,39 @@ def language() -> str:
     return _language
 
 
-def tr(text: str, **values) -> str:
+def tr(text: str, /, **values) -> str:
     """Traduz ``text`` para o idioma ativo e preenche os ``{campos}``."""
     if _language == "en":
         text = EN.get(text, text)
     return text.format(**values) if values else text
 
 
-def plural(n: int, one: str, many: str, **values) -> str:
+def plural(n: int, one: str, many: str, /, **values) -> str:
     """``plural(2, "{n} grupo", "{n} grupos")`` -> "2 grupos" (ou "2 groups")."""
     return tr(one if n == 1 else many, n=n, **values)
 
 
 EN: dict[str, str] = {
+    # --- 0.17.0
+    "Alterações por guardar: guardam-se sozinhas ao mudar de artigo.":
+        "Unsaved changes: they are saved automatically when you switch article.",
+    "Correções guardadas.": "Corrections saved.",
+    "Correções guardadas: «{title}»": "Corrections saved: “{title}”",
+    "Exportar": "Export",
+    "Exportar seleção…": "Export selection…",
+    "Markdown (.md)…": "Markdown (.md)…",
+    "Limpar filtro": "Clear filter",
+    "{shown} de {total}": "{shown} of {total}",
+    "Nenhum artigo deste grupo corresponde a «{text}».": "No article in this group matches “{text}”.",
+    "Há {n} artigo noutro grupo.": "There is {n} article in another group.",
+    "Há {n} artigos noutros grupos.": "There are {n} articles in other groups.",
+    "Também não há nos outros grupos. Para procurar no interior dos artigos, escolha «Pesquisar no texto».":
+        "None in the other groups either. To look inside the articles, choose “Search full text”.",
+    "Progresso da análise": "Analysis progress",
+    "A cancelar: a acabar o artigo em curso…": "Cancelling: finishing the current article…",
+    "Análise cancelada.": "Analysis cancelled.",
+    "Análise cancelada. A lista de artigos mantém-se.": "Analysis cancelled. The article list is kept.",
+    "Artigos por período": "Articles per period",
     # --- 0.16.1
     "Não foi possível mostrar esta página:\n{error}": "Could not display this page:\n{error}",
     "«{name}» já existe. Substituir?": "“{name}” already exists. Replace it?",
@@ -99,7 +119,6 @@ EN: dict[str, str] = {
     "Renomear…": "Rename…",
     "Dar um nome próprio a este grupo (fica guardado). Atalho: F2":
         "Give this group your own name (it is saved). Shortcut: F2",
-    "Exportar seleção": "Export selection",
     "Selecione um ou mais artigos na tabela (Ctrl+clique para vários).":
         "Select one or more articles in the table (Ctrl+click for several).",
     "Duplo clique para renomear o grupo": "Double-click to rename the group",
@@ -189,11 +208,15 @@ EN: dict[str, str] = {
     "N.º": "No.",
     "Págs.": "Pages",
     "Guardar correções": "Save corrections",
-    "As correções ficam guardadas neste computador e são\nreaplicadas sempre que o PDF voltar a ser analisado.":
-        "Corrections are saved on this computer and\nreapplied whenever the PDF is analysed again.",
+    "As correções ficam guardadas neste computador e são\nreaplicadas sempre que o PDF voltar a ser analisado.\n"
+    "Também se guardam sozinhas ao mudar de artigo.":
+        "Corrections are saved on this computer and\nreapplied whenever the PDF is analysed again.\n"
+        "They are also saved automatically when you switch article.",
     "Repor": "Reset",
-    "Repor os metadados automáticos (do PDF/CrossRef),\napagando as correções manuais deste artigo.":
-        "Restore the automatic metadata (from the PDF/CrossRef),\ndeleting this article's manual corrections.",
+    "Desfaz as alterações por guardar. Se não houver nenhuma, repõe os\nmetadados automáticos (do PDF/CrossRef) e apaga "
+    "as correções\nmanuais deste artigo.":
+        "Undoes unsaved changes. If there are none, restores the automatic\nmetadata (from the PDF/CrossRef) and "
+        "deletes this article's\nmanual corrections.",
     "Exportar RIS…": "Export RIS…",
     "Exportar a referência deste artigo para um ficheiro RIS": "Export this article's reference to a RIS file",
     "Metadados / RIS": "Metadata / RIS",
@@ -314,7 +337,6 @@ EN: dict[str, str] = {
     "RIS: um ficheiro por grupo…": "RIS: one file per group…",
     "Markdown (.md): todos os artigos, uma pasta por grupo…": "Markdown (.md): all articles, one folder per group…",
     "⇩  Exportar": "⇩  Export",
-    "Markdown (.md)": "Markdown (.md)",
     "Converter para Markdown os artigos selecionados (ou o grupo todo, se não houver seleção)":
         "Convert the selected articles to Markdown (or the whole group if nothing is selected)",
     "⇩ .md": "⇩ .md",
@@ -447,8 +469,8 @@ EN: dict[str, str] = {
         "{n} references completed from CrossRef ({f} fields filled in).",
     "A consultar o CrossRef…": "Querying CrossRef…",
     "Completar pelo DOI": "Complete from DOI",
-    "Do CrossRef: {fields}. Clique em «Guardar correções» para manter.":
-        "From CrossRef: {fields}. Click “Save corrections” to keep them.",
+    "Do CrossRef: {fields}. Se não quiser estes dados, clique em «Repor».":
+        "From CrossRef: {fields}. If you do not want them, click “Reset”.",
     "Escreva um DOI válido (ex.: 10.1038/nature14539).": "Enter a valid DOI (e.g. 10.1038/nature14539).",
     "O CrossRef não conhece este DOI. Confirme-o no PDF.": "CrossRef does not know this DOI. Check it in the PDF.",
     "O CrossRef não tem dados novos para este artigo.": "CrossRef has no new data for this article.",
