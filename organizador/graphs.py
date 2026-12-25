@@ -19,6 +19,7 @@ from xml.sax.saxutils import escape
 import numpy as np
 
 from .models import Article
+from .textutil import clean_text
 
 AUTHORS = "authors"
 KEYWORDS = "keywords"
@@ -409,9 +410,9 @@ def write_graphml(graph: Graph, path: Path, group_of=None) -> None:
             theme = Counter(group_of(a) for a in node.articles).most_common(1)[0][0]
         lines += [
             f'    <node id="{ids[key]}">',
-            f'      <data key="label">{escape(node.label)}</data>',
+            f'      <data key="label">{escape(clean_text(node.label))}</data>',
             f'      <data key="articles">{node.size}</data>',
-            f'      <data key="theme">{escape(theme)}</data>',
+            f'      <data key="theme">{escape(clean_text(theme))}</data>',
             f'      <data key="inferred">{"true" if node.inferred else "false"}</data>',
             '    </node>',
         ]

@@ -68,6 +68,7 @@ def _choose_labels(x: np.ndarray, n_clusters: int, random_state: int,
     else:
         ks = list(range(2, min(MAX_CLUSTERS, max(2, n // 2)) + 1))
     best: tuple[float, np.ndarray | None] = (-2.0, None)
+    unscored: np.ndarray | None = None
     for k in ks:
         for algo in algorithms:
             if algo == "kmeans":
@@ -76,28 +77,44 @@ def _choose_labels(x: np.ndarray, n_clusters: int, random_state: int,
                 labels = AgglomerativeClustering(n_clusters=k, linkage="ward").fit(x).labels_
             if len(ks) == 1 and len(algorithms) == 1:
                 return labels
-            if len(set(labels)) < 2:
+            if not 2 <= len(set(labels)) < n:
+                # O índice de silhueta não existe com um só grupo nem com um grupo por artigo.
+                if len(ks) == 1 and unscored is None:
+                    unscored = labels
                 continue
             score = silhouette_score(x, labels, metric="cosine")
             # Pequena penalização para não fragmentar demasiado coleções pequenas.
             score -= 0.01 * k if len(ks) > 1 else 0
             if score > best[0]:
                 best = (score, labels)
-    return best[1] if best[1] is not None else np.zeros(n, dtype=int)
+    if best[1] is not None:
+        return best[1]
+    return unscored if unscored is not None else np.zeros(n, dtype=int)
 
 
-def _make_vectorizer(n: int) -> TfidfVectorizer:
+def _make_vectorizer(n: int, prune: bool = True) -> TfidfVectorizer:
     return TfidfVectorizer(
         stop_words=STOP_WORDS,
         token_pattern=r"(?u)\b[^\W\d_]{3,}\b",
         ngram_range=(1, 2),
-        min_df=2 if n >= 10 else 1,
-        max_df=0.85 if n >= 5 else 1.0,
+        min_df=2 if prune and n >= 10 else 1,
+        max_df=0.85 if prune and n >= 5 else 1.0,
         max_features=20000,
         sublinear_tf=True,
         strip_accents=None,
         lowercase=True,
     )
+
+
+def _vectorize(texts: list[str]):
+    """(TF-IDF, vocabulário) ou ``None`` se os textos não tiverem palavras aproveitáveis."""
+    for prune in (True, False):  # artigos quase iguais: sem cortes, senão não sobra nenhum termo
+        vectorizer = _make_vectorizer(len(texts), prune)
+        try:
+            return vectorizer.fit_transform(texts), vectorizer.get_feature_names_out()
+        except ValueError:
+            continue
+    return None
 
 
 def _lsa(tfidf, n: int, random_state: int) -> np.ndarray:
@@ -119,7 +136,7 @@ def _topic_model(tfidf, n: int, n_clusters: int, random_state: int):
         labels = w.argmax(axis=1)
         if len(ks) == 1:
             return labels, w, model.components_
-        if len(set(labels)) < 2:
+        if not 2 <= len(set(labels)) < n:
             continue
         score = silhouette_score(x_eval, labels, metric="cosine") - 0.01 * k
         if best is None or score > best[0]:
@@ -148,16 +165,18 @@ def cluster_articles(articles: list[Article], n_clusters: int = 0, random_state:
     os rótulos vêm de um TF-IDF por grupo, como no BERTopic).
     """
     usable = [a for a in articles if not a.error and len(document_text(a)) > 200]
-    unusable = [a for a in articles if a not in usable]
+    vectors = _vectorize([document_text(a) for a in usable]) if usable else None
+    if vectors is None:  # texto só com números ou símbolos
+        usable = []
+    usable_ids = {id(a) for a in usable}
+    unusable = [a for a in articles if id(a) not in usable_ids]
     clusters: list[Cluster] = []
     for a in articles:
         a.cluster = -1
 
     if usable:
         n = len(usable)
-        vectorizer = _make_vectorizer(n)
-        tfidf = vectorizer.fit_transform([document_text(a) for a in usable])
-        vocab = vectorizer.get_feature_names_out()
+        tfidf, vocab = vectors
 
         for i, art in enumerate(usable):
             art.top_terms = _distinct_terms(tfidf[i].toarray().ravel(), vocab, 6)

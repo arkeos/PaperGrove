@@ -14,6 +14,7 @@ import pymupdf as fitz
 from .i18n import tr
 from .models import Article, Metadata
 from .store import file_key
+from .textutil import clean_text
 
 # Número de páginas lidas para análise temática (o início do artigo chega e é rápido).
 MAX_PAGES_FOR_TEXT = 12
@@ -34,6 +35,13 @@ ABSTRACT_RE = re.compile(
     r"(?=\n\s*(?:key\s*-?\s*words?|index terms|palavras[\s-]*chave|palabras[\s-]*clave|"
     r"1\.?\s+introdu|introdu[cç]|\n\n))",
     re.IGNORECASE | re.DOTALL,
+)
+
+# Início da bibliografia: os DOIs daí para baixo são de outros artigos.
+_REFERENCES_RE = re.compile(
+    r"^\s*(?:\d+\.?\s+)?(?:references|bibliography|literature cited|works cited|"
+    r"refer[êe]ncias(?: bibliogr[áa]ficas)?|bibliografia|r[ée]f[ée]rences|literatur(?:verzeichnis)?)\s*:?\s*$",
+    re.IGNORECASE | re.MULTILINE,
 )
 
 # Linhas que quase nunca são o título de um artigo.
@@ -60,6 +68,12 @@ def find_doi(text: str) -> str:
         if len(doi) > 10:
             return doi
     return ""
+
+
+def before_references(text: str) -> str:
+    """O texto até à bibliografia (ou todo, se ela não for encontrada)."""
+    match = _REFERENCES_RE.search(text)
+    return text[: match.start()] if match else text
 
 
 def _normalise_space(s: str) -> str:
@@ -208,8 +222,12 @@ _JUNK_PDF_TITLE = re.compile(
 def metadata_from_text(info: dict, first_page_text: str, text: str, layout_title: str = "") -> Metadata:
     """Metadados a partir do texto (extraído do PDF ou obtido por OCR)."""
     meta = Metadata(source="heurística")
+    info = {k: clean_text(str(v)) if v else "" for k, v in info.items()}
+    first_page_text, text, layout_title = clean_text(first_page_text), clean_text(text), clean_text(layout_title)
 
-    meta.doi = find_doi(first_page_text) or doi_from_pdf_info(info) or find_doi(text[:20000])
+    # Sem a bibliografia: um artigo sem DOI não pode ficar com o de um artigo que cita.
+    meta.doi = (find_doi(before_references(first_page_text)) or doi_from_pdf_info(info)
+                or find_doi(before_references(text[:20000])))
     if meta.doi:
         meta.url = f"https://doi.org/{meta.doi}"
 
@@ -242,7 +260,7 @@ def metadata_from_text(info: dict, first_page_text: str, text: str, layout_title
 
 def apply_ocr(article: Article, result: dict) -> None:
     """Substitui o texto (vazio) de um PDF digitalizado pelo texto reconhecido por OCR."""
-    pages = result.get("pages") or []
+    pages = [clean_text(p) for p in result.get("pages") or []]
     text = "\n".join(pages)
     if len(text.strip()) < 50:  # o OCR não encontrou texto útil
         return
@@ -269,7 +287,8 @@ def extract_article(path: Path) -> Article:
                 article.error = tr("PDF protegido por palavra-passe")
                 return article
             article.page_count = doc.page_count
-            article.pages = [doc[i].get_text() for i in range(min(doc.page_count, MAX_PAGES_FOR_SEARCH))]
+            article.pages = [clean_text(doc[i].get_text())
+                             for i in range(min(doc.page_count, MAX_PAGES_FOR_SEARCH))]
             pages = min(doc.page_count, MAX_PAGES_FOR_TEXT)
             article.text = "\n".join(article.pages[:pages])
             if pages and len(article.text.strip()) < MIN_CHARS_PER_PAGE * pages:

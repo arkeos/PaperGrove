@@ -9,6 +9,7 @@ janela principal.
 from __future__ import annotations
 
 import math
+from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSettings, Qt, Signal
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPushButton,
     QSplitter,
     QToolTip,
@@ -379,7 +381,7 @@ class TimelineWindow(QWidget):
             arrow = ""
             if len([p for p in tl.periods if p.total]) >= 4 and abs(trend) >= 10:
                 arrow = tr(" ↑ a crescer") if trend > 0 else tr(" ↓ a perder peso")
-            parts.append(f'<span style="color:{series_color(c.id).name()}">■</span> {c.label}{arrow}')
+            parts.append(f'<span style="color:{series_color(c.id).name()}">■</span> {escape(c.label)}{arrow}')
         if -1 in self.chart.series:
             parts.append(f'<span style="color:{OTHER}">■</span> {tr("sem grupo")}')
         self.legend.setText(" &nbsp; ".join(parts))
@@ -407,21 +409,31 @@ class TimelineWindow(QWidget):
 
     # ------------------------------------------------------------ exportação
     def export_png(self, target: Path | None = None) -> Path | None:
-        if target is None:
+        interactive = target is None
+        if interactive:
             start = str((self.folder or Path.home()) / tr("linha temporal.png"))
             name, _ = QFileDialog.getSaveFileName(self, tr("Guardar imagem"), start, "PNG (*.png)")
             if not name:
                 return None
             target = Path(name)
-        self.chart.to_image().save(str(target))
+        if not self.chart.to_image().save(str(target)):
+            if interactive:
+                QMessageBox.critical(self, tr(APP_NAME), tr("Não foi possível guardar a imagem."))
+            return None
         return target
 
     def export_csv(self, target: Path | None = None) -> Path | None:
-        if target is None:
+        interactive = target is None
+        if interactive:
             start = str((self.folder or Path.home()) / tr("linha temporal.csv"))
             name, _ = QFileDialog.getSaveFileName(self, tr("Guardar tabela"), start, "CSV (*.csv)")
             if not name:
                 return None
             target = Path(name)
-        write_csv(self.timeline, target)
+        try:
+            write_csv(self.timeline, target)
+        except OSError as exc:  # o caso habitual: a tabela anterior está aberta no Excel
+            if interactive:
+                QMessageBox.critical(self, tr(APP_NAME), tr("Não foi possível escrever o ficheiro:\n{error}", error=exc))
+            return None
         return target

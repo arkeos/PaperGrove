@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -220,7 +219,9 @@ def move_to_duplicates(articles: list[Article], root: Path) -> list[tuple[Path, 
             n += 1
         try:
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(os.fspath(src), os.fspath(dst))
+            # Sem recorrer a copiar + apagar: com o PDF aberto noutro programa, isso deixava uma
+            # cópia em «_Duplicados» e o original no sítio.
+            os.rename(src, dst)
         except OSError:
             continue
         moved.append((src, dst))

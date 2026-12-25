@@ -8,6 +8,7 @@ principal.
 from __future__ import annotations
 
 import math
+from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSettings, Qt, Signal
@@ -362,7 +363,7 @@ class GraphWindow(QWidget):
         parts = []
         for c in self.clusters:
             if c.id in used:
-                parts.append(f'<span style="color:{cluster_color(c.id)}">●</span> {c.label}')
+                parts.append(f'<span style="color:{cluster_color(c.id)}">●</span> {escape(c.label)}')
         if any(i >= len(PALETTE) or i < 0 for i in used):
             parts.append(f'<span style="color:{OTHER}">●</span> {tr("outros grupos")}')
         self.legend.setText(tr("Cor = grupo temático mais comum: ") + " &nbsp; ".join(parts) if parts else "")

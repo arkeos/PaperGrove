@@ -6,7 +6,8 @@ on:
     # Uma etiqueta «organizador-vX.Y.Z» publica a versão (GitHub Releases), que a app instalada
     # encontra pela procura automática de atualizações.
     tags: ["organizador-v*"]
-  pull_request:
+    # Sem «pull_request»: cada envio era compilado duas vezes e os dois instaladores (~200 MB cada)
+    # esgotavam o espaço de artefactos. O resultado deste build aparece na mesma no pull request.
   workflow_dispatch:
 
 permissions:
@@ -16,10 +17,14 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write  # guardar o instalador nas Releases
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # histórico completo para as estatísticas de desenvolvimento
+          persist-credentials: false  # só o último passo precisa de escrever no repositório
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -45,29 +50,31 @@ jobs:
           $version = (python -c "import organizador; print(organizador.__version__)").Trim()
           choco install innosetup --no-progress -y | Out-Null
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging\installer.iss
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OrganizadorArtigos-Setup
-          path: dist/installer/*.exe
-
-  release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/organizador-v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write  # só este passo pode criar a versão publicada
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: OrganizadorArtigos-Setup
-          path: installer
-      - name: Publicar versão
+      # O instalador (~200 MB) vai para as Releases do repositório, privado como ele, e não para os
+      # artefactos do Actions, que têm um limite de espaço pequeno partilhado por toda a conta.
+      #  - envio normal: pré-lançamento «teste-vX.Y.Z», substituído a cada build da mesma versão. A
+      #    procura de atualizações da app ignora-o;
+      #  - etiqueta «organizador-vX.Y.Z»: versão publicada, que a app instalada encontra.
+      - name: Guardar o instalador nas Releases
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          version="${TAG#organizador-v}"
-          exe=$(ls installer/*.exe)
-          case "$exe" in *"$version"*) ;; *) echo "A etiqueta $TAG não corresponde a $exe"; exit 1;; esac
-          gh release create "$TAG" "$exe" --repo "${{ github.repository }}" \
-            --title "Organizador de Artigos $version" --generate-notes --latest
+          version=$(python -c "import organizador; print(organizador.__version__)" | tr -d '\r')
+          exe=$(ls dist/installer/*"$version"*.exe)
+          if [[ "$GITHUB_REF" == refs/tags/organizador-v* ]]; then
+            if [[ "$GITHUB_REF_NAME" != "organizador-v$version" ]]; then
+              echo "A etiqueta $GITHUB_REF_NAME não corresponde à versão $version"; exit 1
+            fi
+            gh release create "$GITHUB_REF_NAME" "$exe" --title "Organizador de Artigos $version" \
+              --generate-notes --latest
+          else
+            tag="teste-v$version"
+            if gh release view "$tag" > /dev/null 2>&1; then
+              gh release delete "$tag" --yes --cleanup-tag
+            fi
+            gh release create "$tag" "$exe" --prerelease --target "$GITHUB_SHA" \
+              --title "Organizador de Artigos $version (teste)" \
+              --notes "Instalador de teste gerado a partir de $GITHUB_REF_NAME ($GITHUB_SHA)."
+          fi

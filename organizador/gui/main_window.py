@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, QSettings, QThread, QTimer, Qt, QUrl, Signal
+from PySide6.QtCore import QFileSystemWatcher, QObject, QProcess, QSettings, QThread, QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -45,7 +45,9 @@ from ..models import Article, Cluster
 from ..ocr import find_tessdata, language_choices
 from ..pipeline import CompletionReport, analyse_folder, complete_references, default_cache_dir, default_client
 from ..markdown import write_markdown, write_markdown_per_group
-from ..ris import safe_filename, write_ris, write_ris_per_group
+from ..formats import FORMATS, file_filter, format_from_path, per_group_names, write_per_group, write_references
+from ..rename import DEFAULT_PATTERN, apply_renames, plan_renames, undo_renames
+from ..watch import add_new_articles, analyse_new, gone_articles, new_pdfs, remove_articles
 from ..search import NOTE_PAGE, SearchIndex, highlight_terms, parse as parse_search
 from ..semantic import unavailable_reason as semantic_unavailable_reason
 from ..store import LocalStore, parse_tags
@@ -56,6 +58,7 @@ from .timeline_view import TimelineWindow
 from .updates import UpdateController
 from .models import ArticleFilterModel, ArticleTableModel
 from .preview import PreviewPanel
+from .rename_dialog import RenameDialog
 from .search_panel import SearchResultsPanel
 
 
@@ -65,7 +68,20 @@ def _count_text(c: Cluster) -> str:
 
 
 # --------------------------------------------------------------------- análise em 2.º plano
-class AnalysisWorker(QObject):
+class Cancelled(Exception):
+    """A janela foi fechada a meio de um trabalho em 2.º plano."""
+
+
+class CancellableWorker(QObject):
+    cancelled = False
+
+    def _report(self, done: int, total: int, message: str) -> None:
+        if self.cancelled:
+            raise Cancelled
+        self.progress.emit(done, total, message)
+
+
+class AnalysisWorker(CancellableWorker):
     progress = Signal(int, int, str)
     finished = Signal(list, list)
     failed = Signal(str)
@@ -80,14 +96,36 @@ class AnalysisWorker(QObject):
         try:
             articles, clusters = analyse_folder(
                 self.folder, online=self.online, n_clusters=self.n_clusters,
-                progress=lambda d, t, m: self.progress.emit(d, t, m),
+                progress=self._report,
                 store=self.store, ocr_language=self.ocr_language, method=self.method)
             self.finished.emit(articles, clusters)
+        except Cancelled:
+            pass
         except Exception as exc:
             self.failed.emit(str(exc))
 
 
-class CompleteWorker(QObject):
+class WatchWorker(CancellableWorker):
+    """Lê os PDFs que apareceram na pasta vigiada (0.16.0)."""
+    progress = Signal(int, int, str)
+    finished = Signal(list)
+
+    def __init__(self, paths: list[Path], store: LocalStore, online: bool, ocr_language: str | None):
+        super().__init__()
+        self.paths, self.store, self.online, self.ocr_language = paths, store, online, ocr_language
+
+    def run(self) -> None:
+        try:
+            articles = analyse_new(self.paths, self.store, online=self.online, ocr_language=self.ocr_language,
+                                   progress=self._report)
+        except Cancelled:
+            return
+        except Exception:
+            articles = []
+        self.finished.emit(articles)
+
+
+class CompleteWorker(CancellableWorker):
     """Completa no CrossRef os metadados em falta de todos os artigos (em 2.º plano)."""
 
     progress = Signal(int, int, str)
@@ -100,7 +138,9 @@ class CompleteWorker(QObject):
     def run(self) -> None:
         try:
             report = complete_references(self.articles, self.client or default_client(), self.store,
-                                         progress=lambda d, t, m: self.progress.emit(d, t, m))
+                                         progress=self._report)
+        except Cancelled:
+            return
         except Exception:
             report = CompletionReport(offline=True)
         self.finished.emit(report)
@@ -126,7 +166,8 @@ class ThemePanel(QWidget):
         terms.setWordWrap(True)
         self.detach_btn = QPushButton(tr("Abrir em janela própria"))
         self.detach_btn.clicked.connect(lambda: self.detach_requested.emit(self))
-        group_btn = QPushButton(tr("Exportar grupo (RIS)"))
+        group_btn = QPushButton(tr("Exportar grupo…"))
+        group_btn.setToolTip(tr("Exportar as referências do grupo em RIS, BibTeX ou CSL-JSON"))
         group_btn.clicked.connect(
             lambda: self.export_requested.emit(cluster.all_articles, cluster.label.replace(" · ", "_")))
         rename_btn = QPushButton(tr("Renomear…"))
@@ -184,6 +225,13 @@ class ThemePanel(QWidget):
             return
         self.export_requested.emit(arts, tr("selecao"))
 
+    def refresh(self) -> None:
+        """Volta a ler os artigos do grupo (artigos novos, ficheiros renomeados ou apagados)."""
+        self.model.beginResetModel()
+        self.model.articles = self.cluster.all_articles
+        self.model.secondary = {id(a) for a in self.cluster.secondary}
+        self.model.endResetModel()
+
     def selected_articles(self) -> list[Article]:
         rows = self.table.selectionModel().selectedRows()
         return [self.proxy.data(r, ArticleTableModel.ArticleRole) for r in rows]
@@ -229,6 +277,15 @@ class MainWindow(QMainWindow):
         self.panels: list[ThemePanel] = []
         self.windows: dict[ThemePanel, ThemeWindow] = {}
         self.thread: QThread | None = None
+        # Vigiar a pasta (0.16.0): PDFs novos são lidos e postos no grupo mais próximo.
+        self.fs_watcher = QFileSystemWatcher(self)
+        self.fs_watcher.directoryChanged.connect(lambda *_: self.watch_timer.start())
+        self.watch_timer = QTimer(self, singleShot=True, interval=2500, timeout=self.check_folder)
+        self.watch_thread: QThread | None = None
+        self.worker: CancellableWorker | None = None
+        self.watch_worker: CancellableWorker | None = None
+        self._pending_sizes: dict[Path, int] = {}
+        self.last_placements: list = []
 
         self._build_toolbar()
         self._build_body()
@@ -247,8 +304,16 @@ class MainWindow(QMainWindow):
 
         self.open_act = QAction(tr("📂  Abrir pasta…"), self, shortcut=QKeySequence.Open, triggered=self.choose_folder)
         self.reload_act = QAction(tr("⟳  Reanalisar"), self, shortcut=QKeySequence.Refresh, triggered=self.start_analysis)
-        self.export_all_act = QAction(tr("RIS: tudo num só ficheiro…"), self, triggered=self.export_all)
-        self.export_groups_act = QAction(tr("RIS: um ficheiro por grupo…"), self, triggered=self.export_per_group)
+        self.export_all_act = QAction(tr("Tudo num só ficheiro (RIS, BibTeX ou CSL-JSON)…"), self,
+                                      triggered=self.export_all)
+        self.export_all_act.setToolTip(tr("RIS para o EndNote, BibTeX para LaTeX/JabRef, CSL-JSON para o Zotero,\n"
+                                          "o Mendeley e o Pandoc: escolha o tipo de ficheiro ao gravar."))
+        self.export_groups_act = QAction(tr("RIS: um ficheiro por grupo…"), self,
+                                         triggered=lambda: self.export_per_group(fmt="ris"))
+        self.export_groups_bib_act = QAction(tr("BibTeX: um ficheiro por grupo…"), self,
+                                             triggered=lambda: self.export_per_group(fmt="bibtex"))
+        self.export_groups_csl_act = QAction(tr("CSL-JSON: um ficheiro por grupo…"), self,
+                                             triggered=lambda: self.export_per_group(fmt="csljson"))
         self.export_md_act = QAction(tr("Markdown (.md): todos os artigos, uma pasta por grupo…"), self,
                                      triggered=lambda: self.export_markdown_per_group())
         self.complete_act = QAction(tr("Completar referências no CrossRef (pelo DOI)"), self,
@@ -261,6 +326,8 @@ class MainWindow(QMainWindow):
         export_menu.addSeparator()
         export_menu.addAction(self.export_all_act)
         export_menu.addAction(self.export_groups_act)
+        export_menu.addAction(self.export_groups_bib_act)
+        export_menu.addAction(self.export_groups_csl_act)
         export_menu.addSeparator()
         export_menu.addAction(self.export_md_act)
         self.export_btn = QToolButton()
@@ -289,6 +356,31 @@ class MainWindow(QMainWindow):
         self.timeline_act.setToolTip(tr("Artigos por ano de publicação e evolução dos temas ao longo do tempo"))
         tb.addAction(self.timeline_act)
         self.timeline_window: TimelineWindow | None = None
+        self.rename_act = QAction(tr("Renomear PDFs (Autor_Ano_Título)…"), self, triggered=lambda: self.rename_pdfs())
+        self.rename_act.setToolTip(tr("Dá a cada PDF um nome a partir dos metadados, com um padrão à escolha,\n"
+                                      "depois de mostrar os nomes novos para confirmar."))
+        self.undo_rename_act = QAction(tr("Desfazer a última renomeação"), self,
+                                       triggered=lambda: self.undo_last_rename())
+        self.watch_act = QAction(tr("Vigiar a pasta: pôr os PDFs novos no grupo certo"), self, checkable=True)
+        self.watch_act.setToolTip(tr("Os PDFs que forem copiados para a pasta são lidos e postos no grupo\n"
+                                     "mais parecido, sem refazer a análise. Os que forem apagados saem da lista."))
+        self.watch_act.setChecked(self.settings.value("watch_folder", True, type=bool))
+        self.watch_act.toggled.connect(self.set_watching)
+        folder_menu = QMenu(self)
+        folder_menu.setToolTipsVisible(True)
+        folder_menu.addAction(self.rename_act)
+        folder_menu.addAction(self.undo_rename_act)
+        folder_menu.addSeparator()
+        folder_menu.addAction(self.watch_act)
+        folder_menu.aboutToShow.connect(
+            lambda: self.undo_rename_act.setEnabled(bool(self.store.last_rename_batch()) and self.thread is None))
+        self.folder_btn = QToolButton()
+        self.folder_btn.setText(tr("🗂  Pasta"))
+        self.folder_btn.setToolTip(tr("Renomear os PDFs e vigiar a pasta"))
+        self.folder_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.folder_btn.setPopupMode(QToolButton.InstantPopup)
+        self.folder_btn.setMenu(folder_menu)
+        tb.addWidget(self.folder_btn)
 
         # 2.ª linha: opções da análise.
         self.addToolBarBreak()
@@ -621,14 +713,24 @@ class MainWindow(QMainWindow):
             self.start_analysis()
 
     def _on_failed(self, message: str) -> None:
+        # Os botões tinham ficado desligados: sem isto era preciso reabrir a aplicação para tentar de novo.
+        self._set_actions_enabled(bool(self.articles))
+        self.reload_act.setEnabled(True)
         QMessageBox.critical(self, tr(APP_NAME), tr("A análise falhou:\n{message}", message=message))
 
     def _on_finished(self, articles: list, clusters: list) -> None:
         self.articles, self.clusters = articles, clusters
+        self._pending_sizes.clear()
+        self.set_watching(self.watch_act.isChecked())
         for win in list(self.windows.values()):
             win.close()
+            win.deleteLater()
         self.windows.clear()
+        # O QTabWidget só retira os separadores: sem os apagar, cada análise guardava em memória a anterior.
+        old_tabs = [self.tabs.widget(i) for i in range(self.tabs.count())]
         self.tabs.clear()
+        for w in old_tabs:
+            w.deleteLater()
         self.results_panel = None
         self.search_index = SearchIndex(articles)
         self.groups.clear()
@@ -639,6 +741,11 @@ class MainWindow(QMainWindow):
                 self.graph_window.close()
             if self.timeline_window is not None:
                 self.timeline_window.close()
+            self.duplicate_groups = []
+            self._update_duplicates_button()
+            self._refresh_tag_list()
+            self._set_actions_enabled(False)
+            self.reload_act.setEnabled(True)  # para tentar de novo depois de lá pôr os PDFs
             self.statusBar().showMessage(tr("Não foram encontrados PDFs nesta pasta."))
             self._show_welcome()
             return
@@ -916,6 +1023,7 @@ class MainWindow(QMainWindow):
             return None
         dlg = DuplicatesDialog(self.duplicate_groups, self.folder, self)
         dlg.article_requested.connect(self.select_article)
+        dlg.about_to_move.connect(lambda: self.preview.set_article(None))
         dlg.files_moved.connect(self._on_duplicates_moved)
         if modal:
             dlg.exec()
@@ -981,39 +1089,54 @@ class MainWindow(QMainWindow):
     def export_all(self) -> None:
         self._export(self.articles, tr("artigos"))
 
-    def export_per_group(self, folder: Path | None = None) -> list:
-        """Um ficheiro RIS por grupo. Com ``folder`` dado não mostra diálogos (uso programático)."""
+    def export_per_group(self, folder: Path | None = None, fmt: str = "ris") -> list:
+        """Um ficheiro por grupo (RIS, BibTeX ou CSL-JSON). Com ``folder`` dado não mostra diálogos."""
         if not self.clusters:
             return []
+        name = FORMATS[fmt][1]
         interactive = folder is None
         if interactive:
             start = self.settings.value("ris_folder", str(self.folder or Path.home()))
-            chosen = QFileDialog.getExistingDirectory(self, tr("Pasta para os ficheiros RIS (um por grupo)"), start)
+            chosen = QFileDialog.getExistingDirectory(
+                self, tr("Pasta para os ficheiros {format} (um por grupo)", format=name), start)
             if not chosen:
                 return []
             folder = Path(chosen)
             self.settings.setValue("ris_folder", str(folder))
-            existing = sorted({f"{safe_filename(c.label)}.ris" for c in self.clusters
-                               if (folder / f"{safe_filename(c.label)}.ris").exists()})
+            existing = sorted(f for _c, f in per_group_names(self.clusters, fmt) if (folder / f).exists())
             if existing and QMessageBox.question(
                     self, tr(APP_NAME),
-                    tr("{n} ficheiro(s) RIS com o mesmo nome já existem nesta pasta e serão substituídos:\n{files}"
-                       "\n\nContinuar?", n=len(existing), files="\n".join(existing[:8]))) != QMessageBox.Yes:
+                    tr("{n} ficheiro(s) {format} com o mesmo nome já existem nesta pasta e serão substituídos:\n"
+                       "{files}\n\nContinuar?", n=len(existing), format=name, files="\n".join(existing[:8]))
+            ) != QMessageBox.Yes:
                 return []
         try:
-            written = write_ris_per_group(self.clusters, folder)
+            written = write_per_group(self.clusters, folder, fmt)
         except OSError as exc:
             if interactive:
                 QMessageBox.critical(self, tr(APP_NAME), tr("Não foi possível escrever os ficheiros:\n{error}", error=exc))
             return []
         if interactive:
             lines = "\n".join(f"• {p.name}  ({n})" for p, n in written)
-            QMessageBox.information(
-                self, tr(APP_NAME),
-                tr("{n} ficheiros RIS criados em:\n{folder}\n\n{lines}\n\nCada referência leva o nome do grupo "
-                   "no campo «Label» do EndNote. Pode importar cada ficheiro para um grupo do EndNote (File › "
-                   "Import › File…, com «Reference Manager (RIS)»).", n=len(written), folder=folder, lines=lines))
+            msg = tr("{n} ficheiros {format} criados em:\n{folder}\n\n{lines}", n=len(written), format=name,
+                     folder=folder, lines=lines)
+            QMessageBox.information(self, tr(APP_NAME), msg + "\n\n" + self._import_hint(fmt, per_group=True))
         return written
+
+    @staticmethod
+    def _import_hint(fmt: str, per_group: bool = False) -> str:
+        if fmt == "bibtex":
+            return tr("Em LaTeX: \\bibliography ou \\addbibresource (BibLaTeX). No Zotero: "
+                      "Ficheiro › Importar…; no JabRef: Ficheiro › Abrir. O grupo vai no campo «groups» e a nota "
+                      "pessoal em «annote».")
+        if fmt == "csljson":
+            return tr("No Zotero: Ficheiro › Importar…; no Pandoc/Quarto: --bibliography=ficheiro.json. "
+                      "As etiquetas vão em «keyword» e a nota pessoal em «note».")
+        if per_group:
+            return tr("Cada referência leva o nome do grupo no campo «Label» do EndNote. Pode importar cada "
+                      "ficheiro para um grupo do EndNote (File › Import › File…, com «Reference Manager (RIS)»).")
+        return tr("No EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» "
+                  "e codificação UTF-8.")
 
     # ------------------------------------------------------------ Markdown
     def _progress_dialog(self, title: str):
@@ -1092,39 +1215,252 @@ class MainWindow(QMainWindow):
         if box.clickedButton() is open_btn:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
-    def _export(self, articles: list[Article], suggested: str) -> None:
+    def _export(self, articles: list[Article], suggested: str, target: Path | None = None) -> int:
+        """Exporta referências em RIS, BibTeX ou CSL-JSON (pelo tipo escolhido ou pela extensão de ``target``).
+
+        Com ``target`` dado não mostra diálogos (uso programático). Devolve o n.º de registos."""
         if not articles:
-            return
-        safe = "".join(ch for ch in suggested if ch.isalnum() or ch in " _-").strip() or tr("artigos")
-        start = str((self.folder or Path.home()) / f"{safe}.ris")
-        target, _ = QFileDialog.getSaveFileName(self, tr("Exportar RIS"), start, "RIS (*.ris)")
-        if not target:
-            return
-        n = write_ris(articles, Path(target), group_of=self.group_of)
+            return 0
+        interactive = target is None
+        if interactive:
+            safe = "".join(ch for ch in suggested if ch.isalnum() or ch in " _-").strip() or tr("artigos")
+            last = self.settings.value("export_format", "ris")
+            last = last if last in FORMATS else "ris"
+            filters = [file_filter(f) for f in FORMATS]
+            start = str((self.folder or Path.home()) / f"{safe}{FORMATS[last][0]}")
+            chosen, selected = QFileDialog.getSaveFileName(self, tr("Exportar referências"), start,
+                                                           ";;".join(filters), file_filter(last))
+            if not chosen:
+                return 0
+            target = Path(chosen)
+            fmt = next((f for f in FORMATS if file_filter(f) == selected), last)
+            if format_from_path(target, ""):
+                fmt = format_from_path(target)  # a extensão escrita pelo utilizador manda
+            else:
+                # O diálogo do Windows nem sempre acrescenta a extensão do tipo escolhido.
+                target = target.with_name(target.name + FORMATS[fmt][0])
+                # O diálogo só confirmou o nome sem extensão.
+                if target.exists() and QMessageBox.question(
+                        self, tr(APP_NAME), tr("«{name}» já existe. Substituir?", name=target.name)
+                ) != QMessageBox.Yes:
+                    return 0
+            self.settings.setValue("export_format", fmt)
+        else:
+            fmt = format_from_path(target)
+        try:
+            n = write_references(articles, target, fmt, group_of=self.group_of)
+        except OSError as exc:
+            if interactive:
+                QMessageBox.critical(self, tr(APP_NAME), tr("Não foi possível escrever o ficheiro:\n{error}", error=exc))
+            return 0
+        if not interactive:
+            return n
         skipped = sum(1 for a in articles if not a.error) - n
         unchecked = sum(1 for a in articles if a.metadata.source == "heurística" and not a.error)
         msg = tr("{n} referências exportadas para:\n{target}", n=n, target=target)
         if unchecked:
             msg += tr("\n\n{n} têm metadados estimados a partir do PDF (sem DOI/CrossRef). "
-                      "Convém revê-las no EndNote, ou usar antes «Exportar › Completar referências "
-                      "no CrossRef».", n=unchecked)
+                      "Convém revê-las no gestor de referências, ou usar antes «Exportar › Completar "
+                      "referências no CrossRef».", n=unchecked)
         if skipped:
             msg += plural(skipped, "\n\n{n} cópia repetida não foi exportada (ver «Duplicados»).",
                           "\n\n{n} cópias repetidas não foram exportadas (ver «Duplicados»).")
-        msg += tr("\n\nNo EndNote: Ficheiro › Importar › Ficheiro, com a opção «Reference Manager (RIS)» "
-                  "e codificação UTF-8.")
-        QMessageBox.information(self, tr(APP_NAME), msg)
+        QMessageBox.information(self, tr(APP_NAME), msg + "\n\n" + self._import_hint(fmt))
+        return n
 
     def _set_actions_enabled(self, on: bool) -> None:
-        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_md_act, self.graph_act,
+        self.rename_act.setEnabled(on)
+        for act in (self.reload_act, self.export_all_act, self.export_groups_act, self.export_groups_bib_act,
+                    self.export_groups_csl_act, self.export_md_act, self.graph_act,
                     self.timeline_act,
                     self.complete_act):
             act.setEnabled(on)
         self.export_btn.setEnabled(on)
 
+    # ------------------------------------------------------------ renomear PDFs (0.16.0)
+    def rename_pdfs(self, pattern: str | None = None, ascii_only: bool | None = None,
+                    articles: list[Article] | None = None):
+        """Renomeia os PDFs pelo padrão. Sem ``pattern`` mostra a janela de pré-visualização e confirmação."""
+        articles = [a for a in (articles if articles is not None else self.articles) if not a.error]
+        if not articles or self.thread is not None:
+            return None
+        interactive = pattern is None
+        if interactive:
+            dlg = RenameDialog(articles, self.settings.value("rename_pattern", DEFAULT_PATTERN),
+                               self.settings.value("rename_ascii", False, type=bool), self)
+            if dlg.exec() != RenameDialog.Accepted:
+                return None
+            self.settings.setValue("rename_pattern", dlg.pattern_text)
+            self.settings.setValue("rename_ascii", dlg.ascii_cb.isChecked())
+            plans = dlg.selected_plans()
+        else:
+            plans = [p for p in plan_renames(articles, pattern, bool(ascii_only)) if p.changes]
+        if not plans:
+            return None
+        current = self.preview.article
+        self.preview.set_article(None)  # o PDF aberto na pré-visualização não pode ser renomeado no Windows
+        self._pause_watching()
+        result = apply_renames(plans, self.store)
+        self._after_files_changed()
+        self.preview.set_article(current)
+        msg = plural(len(result.renamed), "{n} PDF renomeado.", "{n} PDFs renomeados.")
+        if result.failed:
+            msg += plural(len(result.failed), " {n} não foi possível renomear (aberto noutro programa?).",
+                          " {n} não foi possível renomear (abertos noutro programa?).")
+        self.statusBar().showMessage(msg)
+        if interactive and result.failed:
+            details = "\n".join(f"• {a.path.name}: {err}" for a, err in result.failed[:10])
+            QMessageBox.warning(self, tr(APP_NAME), msg + "\n\n" + details)
+        return result
+
+    def undo_last_rename(self):
+        if self.thread is not None or not self.store.last_rename_batch():
+            return None
+        current = self.preview.article
+        self.preview.set_article(None)
+        self._pause_watching()
+        result = undo_renames(self.store, self.articles)
+        self._after_files_changed()
+        self.preview.set_article(current)
+        msg = plural(len(result.renamed), "{n} PDF voltou ao nome anterior.", "{n} PDFs voltaram ao nome anterior.")
+        if result.failed:
+            msg += plural(len(result.failed), " {n} já não estava onde ficou.", " {n} já não estavam onde ficaram.")
+        self.statusBar().showMessage(msg)
+        return result
+
+    def _after_files_changed(self, structure_changed: bool = False) -> None:
+        """Atualiza a janela depois de renomear, juntar ou retirar PDFs, sem refazer a análise."""
+        if structure_changed:
+            current = self.preview.article
+            self._on_finished(self.articles, self.clusters)
+            if current is not None and current in self.articles:
+                self.select_article(current)
+            return
+        for row, panel in enumerate(self.panels):
+            panel.refresh()
+            index = self.tabs.indexOf(panel)
+            if index >= 0:
+                self.tabs.setTabText(index, self._tab_text(panel))
+            elif panel in self.windows:
+                self.windows[panel].update_title()
+            self._refresh_group_item(row)
+        self.search_index = SearchIndex(self.articles)
+        self.duplicate_groups = find_duplicates(self.articles)
+        self._update_duplicates_button()
+        self._refresh_tag_list()
+        if self.graph_window is not None:
+            self.graph_window.set_data(self.articles, self.clusters, self.folder)
+        if self.timeline_window is not None:
+            self.timeline_window.set_data(self.articles, self.clusters, self.folder)
+        self.set_watching(self.watch_act.isChecked())
+
+    # ------------------------------------------------------------ vigiar a pasta (0.16.0)
+    def set_watching(self, on: bool) -> None:
+        self.settings.setValue("watch_folder", bool(on))
+        dirs = self.fs_watcher.directories()
+        if dirs:
+            self.fs_watcher.removePaths(dirs)
+        if not on or self.folder is None or not self.folder.is_dir():
+            self.watch_timer.stop()
+            return
+        from ..duplicates import DUPLICATES_FOLDER
+        folders = [self.folder] + [p for p in self.folder.rglob("*") if p.is_dir()
+                                   and DUPLICATES_FOLDER.lower() not in (x.lower() for x in p.relative_to(self.folder).parts)]
+        self.fs_watcher.addPaths([str(p) for p in folders[:500]])
+
+    def _pause_watching(self) -> None:
+        # As mudanças feitas pela própria app não contam como PDFs novos.
+        self.watch_timer.stop()
+        dirs = self.fs_watcher.directories()
+        if dirs:
+            self.fs_watcher.removePaths(dirs)
+
+    def check_folder(self) -> bool:
+        """Procura PDFs novos ou apagados na pasta. Devolve True se começou a ler PDFs novos."""
+        if self.folder is None or not self.watch_act.isChecked():
+            return False
+        if self.thread is not None or self.watch_thread is not None:
+            self.watch_timer.start()  # há uma análise a correr: tenta mais tarde
+            return False
+        if not self.folder.is_dir():
+            # Pasta de rede ou pen desligada: os PDFs não foram apagados, a lista fica como está.
+            self.statusBar().showMessage(tr("A pasta {folder} não está acessível. A lista de artigos mantém-se.",
+                                            folder=self.folder))
+            return False
+        self.set_watching(True)  # subpastas novas também passam a ser vigiadas
+        gone = gone_articles(self.articles)
+        if gone:
+            emptied = remove_articles(gone, self.articles, self.clusters)
+            if self.preview.article in gone:
+                self.preview.set_article(None)
+            self._after_files_changed(structure_changed=bool(emptied))
+            self.statusBar().showMessage(plural(len(gone), "{n} PDF saiu da pasta e da lista.",
+                                                "{n} PDFs saíram da pasta e da lista."))
+        paths = new_pdfs(self.folder, {a.path for a in self.articles})
+        ready = []
+        for p in paths:
+            try:
+                size = p.stat().st_size
+            except OSError:
+                continue
+            # Um PDF ainda a ser copiado ou descarregado muda de tamanho: espera que acabe.
+            if size > 0 and self._pending_sizes.get(p) == size:
+                ready.append(p)
+            else:
+                self._pending_sizes[p] = size
+        if len(ready) < len(paths):
+            self.watch_timer.start()
+        if not ready:
+            return False
+        for p in ready:
+            self._pending_sizes.pop(p, None)
+        self.statusBar().showMessage(plural(len(ready), "A ler {n} PDF novo…", "A ler {n} PDFs novos…"))
+        ocr_language = self.ocr_lang.currentData() if self.ocr_cb.isChecked() and self.ocr_cb.isEnabled() else None
+        self.watch_thread = QThread(self)
+        self.watch_worker = WatchWorker(ready, self.store, self.online_cb.isChecked(), ocr_language)
+        self.watch_worker.moveToThread(self.watch_thread)
+        self.watch_thread.started.connect(self.watch_worker.run)
+        self.watch_worker.finished.connect(self._on_new_articles)
+        self.watch_worker.finished.connect(self.watch_thread.quit)
+        self.watch_thread.finished.connect(self._on_watch_thread_done)
+        self.watch_thread.start()
+        return True
+
+    def _on_watch_thread_done(self) -> None:
+        self.watch_thread.deleteLater()
+        self.watch_thread = None
+
+    def _on_new_articles(self, new: list) -> None:
+        known = {a.path.resolve() for a in self.articles}
+        # A pasta pode ter mudado enquanto os PDFs eram lidos: os da pasta anterior não entram nesta.
+        new = [a for a in new if a.path.resolve() not in known and a.path.exists()
+               and self.folder is not None and a.path.is_relative_to(self.folder)]
+        if not new:
+            return
+        n_clusters = len(self.clusters)
+        placements = add_new_articles(new, self.articles, self.clusters)
+        self.last_placements = placements
+        self._after_files_changed(structure_changed=len(self.clusters) != n_clusters)
+        if len(placements) == 1:
+            p = placements[0]
+            msg = tr("PDF novo: «{name}» foi para o grupo «{group}».", name=p.article.display_title,
+                     group=p.cluster.label)
+        else:
+            groups = sorted({p.cluster.label for p in placements})
+            msg = plural(len(placements), "{n} PDF novo foi posto em: {groups}.",
+                         "{n} PDFs novos foram postos em: {groups}.", groups="; ".join(groups))
+        self.statusBar().showMessage(msg, 15000)
+
     def closeEvent(self, event):
-        if self.thread is not None:
-            self.thread.quit()
-            self.thread.wait(3000)
+        self.preview.set_article(None)  # guarda a nota ou as etiquetas acabadas de escrever
+        self._pause_watching()
+        self.hide()
+        running = [(th, w) for th, w in ((self.thread, self.worker), (self.watch_thread, self.watch_worker))
+                   if th is not None]
+        for _th, worker in running:
+            worker.cancelled = True
+        for th, _worker in running:
+            th.quit()
+            th.wait(30000)  # acaba o artigo em curso (OCR ou CrossRef); fechar antes disso fazia a app falhar
         super().closeEvent(event)
 

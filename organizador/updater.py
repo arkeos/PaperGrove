@@ -139,7 +139,7 @@ def download(info: UpdateInfo, folder: Path, progress: Callable[[int, int], bool
                     done += len(chunk)
                     if progress and progress(done, total) is False:
                         raise UpdateError("cancelled")
-    except requests.RequestException as exc:
+    except (requests.RequestException, OSError) as exc:  # sem rede, disco cheio…
         partial.unlink(missing_ok=True)
         raise UpdateError(str(exc)) from exc
     except UpdateError:

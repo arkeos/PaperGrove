@@ -43,6 +43,7 @@ def show_in_folder(path: Path) -> None:
 
 class DuplicatesDialog(QDialog):
     article_requested = Signal(object)  # Article: mostrar na janela principal
+    about_to_move = Signal()  # fechar o PDF aberto na pré-visualização (o Windows não o deixava mover)
     files_moved = Signal(list)  # [(origem, destino)]: a pasta tem de ser reanalisada
 
     def __init__(self, groups: list[list[Article]], root: Path | None = None, parent=None):
@@ -153,6 +154,7 @@ class DuplicatesDialog(QDialog):
             return []
         if confirm and QMessageBox.question(self, tr(APP_NAME), question) != QMessageBox.Yes:
             return []
+        self.about_to_move.emit()
         moved = move_to_duplicates(articles, self.root)
         if confirm and len(moved) < len(articles):
             QMessageBox.warning(self, tr(APP_NAME), tr("Não foi possível mover {n} ficheiros (estão abertos noutro "

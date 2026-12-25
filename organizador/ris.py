@@ -8,11 +8,12 @@ from typing import Callable, Iterable
 
 from .duplicates import skip_extra_copies
 from .models import Article, Cluster, Metadata
+from .textutil import clean_text
 
 
 def _clean(value: str) -> str:
     # RIS é um formato de uma linha por campo.
-    return re.sub(r"\s+", " ", value or "").strip()
+    return re.sub(r"\s+", " ", clean_text(value)).strip()
 
 
 def _split_pages(pages: str) -> tuple[str, str]:
@@ -31,7 +32,7 @@ def metadata_to_ris(meta: Metadata, file_path: Path | None = None, group: str = 
         lines.append(("A2", editor))
     if meta.year:
         lines.append(("PY", meta.year))
-    if meta.date:
+    if meta.date and (not meta.year or meta.date.startswith(meta.year)):  # um ano corrigido à mão manda
         lines.append(("DA", meta.date))
     if meta.journal:
         lines.append(("T2", meta.journal))
