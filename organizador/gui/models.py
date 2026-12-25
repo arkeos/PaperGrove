@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt
 
 from ..duplicates import reason_text
 from ..i18n import tr
 from ..models import Article
+from ..search import fold
 
 COLUMNS = ["Título", "Autores", "Ano", "Revista", "Metadados"]
+
+
+_fold = lru_cache(maxsize=20000)(fold)  # o filtro volta a ler os mesmos textos a cada letra escrita
 
 
 def _authors_short(article: Article) -> str:
@@ -86,7 +92,7 @@ class ArticleTableModel(QAbstractTableModel):
         if role == Qt.UserRole:  # texto pesquisável pelo filtro
             return " ".join([art.display_title, " ".join(m.authors), m.journal, m.year, " ".join(m.keywords),
                              " ".join(art.top_terms), art.path.name, art.note,
-                             " ".join("#" + t for t in art.tags)]).lower()
+                             " ".join("#" + t for t in art.tags)])
         return None
 
     def refresh(self, article: Article) -> None:
@@ -102,17 +108,18 @@ class ArticleFilterModel(QSortFilterProxyModel):
         self.setSortCaseSensitivity(Qt.CaseInsensitive)
 
     def set_needle(self, text: str) -> None:
+        needle = fold(text).strip()  # sem acentos, como na pesquisa no texto
         if hasattr(self, "beginFilterChange"):  # Qt >= 6.10
             self.beginFilterChange()
-            self._needle = text.lower().strip()
+            self._needle = needle
             self.endFilterChange()
         else:
-            self._needle = text.lower().strip()
+            self._needle = needle
             self.invalidateFilter()
 
     def filterAcceptsRow(self, row, parent):
         if not self._needle:
             return True
         idx = self.sourceModel().index(row, 0, parent)
-        haystack = self.sourceModel().data(idx, Qt.UserRole) or ""
+        haystack = _fold(self.sourceModel().data(idx, Qt.UserRole) or "")
         return all(word in haystack for word in self._needle.split())

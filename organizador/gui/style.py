@@ -10,17 +10,21 @@ QToolBar {{ background: #ffffff; border: none; border-bottom: 1px solid #e1e4ea;
 QToolBar QLabel, QToolBar QCheckBox, QToolBar QWidget#spacer {{ background: transparent; }}
 QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid #9aa2b1; border-radius: 3px; background: #ffffff; }}
 QCheckBox::indicator:checked {{ background: {ACCENT}; border-color: {ACCENT}; }}
-QToolBar QToolButton {{ padding: 6px 10px; border-radius: 6px; }}
+QToolBar QToolButton {{ padding: 5px 9px; border: 1px solid transparent; border-radius: 6px; }}
+QToolBar QToolButton:focus {{ border-color: {ACCENT}; }}
 QToolBar QToolButton:hover {{ background: #eef2fb; }}
 QToolBar QToolButton:disabled {{ color: #9aa2b1; }}
 QLineEdit, QPlainTextEdit {{ background: #ffffff; border: 1px solid #d5d9e2; border-radius: 6px; padding: 5px 7px; }}
 QLineEdit:focus, QPlainTextEdit:focus {{ border-color: {ACCENT}; }}
 QPushButton {{ background: #ffffff; border: 1px solid #d5d9e2; border-radius: 6px; padding: 6px 12px; }}
-QPushButton:hover {{ border-color: {ACCENT}; }}
+QPushButton:hover, QPushButton:focus {{ border-color: {ACCENT}; }}
 QPushButton:disabled {{ color: #9aa2b1; }}
-QPushButton#primary {{ background: {ACCENT}; color: white; border: none; font-weight: 600; padding: 8px 16px; }}
+QComboBox:disabled, QSpinBox:disabled, QCheckBox:disabled, QLineEdit:disabled {{ color: #9aa2b1; }}
+QCheckBox::indicator:checked:disabled {{ background: #a9b8dc; border-color: #a9b8dc; }}
+QPushButton#primary {{ background: {ACCENT}; color: white; border: 1px solid {ACCENT}; font-weight: 600; padding: 7px 15px; }}
+QPushButton#primary:focus {{ border: 2px solid #13306e; padding: 6px 14px; }}
 QPushButton#primary:hover {{ background: #1c47a6; }}
-QPushButton#primary:disabled {{ background: #a9b8dc; }}
+QPushButton#primary:disabled {{ background: #a9b8dc; border-color: #a9b8dc; }}
 QListWidget#groups {{ background: #ffffff; border: none; border-right: 1px solid #e1e4ea; padding: 6px; }}
 QListWidget#groups::item {{ padding: 10px; border-radius: 8px; margin: 2px 0; }}
 QListWidget#groups::item:selected {{ background: #e5ecfb; color: #13306e; }}

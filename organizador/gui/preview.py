@@ -56,6 +56,8 @@ class PreviewPanel(QWidget):
     markdown_requested = Signal(object)  # Article
     note_changed = Signal(object)  # Article
     tags_changed = Signal(object)  # Article
+    edits_autosaved = Signal(object)  # Article: correções guardadas ao mudar de artigo
+    edits_not_stored = Signal(object)  # Article: aplicadas, mas não escritas em disco
     _lookup_done = Signal(object, object, bool)  # Article, Metadata | None, sem rede
 
     # Campos que não aparecem no formulário mas entram no RIS (completados pelo CrossRef).
@@ -122,6 +124,9 @@ class PreviewPanel(QWidget):
         self.lookup_lbl.setWordWrap(True)
         self._lookup_done.connect(self.apply_lookup)
         self._pending_online: tuple[Article, Metadata, bool] | None = None
+        self._pending_fields = False  # a resposta do CrossRef traz algo por guardar
+        self._form_values: dict[str, str] = {}  # o que o formulário tinha ao abrir (deteta correções)
+        self._loading_form = False
         self._client = None
         self.f_keywords = QLineEdit()
         self.f_keywords.setPlaceholderText(tr("separadas por ;"))
@@ -132,7 +137,13 @@ class PreviewPanel(QWidget):
         self.terms_lbl = QLabel()
         self.terms_lbl.setWordWrap(True)
         self.terms_lbl.setObjectName("hint")
+        # Alturas limitadas: num portátil o formulário cabe quase todo sem deslizar.
+        self.f_authors.setMinimumHeight(64)
+        self.f_authors.setMaximumHeight(96)
+        self.f_abstract.setMinimumHeight(90)
+        self.f_doi.setMinimumWidth(110)
         form = QFormLayout()
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         form.addRow(tr("Título"), self.f_title)
         form.addRow(tr("Autores"), self.f_authors)
         form.addRow(tr("Ano"), self.f_year)
@@ -154,11 +165,13 @@ class PreviewPanel(QWidget):
         form.addRow(tr("Termos"), self.terms_lbl)
         self.save_btn = QPushButton(tr("Guardar correções"))
         self.save_btn.setToolTip(tr("As correções ficam guardadas neste computador e são\n"
-                                    "reaplicadas sempre que o PDF voltar a ser analisado."))
-        self.save_btn.clicked.connect(self.save_metadata)
+                                    "reaplicadas sempre que o PDF voltar a ser analisado.\n"
+                                    "Também se guardam sozinhas ao mudar de artigo."))
+        self.save_btn.clicked.connect(lambda: self.save_metadata())
         self.reset_btn = QPushButton(tr("Repor"))
-        self.reset_btn.setToolTip(tr("Repor os metadados automáticos (do PDF/CrossRef),\n"
-                                     "apagando as correções manuais deste artigo."))
+        self.reset_btn.setToolTip(tr("Desfaz as alterações por guardar. Se não houver nenhuma, repõe os\n"
+                                     "metadados automáticos (do PDF/CrossRef) e apaga as correções\n"
+                                     "manuais deste artigo."))
         self.reset_btn.clicked.connect(lambda: self.reset_metadata())
         self.ris_btn = QPushButton(tr("Exportar referência…"))
         self.ris_btn.setObjectName("primary")
@@ -169,14 +182,28 @@ class PreviewPanel(QWidget):
         btns.addWidget(self.reset_btn)
         btns.addStretch()
         btns.addWidget(self.ris_btn)
+        self.meta_status = QLabel()
+        self.meta_status.setObjectName("hint")
+        self.meta_status.setWordWrap(True)
+        form_widget = QWidget()
+        form_layout = QVBoxLayout(form_widget)
+        form_layout.setContentsMargins(4, 4, 8, 4)
+        form_layout.addLayout(form)
+        self.meta_scroll = QScrollArea()
+        self.meta_scroll.setWidgetResizable(True)
+        self.meta_scroll.setWidget(form_widget)
+        # O painel nunca fica mais estreito do que o formulário: os campos deixavam de se ver à direita.
+        self.meta_scroll.setMinimumWidth(form_widget.minimumSizeHint().width()
+                                         + self.meta_scroll.verticalScrollBar().sizeHint().width())
+        # Os botões ficam fora da zona que desliza, sempre à vista.
         meta_widget = QWidget()
         meta_layout = QVBoxLayout(meta_widget)
-        meta_layout.addLayout(form)
+        meta_layout.setContentsMargins(0, 4, 0, 0)
+        meta_layout.addWidget(self.meta_scroll, 1)
+        meta_layout.addWidget(self.meta_status)
         meta_layout.addLayout(btns)
-        meta_scroll = QScrollArea()
-        meta_scroll.setWidgetResizable(True)
-        meta_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        meta_scroll.setWidget(meta_widget)
+        for w in self._form_widgets().values():
+            w.textChanged.connect(self._on_form_edited)
 
         page_widget = QWidget()
         pl = QVBoxLayout(page_widget)
@@ -220,7 +247,7 @@ class PreviewPanel(QWidget):
 
         self.tabs = QTabWidget()
         self.tabs.addTab(page_widget, tr("Pré-visualização"))
-        self.tabs.addTab(meta_scroll, tr("Metadados / RIS"))
+        self.tabs.addTab(meta_widget, tr("Metadados / RIS"))
         self.tabs.addTab(note_widget, tr("Notas"))
         self.tabs.setTabToolTip(2, tr("Notas pessoais e etiquetas deste artigo"))
 
@@ -246,7 +273,21 @@ class PreviewPanel(QWidget):
             self.page_no = max(0, min(self.doc.page_count - 1, page_no))
             self.render()
 
+    def flush(self) -> None:
+        """Guarda já o que está escrito e por guardar (antes de exportar, renomear ou reanalisar)."""
+        if self.article is None:
+            return
+        if self.has_edits():
+            self.save_metadata()
+        if self.note_timer.isActive():
+            self.note_timer.stop()
+            self.save_note()
+        if parse_tags(self.tags_edit.text()) != self.article.tags:
+            self.save_tags()
+
     def set_article(self, article: Article | None) -> None:
+        if self.article is not None and self.has_edits():
+            self.save_metadata(leaving=True)
         if self.note_timer.isActive():  # não perder o que acabou de ser escrito
             self.note_timer.stop()
             self.save_note()
@@ -259,6 +300,7 @@ class PreviewPanel(QWidget):
         self.article = article
         self.page_no = 0
         self._pending_online = None
+        self._pending_fields = False
         self.lookup_lbl.setText("")
         enabled = article is not None
         for w in (self.prev_btn, self.next_btn, self.zoom_in, self.zoom_out, self.open_btn, self.md_btn,
@@ -411,7 +453,41 @@ class PreviewPanel(QWidget):
         return ok
 
     # ------------------------------------------------------------ metadados
+    def _form_widgets(self) -> dict[str, QLineEdit | QPlainTextEdit]:
+        return {"title": self.f_title, "authors": self.f_authors, "year": self.f_year, "journal": self.f_journal,
+                "volume": self.f_volume, "issue": self.f_issue, "pages": self.f_pages, "doi": self.f_doi,
+                "keywords": self.f_keywords, "abstract": self.f_abstract}
+
+    def _read_form(self) -> dict[str, str]:
+        return {name: (w.toPlainText() if isinstance(w, QPlainTextEdit) else w.text()).strip()
+                for name, w in self._form_widgets().items()}
+
+    def has_edits(self) -> bool:
+        """Há correções no formulário por guardar?"""
+        return self.article is not None and (self._pending_fields or self._read_form() != self._form_values)
+
+    def _can_reset(self) -> bool:
+        a = self.article
+        return a is not None and (self.has_edits() or (a.metadata.source == "manual" and a.auto_metadata is not None))
+
+    def _on_form_edited(self) -> None:
+        if self._loading_form or self.article is None:
+            return
+        self.meta_status.setText(tr("Alterações por guardar: guardam-se sozinhas ao mudar de artigo.")
+                                 if self.has_edits() else "")
+        self.reset_btn.setEnabled(self._can_reset())
+
     def _fill_form(self) -> None:
+        self._loading_form = True
+        try:
+            self._show_metadata()
+        finally:
+            self._loading_form = False
+        self._form_values = self._read_form()
+        self.meta_status.setText("")
+        self.reset_btn.setEnabled(self._can_reset())
+
+    def _show_metadata(self) -> None:
         a = self.article
         m = a.metadata if a else None
         self.f_title.setText(m.title if m else "")
@@ -422,13 +498,14 @@ class PreviewPanel(QWidget):
         self.f_issue.setText(m.issue if m else "")
         self.f_pages.setText(m.pages if m else "")
         self.f_doi.setText(m.doi if m else "")
-        self.f_doi.setCursorPosition(0)
         self.f_keywords.setText("; ".join(m.keywords) if m else "")
+        for w in self._form_widgets().values():
+            if isinstance(w, QLineEdit):
+                w.setCursorPosition(0)  # num texto comprido vê-se o princípio, não o fim
         self.f_abstract.setPlainText(m.abstract if m else "")
         if a is None:
             self.source_lbl.setText("")
             self.terms_lbl.setText("")
-            self.reset_btn.setEnabled(False)
             return
         src = tr({"crossref": "Metadados confirmados no CrossRef.",
                   "manual": "Metadados corrigidos manualmente (guardados neste computador)."}.get(
@@ -439,26 +516,28 @@ class PreviewPanel(QWidget):
             src += tr(" O PDF parece digitalizado (sem texto): ative o OCR e reanalise.")
         self.source_lbl.setText(src)
         self.terms_lbl.setText(", ".join(a.top_terms))
-        self.reset_btn.setEnabled(m.source == "manual" and a.auto_metadata is not None)
 
-    def save_metadata(self) -> None:
+    def save_metadata(self, leaving: bool = False) -> None:
+        """Guarda as correções do formulário. ``leaving``: guardadas sozinhas, ao mudar de artigo."""
         if not self.article:
             return
-        m = self.article.metadata
-        m.title = self.f_title.text().strip()
-        m.authors = [l.strip() for l in self.f_authors.toPlainText().splitlines() if l.strip()]
-        m.year = self.f_year.text().strip()
-        m.journal = self.f_journal.text().strip()
-        m.volume = self.f_volume.text().strip()
-        m.issue = self.f_issue.text().strip()
-        m.pages = self.f_pages.text().strip()
-        m.doi = normalize_doi(self.f_doi.text()) or self.f_doi.text().strip().lower()
+        article, m = self.article, self.article.metadata
+        # Só os campos mexidos: o CrossRef pode ter completado os outros entretanto.
+        values = self._read_form()
+        edited = {name: v for name, v in values.items() if v != self._form_values.get(name)}
+        for name in ("title", "year", "journal", "volume", "issue", "pages", "abstract"):
+            if name in edited:
+                setattr(m, name, edited[name])
+        if "authors" in edited:
+            m.authors = [l.strip() for l in edited["authors"].splitlines() if l.strip()]
+        if "keywords" in edited:
+            m.keywords = [k.strip() for k in edited["keywords"].split(";") if k.strip()]
+        if "doi" in edited:
+            m.doi = normalize_doi(edited["doi"]) or edited["doi"].lower()
         if m.doi:
             m.url = f"https://doi.org/{m.doi}"
         elif "doi.org/" in m.url:
             m.url = ""  # o DOI foi apagado por estar errado: o endereço também estava
-        m.keywords = [k.strip() for k in self.f_keywords.text().split(";") if k.strip()]
-        m.abstract = self.f_abstract.toPlainText().strip()
         pending = self._pending_online
         if pending is not None and pending[0] is self.article:
             _, online, replace = pending
@@ -472,15 +551,28 @@ class PreviewPanel(QWidget):
         if m.date and not m.date.startswith(m.year):
             m.date = ""  # o ano foi corrigido: a data completa era a do ano errado
         self._pending_online = None
+        self._pending_fields = False
         self.lookup_lbl.setText("")
         m.source = "manual"
-        if self.store is not None and self.article.key:
-            if not self.store.save_edit(self.article.key, m, self.article.path):
-                QMessageBox.warning(self, tr(APP_NAME), tr("As alterações foram aplicadas, mas não foi possível "
-                                                           "guardá-las em disco:\n{file}", file=self.store.edits_file))
-        self.title.setText(self.article.display_title)
+        stored = self.store is None or not article.key or self.store.save_edit(article.key, m, article.path)
+        if leaving:
+            # Chamado a meio de um clique na tabela: reordená-la ou abrir um aviso já deixava
+            # selecionada uma linha diferente da que foi clicada.
+            QTimer.singleShot(0, self, lambda: self._after_autosave(article, stored))
+            return
+        self.title.setText(article.display_title)
         self._fill_form()
-        self.metadata_changed.emit(self.article)
+        self.meta_status.setText(tr("Correções guardadas.") if stored else "")
+        self.metadata_changed.emit(article)
+        if not stored:
+            self.edits_not_stored.emit(article)
+
+    def _after_autosave(self, article: Article, stored: bool) -> None:
+        self.metadata_changed.emit(article)
+        if stored:
+            self.edits_autosaved.emit(article)
+        else:
+            self.edits_not_stored.emit(article)
 
     # ------------------------------------------------------------ CrossRef
     def client(self):
@@ -543,8 +635,10 @@ class PreviewPanel(QWidget):
         filled += [n for n in self.HIDDEN_FIELDS
                    if getattr(online, n) and (replace or not getattr(m, n)) and getattr(online, n) != getattr(m, n)]
         self._pending_online = (article, online, replace)
+        self._pending_fields = bool(filled)
+        self._on_form_edited()
         if filled:
-            self.lookup_lbl.setText(tr("Do CrossRef: {fields}. Clique em «Guardar correções» para manter.",
+            self.lookup_lbl.setText(tr("Do CrossRef: {fields}. Se não quiser estes dados, clique em «Repor».",
                                        fields=", ".join(labels[n] for n in filled)))
         else:
             self.lookup_lbl.setText(tr("O CrossRef não tem dados novos para este artigo."))
@@ -552,7 +646,15 @@ class PreviewPanel(QWidget):
 
     def reset_metadata(self, confirm: bool = True) -> None:
         a = self.article
-        if a is None or a.auto_metadata is None or a.metadata.source != "manual":
+        if a is None:
+            return
+        if self.has_edits():  # primeiro só o que ainda não foi guardado
+            self._pending_online = None
+            self._pending_fields = False
+            self.lookup_lbl.setText("")
+            self._fill_form()
+            return
+        if a.auto_metadata is None or a.metadata.source != "manual":
             return
         if confirm and QMessageBox.question(
                 self, tr(APP_NAME), tr("Apagar as correções manuais deste artigo e repor os metadados automáticos?")

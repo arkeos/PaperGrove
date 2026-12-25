@@ -284,6 +284,7 @@ class GraphWindow(QWidget):
         self.article_list = QListWidget()
         self.article_list.setWordWrap(True)
         self.article_list.itemClicked.connect(self._on_article_item)
+        self.article_list.itemActivated.connect(self._on_article_item)  # Enter
         self.article_list.setToolTip(tr("Clique para abrir o artigo na janela principal"))
         self.neighbour_list = QListWidget()
         self.neighbour_list.itemClicked.connect(lambda it: self.select_node(it.data(Qt.UserRole)))

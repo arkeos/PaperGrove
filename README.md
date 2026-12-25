@@ -20,6 +20,9 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
    em falta. As correções manuais nunca são substituídas: só se completam os campos vazios (e
    ficam guardadas). No separador *Metadados / RIS*, o botão **Completar pelo DOI** faz o mesmo
    para um artigo, por exemplo depois de colar um DOI (aceita `https://doi.org/…` ou `doi:…`).
+   As correções escritas nesse separador guardam-se sozinhas ao mudar de artigo, exportar,
+   reanalisar ou fechar; *Repor* desfaz primeiro o que ainda não foi guardado e só depois as
+   correções anteriores.
 4. **Agrupamento temático**, com três métodos à escolha (barra *Agrupamento*). Em todos, o
    número de grupos é escolhido automaticamente pelo índice de silhueta, ou fixado pelo
    utilizador, e cada grupo recebe um nome com os seus termos mais característicos.
@@ -86,7 +89,7 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     Tokens, custo e duração das conversas não ficam no repositório e por isso não aparecem.
 
 15. **Converter para Markdown (.md):** *Exportar › Markdown* (todos os artigos, uma pasta por
-    grupo), o botão *Markdown (.md)* de cada grupo (seleção ou grupo todo) ou *⇩ .md* na
+    grupo), *Exportar › Markdown* em cada grupo (seleção ou grupo todo) ou *⇩ .md* na
     pré-visualização. Um ficheiro por artigo com cabeçalho YAML (título, autores, ano, DOI,
     palavras-chave, grupo… já com as correções), resumo e texto integral: parágrafos
     reconstruídos, hifenização desfeita, secções detetadas pelo tamanho da letra, cabeçalhos,
@@ -97,7 +100,7 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     (`notas.json`), marcadas com ✎ na tabela, incluídas no filtro, no RIS (campo `N1`, *Notes*
     no EndNote) e no `.md` (secção *Notas pessoais*). A pesquisa no texto também procura nas notas.
     **Etiquetas:** no mesmo separador, etiquetas livres separadas por vírgulas (`método, a ler`),
-    com as já usadas noutros artigos a um clique; o botão 🏷 de cada grupo etiqueta vários artigos
+    com as já usadas noutros artigos a um clique; o botão *🏷 Etiquetar* de cada grupo etiqueta vários artigos
     selecionados de uma vez. Ficam em `etiquetas.json`, aparecem na tabela (🏷) e numa lista à
     esquerda (clicar filtra os artigos; no filtro também se pode escrever `#etiqueta`), e são
     exportadas no RIS como `KW` (*Keywords* no EndNote; etiquetas no Zotero/Mendeley) e no `.md`
@@ -148,6 +151,13 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     acabam de ser copiados, e postos no grupo existente mais parecido (TF-IDF, semelhança do
     cosseno com o centro de cada grupo); os grupos e os seus nomes não mudam. Os PDFs apagados
     saem da lista. Para reorganizar tudo de raiz, *⟳ Reanalisar*.
+
+23. **Cancelar a análise:** o progresso ocupa o meio da janela, com um botão *Cancelar*. Ao
+    cancelar, ficam no ecrã a pasta e os grupos que lá estavam.
+24. **Filtro:** ignora acentos e maiúsculas (`regiao` encontra «Região»). Cada grupo mostra
+    quantos artigos correspondem («2 de 7»).
+25. **Teclado:** Tab percorre os botões e sai das tabelas (as setas mudam de artigo). Grafos:
+    Ctrl+G; linha temporal: Ctrl+T, com as setas, Início e Fim para escolher o período.
 
 Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
 à parte, «Sem texto», em vez de interromperem a análise.

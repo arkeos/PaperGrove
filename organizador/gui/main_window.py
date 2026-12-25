@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSpinBox,
     QSplitter,
+    QStackedWidget,
     QTableView,
     QTabWidget,
     QToolBar,
@@ -74,6 +75,7 @@ class Cancelled(Exception):
 
 class CancellableWorker(QObject):
     cancelled = False
+    aborted = Signal()  # parou a pedido do utilizador
 
     def _report(self, done: int, total: int, message: str) -> None:
         if self.cancelled:
@@ -98,9 +100,11 @@ class AnalysisWorker(CancellableWorker):
                 self.folder, online=self.online, n_clusters=self.n_clusters,
                 progress=self._report,
                 store=self.store, ocr_language=self.ocr_language, method=self.method)
+            if self.cancelled:
+                raise Cancelled
             self.finished.emit(articles, clusters)
         except Cancelled:
-            pass
+            self.aborted.emit()
         except Exception as exc:
             self.failed.emit(str(exc))
 
@@ -154,6 +158,7 @@ class ThemePanel(QWidget):
     rename_requested = Signal(object)  # ThemePanel
     markdown_requested = Signal(list, str)  # artigos, nome do grupo
     tag_requested = Signal(list)  # artigos selecionados
+    clear_filter_requested = Signal()
 
     def __init__(self, cluster: Cluster, parent=None):
         super().__init__(parent)
@@ -166,29 +171,32 @@ class ThemePanel(QWidget):
         terms.setWordWrap(True)
         self.detach_btn = QPushButton(tr("Abrir em janela própria"))
         self.detach_btn.clicked.connect(lambda: self.detach_requested.emit(self))
-        group_btn = QPushButton(tr("Exportar grupo…"))
-        group_btn.setToolTip(tr("Exportar as referências do grupo em RIS, BibTeX ou CSL-JSON"))
-        group_btn.clicked.connect(
+        # Um só menu: com um botão por formato, a janela não cabia num ecrã de portátil.
+        export_menu = QMenu(self)
+        export_menu.setToolTipsVisible(True)
+        group_act = export_menu.addAction(
+            tr("Exportar grupo…"),
             lambda: self.export_requested.emit(cluster.all_articles, cluster.label.replace(" · ", "_")))
+        group_act.setToolTip(tr("Exportar as referências do grupo em RIS, BibTeX ou CSL-JSON"))
+        export_menu.addAction(tr("Exportar seleção…"), self._export_selection)
+        export_menu.addSeparator()
+        md_act = export_menu.addAction(
+            tr("Markdown (.md)…"),
+            lambda: self.markdown_requested.emit(self.selected_articles() or cluster.all_articles, cluster.label))
+        md_act.setToolTip(tr("Converter para Markdown os artigos selecionados (ou o grupo todo, se não houver seleção)"))
+        self.export_btn = QPushButton(tr("Exportar"))
+        self.export_btn.setMenu(export_menu)
         rename_btn = QPushButton(tr("Renomear…"))
         rename_btn.setToolTip(tr("Dar um nome próprio a este grupo (fica guardado). Atalho: F2"))
         rename_btn.clicked.connect(lambda: self.rename_requested.emit(self))
-        md_btn = QPushButton(tr("Markdown (.md)"))
-        md_btn.setToolTip(tr("Converter para Markdown os artigos selecionados (ou o grupo todo, se não houver seleção)"))
-        md_btn.clicked.connect(
-            lambda: self.markdown_requested.emit(self.selected_articles() or cluster.all_articles, cluster.label))
-        sel_btn = QPushButton(tr("Exportar seleção"))
-        sel_btn.clicked.connect(self._export_selection)
-        tag_btn = QPushButton("🏷")
+        tag_btn = QPushButton("🏷  " + tr("Etiquetar"))
         tag_btn.setToolTip(tr("Etiquetar: juntar uma etiqueta aos artigos selecionados (Ctrl+clique para vários)"))
         tag_btn.clicked.connect(lambda: self.tag_requested.emit(self.selected_articles()))
         top = QHBoxLayout()
         top.addStretch(1)
         top.addWidget(tag_btn)
         top.addWidget(rename_btn)
-        top.addWidget(sel_btn)
-        top.addWidget(group_btn)
-        top.addWidget(md_btn)
+        top.addWidget(self.export_btn)
         top.addWidget(self.detach_btn)
 
         self.model = ArticleTableModel(cluster.all_articles, self, secondary=cluster.secondary)
@@ -201,6 +209,7 @@ class ThemePanel(QWidget):
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().hide()
         self.table.setShowGrid(False)
+        self.table.setTabKeyNavigation(False)  # as setas percorrem a tabela; Tab passa ao controlo seguinte
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(0, QHeaderView.Stretch)
         for col in (1, 2, 4):
@@ -212,7 +221,23 @@ class ThemePanel(QWidget):
         layout.addWidget(header)
         layout.addLayout(top)
         layout.addWidget(terms)
-        layout.addWidget(self.table)
+        # Quando o filtro esconde tudo, uma tabela vazia parecia uma avaria.
+        self.empty_lbl = QLabel()
+        self.empty_lbl.setAlignment(Qt.AlignCenter)
+        self.empty_lbl.setWordWrap(True)
+        self.empty_lbl.setTextFormat(Qt.PlainText)
+        clear_btn = QPushButton(tr("Limpar filtro"))
+        clear_btn.clicked.connect(self.clear_filter_requested)
+        empty = QWidget()
+        el = QVBoxLayout(empty)
+        el.addStretch(1)
+        el.addWidget(self.empty_lbl)
+        el.addWidget(clear_btn, 0, Qt.AlignCenter)
+        el.addStretch(2)
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.table)
+        self.stack.addWidget(empty)
+        layout.addWidget(self.stack)
 
     def _on_current(self, current, _previous):
         if current.isValid():
@@ -238,6 +263,30 @@ class ThemePanel(QWidget):
 
     def set_filter(self, text: str) -> None:
         self.proxy.set_needle(text)
+
+    def filtering(self) -> bool:
+        return bool(self.proxy._needle)
+
+    def visible_articles(self) -> list[Article]:
+        return [self.proxy.data(self.proxy.index(r, 0), ArticleTableModel.ArticleRole)
+                for r in range(self.proxy.rowCount())]
+
+    def count_text(self) -> str:
+        """«7», «7 + 1» (artigos de outro tema) ou, com um filtro ativo, «2 de 7»."""
+        if self.filtering():
+            return tr("{shown} de {total}", shown=self.proxy.rowCount(), total=len(self.cluster.all_articles))
+        return _count_text(self.cluster)
+
+    def show_empty_message(self, text: str, matches: int) -> None:
+        """Explica a tabela vazia. ``matches``: artigos encontrados no conjunto dos grupos."""
+        empty = self.filtering() and not self.proxy.rowCount()
+        if empty:
+            msg = tr("Nenhum artigo deste grupo corresponde a «{text}».", text=text)
+            msg += "\n" + (plural(matches, "Há {n} artigo noutro grupo.", "Há {n} artigos noutros grupos.") if matches
+                           else tr("Também não há nos outros grupos. Para procurar no interior dos artigos, "
+                                   "escolha «Pesquisar no texto»."))
+            self.empty_lbl.setText(msg)
+        self.stack.setCurrentIndex(1 if empty else 0)
 
 
 class ThemeWindow(QMainWindow):
@@ -286,6 +335,7 @@ class MainWindow(QMainWindow):
         self.watch_worker: CancellableWorker | None = None
         self._pending_sizes: dict[Path, int] = {}
         self.last_placements: list = []
+        self._shown: tuple[Path | None, str | None] = (None, None)  # pasta e método do que está no ecrã
 
         self._build_toolbar()
         self._build_body()
@@ -295,6 +345,7 @@ class MainWindow(QMainWindow):
         self.auto_updates_act.setChecked(self.updates.automatic)
         self.auto_updates_act.toggled.connect(self.updates.set_automatic)
         self.updates.check_on_startup()
+        self.tabs.setFocus()  # sem isto, «Abrir pasta» aparecia contornado ao arrancar
 
     # ------------------------------------------------------------ construção
     def _build_toolbar(self) -> None:
@@ -349,11 +400,15 @@ class MainWindow(QMainWindow):
         tb.addWidget(self.dup_btn)
         self._update_duplicates_button()
         self.graph_act = QAction(tr("🕸  Grafos"), self, triggered=lambda: self.show_graphs())
-        self.graph_act.setToolTip(tr("Redes de coautoria e de palavras-chave: clique num nó para ver os artigos"))
+        self.graph_act.setShortcut(QKeySequence("Ctrl+G"))
+        self.graph_act.setToolTip(tr("Redes de coautoria e de palavras-chave: clique num nó para ver os artigos")
+                                  + " (Ctrl+G)")
         tb.addAction(self.graph_act)
         self.graph_window: GraphWindow | None = None
         self.timeline_act = QAction(tr("📈  Linha temporal"), self, triggered=lambda: self.show_timeline())
-        self.timeline_act.setToolTip(tr("Artigos por ano de publicação e evolução dos temas ao longo do tempo"))
+        self.timeline_act.setShortcut(QKeySequence("Ctrl+T"))
+        self.timeline_act.setToolTip(tr("Artigos por ano de publicação e evolução dos temas ao longo do tempo")
+                                     + " (Ctrl+T)")
         tb.addAction(self.timeline_act)
         self.timeline_window: TimelineWindow | None = None
         self.rename_act = QAction(tr("Renomear PDFs (Autor_Ano_Título)…"), self, triggered=lambda: self.rename_pdfs())
@@ -473,6 +528,9 @@ class MainWindow(QMainWindow):
         tb2.addWidget(self.about_btn)
         about_act = QAction(self, shortcut=QKeySequence(Qt.Key_F1), triggered=lambda: self.show_about())
         self.addAction(about_act)
+        # O Qt deixa os botões criados a partir de ações fora da ordem do teclado.
+        for act in (self.open_act, self.reload_act, self.graph_act, self.timeline_act):
+            tb.widgetForAction(act).setFocusPolicy(Qt.TabFocus)
 
         spacer = QWidget()
         spacer.setObjectName("spacer")
@@ -488,7 +546,10 @@ class MainWindow(QMainWindow):
         tb.addWidget(self.search_mode)
         self.search = QLineEdit()
         self.search.setClearButtonEnabled(True)
-        self.search.setFixedWidth(280)
+        # Largura flexível: com 280 fixos, num ecrã de 1280 a caixa saía da barra.
+        self.search.setMinimumWidth(120)
+        self.search.setMaximumWidth(280)
+        self.search.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.search.textChanged.connect(self._on_search_text)
         self.search.returnPressed.connect(self.run_text_search)
         tb.addWidget(self.search)
@@ -535,6 +596,9 @@ class MainWindow(QMainWindow):
         self.preview.metadata_changed.connect(self._on_metadata_changed)
         self.preview.note_changed.connect(self._on_note_changed)
         self.preview.tags_changed.connect(self._on_tags_changed)
+        self.preview.edits_autosaved.connect(lambda a: self.statusBar().showMessage(
+            tr("Correções guardadas: «{title}»", title=a.display_title)))
+        self.preview.edits_not_stored.connect(self._on_edits_not_stored)
         self.preview.export_requested.connect(lambda a: self._export([a], a.path.stem))
         self.preview.markdown_requested.connect(lambda a: self.export_markdown([a], self.group_of(a)))
 
@@ -544,7 +608,38 @@ class MainWindow(QMainWindow):
         split.addWidget(self.preview)
         split.setSizes([250, 650, 500])
         split.setChildrenCollapsible(False)
-        self.setCentralWidget(split)
+        self.pages = QStackedWidget()
+        self.pages.addWidget(split)
+        self.pages.addWidget(self._build_busy_page())
+        self.setCentralWidget(self.pages)
+
+    def _build_busy_page(self) -> QWidget:
+        """Ecrã mostrado durante a análise: progresso e «Cancelar»."""
+        self.busy_title = QLabel()
+        self.busy_title.setObjectName("panelTitle")
+        self.busy_title.setAlignment(Qt.AlignCenter)
+        self.busy_title.setWordWrap(True)
+        self.busy_title.setTextFormat(Qt.PlainText)
+        self.busy_bar = QProgressBar()
+        self.busy_bar.setTextVisible(False)
+        self.busy_bar.setFixedWidth(420)
+        self.busy_bar.setAccessibleName(tr("Progresso da análise"))
+        self.busy_lbl = QLabel()
+        self.busy_lbl.setObjectName("hint")
+        self.busy_lbl.setAlignment(Qt.AlignCenter)
+        self.busy_lbl.setTextFormat(Qt.PlainText)
+        self.busy_lbl.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # nomes compridos não alargam a janela
+        self.cancel_btn = QPushButton(tr("Cancelar"))
+        self.cancel_btn.clicked.connect(self.cancel_analysis)
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.addStretch()
+        lay.addWidget(self.busy_title)
+        lay.addWidget(self.busy_bar, 0, Qt.AlignCenter)
+        lay.addWidget(self.busy_lbl)
+        lay.addWidget(self.cancel_btn, 0, Qt.AlignCenter)
+        lay.addStretch()
+        return page
 
     def _build_statusbar(self) -> None:
         self.progress = QProgressBar()
@@ -575,6 +670,8 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ análise
     def open_folder(self, folder: Path) -> None:
+        if self.thread is not None:
+            return  # a análise em curso é de outra pasta: os artigos das duas ficavam misturados
         self.folder = Path(folder)
         self.settings.setValue("last_folder", str(self.folder))
         self.start_analysis()
@@ -588,15 +685,22 @@ class MainWindow(QMainWindow):
     def start_analysis(self) -> None:
         if self.folder is None or self.thread is not None:
             return
+        self.preview.flush()
         self.settings.setValue("online", self.online_cb.isChecked())
         if self.ocr_cb.isEnabled():
             self.settings.setValue("ocr", self.ocr_cb.isChecked())
             self.settings.setValue("ocr_language", self.ocr_lang.currentData())
-        self._set_actions_enabled(False)
-        self.open_act.setEnabled(False)
-        self.progress.setRange(0, 0)
-        self.progress.show()
-        self.statusBar().showMessage(tr("A analisar {folder} …", folder=self.folder))
+        self._set_busy(True)
+        self.search_mode.setEnabled(False)
+        self.search.setEnabled(False)
+        self.folder_btn.setEnabled(False)
+        self.busy_title.setText(tr("A analisar {folder} …", folder=self.folder))
+        self.busy_lbl.setText("")
+        self.busy_bar.setRange(0, 0)
+        self.cancel_btn.setEnabled(True)
+        self.pages.setCurrentIndex(1)
+        self.cancel_btn.setFocus()
+        self.statusBar().clearMessage()
 
         self.thread = QThread(self)
         ocr_language = self.ocr_lang.currentData() if self.ocr_cb.isChecked() else None
@@ -608,23 +712,69 @@ class MainWindow(QMainWindow):
         self.worker.progress.connect(self._on_progress)
         self.worker.finished.connect(self._on_finished)
         self.worker.failed.connect(self._on_failed)
+        self.worker.aborted.connect(self._on_aborted)
         self.worker.finished.connect(self.thread.quit)
         self.worker.failed.connect(self.thread.quit)
+        self.worker.aborted.connect(self.thread.quit)
         self.thread.finished.connect(self._on_thread_done)
         self.thread.start()
 
     def _on_progress(self, done: int, total: int, message: str) -> None:
+        if self.pages.currentIndex() == 1:  # análise: o progresso está no meio da janela
+            self.busy_bar.setRange(0, total)
+            self.busy_bar.setValue(done)
+            if self.cancel_btn.isEnabled():
+                self.busy_lbl.setText(message)
+            return
         self.progress.setRange(0, total)
         self.progress.setValue(done)
         self.statusBar().showMessage(message)
+
+    def cancel_analysis(self) -> None:
+        if self.thread is None or self.worker is None:
+            return
+        self.worker.cancelled = True
+        self.cancel_btn.setEnabled(False)
+        self.busy_lbl.setText(tr("A cancelar: a acabar o artigo em curso…"))
+
+    def _on_aborted(self) -> None:
+        self._restore_shown()
+        self._set_actions_enabled(bool(self.articles))
+        self.reload_act.setEnabled(self.folder is not None)
+        self.statusBar().showMessage(tr("Análise cancelada. A lista de artigos mantém-se.") if self.articles
+                                     else tr("Análise cancelada."))
+
+    def _restore_shown(self) -> None:
+        """Volta à pasta e ao método dos artigos que continuam no ecrã."""
+        self.folder, method = self._shown
+        if method is not None:
+            self.method_combo.blockSignals(True)
+            self.method_combo.setCurrentIndex(self.method_combo.findData(method))
+            self.method_combo.blockSignals(False)
+            self.settings.setValue("method", method)
+
+    def _set_busy(self, busy: bool) -> None:
+        """Durante um trabalho em 2.º plano, as opções que não teriam efeito ficam desligadas."""
+        if busy:
+            self._set_actions_enabled(False)
+            self.dup_btn.setEnabled(False)
+        else:
+            self._update_duplicates_button()
+            for w in (self.search_mode, self.search, self.folder_btn):
+                w.setEnabled(True)
+        self.open_act.setEnabled(not busy)
+        for w in (self.method_combo, self.k_spin, self.online_cb, self.lang_combo):
+            w.setEnabled(not busy)
+        self.ocr_cb.setEnabled(not busy and self.ocr_lang.count() > 0)
+        self.ocr_lang.setEnabled(self.ocr_cb.isEnabled() and self.ocr_cb.isChecked())
 
     # ------------------------------------------------------------ completar no CrossRef
     def complete_references(self, client=None) -> bool:
         """Completa no CrossRef os metadados em falta de todos os artigos abertos."""
         if not self.articles or self.thread is not None:
             return False
-        self._set_actions_enabled(False)
-        self.open_act.setEnabled(False)
+        self.preview.flush()
+        self._set_busy(True)
         self.progress.setRange(0, 0)
         self.progress.show()
         self.statusBar().showMessage(tr("A completar referências no CrossRef"))
@@ -646,6 +796,8 @@ class MainWindow(QMainWindow):
                 p.model.refresh(a)
         current = self.preview.article
         if current is not None and current in report.updated:
+            if self.preview.has_edits():
+                self.preview.save_metadata()  # corrigido entretanto: a correção vale mais que o CrossRef
             self.preview.title.setText(current.display_title)
             self.preview._fill_form()
         if report.updated:
@@ -675,7 +827,11 @@ class MainWindow(QMainWindow):
         self.thread.deleteLater()
         self.thread = None
         self.progress.hide()
-        self.open_act.setEnabled(True)
+        analysed = self.pages.currentIndex() == 1
+        self.pages.setCurrentIndex(0)
+        self._set_busy(False)
+        if analysed:
+            (self.groups if self.articles else self.tabs).setFocus()
 
     def show_about(self, tab: int = 0) -> None:
         AboutDialog(self, start_tab=tab).exec()
@@ -713,6 +869,8 @@ class MainWindow(QMainWindow):
             self.start_analysis()
 
     def _on_failed(self, message: str) -> None:
+        if self.articles:
+            self._restore_shown()
         # Os botões tinham ficado desligados: sem isto era preciso reabrir a aplicação para tentar de novo.
         self._set_actions_enabled(bool(self.articles))
         self.reload_act.setEnabled(True)
@@ -720,6 +878,7 @@ class MainWindow(QMainWindow):
 
     def _on_finished(self, articles: list, clusters: list) -> None:
         self.articles, self.clusters = articles, clusters
+        self._shown = (self.folder, self.method_combo.currentData())
         self._pending_sizes.clear()
         self.set_watching(self.watch_act.isChecked())
         for win in list(self.windows.values()):
@@ -757,13 +916,15 @@ class MainWindow(QMainWindow):
             panel.rename_requested.connect(self.rename_group)
             panel.markdown_requested.connect(lambda arts, label: self.export_markdown(arts, label))
             panel.tag_requested.connect(self.ask_tag)
-            panel.set_filter(self.search.text())
+            panel.clear_filter_requested.connect(self.clear_filter)
+            panel.set_filter(self.search.text() if self.search_mode.currentData() == "meta" else "")
             self.panels.append(panel)
             self.tabs.addTab(panel, self._tab_text(panel))
             item = QListWidgetItem()
             self.groups.addItem(item)
             self._refresh_group_item(len(self.panels) - 1)
         self.groups.setCurrentRow(0)
+        self._refresh_counts()
         self._refresh_tag_list()
         self._set_actions_enabled(True)
         self.duplicate_groups = find_duplicates(articles)
@@ -799,13 +960,13 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ grupos
     @staticmethod
     def _tab_text(panel: ThemePanel) -> str:
-        return f"{panel.cluster.label}  ({_count_text(panel.cluster)})"
+        return f"{panel.cluster.label}  ({panel.count_text()})"
 
     def _refresh_group_item(self, row: int) -> None:
         c = self.panels[row].cluster
         item = self.groups.item(row)
         n = len(c.all_articles)
-        count = plural(n, "{n} artigo", "{n} artigos").replace(str(n), _count_text(c), 1)
+        count = plural(n, "{n} artigo", "{n} artigos").replace(str(n), self.panels[row].count_text(), 1)
         item.setText(f"{'✎ ' if c.renamed else ''}{c.label}\n{count}")
         tip = f"{c.label}\n" + ", ".join(c.terms)
         if c.renamed:
@@ -932,6 +1093,26 @@ class MainWindow(QMainWindow):
     def _apply_filter(self, text: str) -> None:
         for p in self.panels:
             p.set_filter(text)
+        self._refresh_counts()
+
+    def _refresh_counts(self) -> None:
+        """Números dos grupos e mensagem das tabelas vazias, de acordo com o filtro."""
+        text = self.search.text().strip()
+        matches = len({id(a) for p in self.panels if p.filtering() for a in p.visible_articles()})
+        for row, p in enumerate(self.panels):
+            self._refresh_group_item(row)
+            index = self.tabs.indexOf(p)
+            if index >= 0:
+                self.tabs.setTabText(index, self._tab_text(p))
+            p.show_empty_message(text, matches)
+
+    def clear_filter(self) -> None:
+        self.search.clear()
+        self.search.setFocus()
+
+    def _on_edits_not_stored(self, _article: Article) -> None:
+        QMessageBox.warning(self, tr(APP_NAME), tr("As alterações foram aplicadas, mas não foi possível "
+                                                   "guardá-las em disco:\n{file}", file=self.store.edits_file))
 
     def _on_metadata_changed(self, article: Article) -> None:
         # Uma correção (DOI, título) pode criar ou desfazer um duplicado.
@@ -942,6 +1123,7 @@ class MainWindow(QMainWindow):
         for p in self.panels:
             for a in changed:
                 p.model.refresh(a)
+        self._refresh_counts()
         self._update_duplicates_button()
         if self.graph_window is not None:
             self.graph_window.rebuild()  # autores ou palavras-chave corrigidos
@@ -951,6 +1133,7 @@ class MainWindow(QMainWindow):
     def _on_note_changed(self, article: Article) -> None:
         for p in self.panels:
             p.model.refresh(article)
+        self._refresh_counts()
 
     # ------------------------------------------------------------ etiquetas
     def _refresh_tag_list(self) -> None:
@@ -999,6 +1182,7 @@ class MainWindow(QMainWindow):
                     self.store.save_tags(a.key, new, a.path)
                 changed += 1
                 self._on_tags_changed(a, refresh_list=False)
+        self._refresh_counts()
         self._refresh_tag_list()
         if self.preview.article in articles:
             self.preview._fill_tags()
@@ -1010,6 +1194,7 @@ class MainWindow(QMainWindow):
             p.model.refresh(article)
             p.set_filter(p.proxy._needle)  # a etiqueta pode fazer o artigo entrar ou sair do filtro
         if refresh_list:
+            self._refresh_counts()
             self._refresh_tag_list()
 
     # ------------------------------------------------------------ duplicados
@@ -1093,6 +1278,7 @@ class MainWindow(QMainWindow):
         """Um ficheiro por grupo (RIS, BibTeX ou CSL-JSON). Com ``folder`` dado não mostra diálogos."""
         if not self.clusters:
             return []
+        self.preview.flush()
         name = FORMATS[fmt][1]
         interactive = folder is None
         if interactive:
@@ -1166,6 +1352,7 @@ class MainWindow(QMainWindow):
         """Converte artigos para .md (um ficheiro por artigo). Sem ``folder`` pergunta a pasta."""
         if not articles:
             return []
+        self.preview.flush()
         interactive = folder is None
         folder = folder or self._choose_md_folder()
         if folder is None:
@@ -1187,6 +1374,7 @@ class MainWindow(QMainWindow):
     def export_markdown_per_group(self, folder: Path | None = None) -> list:
         if not self.clusters:
             return []
+        self.preview.flush()
         interactive = folder is None
         folder = folder or self._choose_md_folder()
         if folder is None:
@@ -1221,6 +1409,7 @@ class MainWindow(QMainWindow):
         Com ``target`` dado não mostra diálogos (uso programático). Devolve o n.º de registos."""
         if not articles:
             return 0
+        self.preview.flush()
         interactive = target is None
         if interactive:
             safe = "".join(ch for ch in suggested if ch.isalnum() or ch in " _-").strip() or tr("artigos")
@@ -1284,6 +1473,7 @@ class MainWindow(QMainWindow):
         articles = [a for a in (articles if articles is not None else self.articles) if not a.error]
         if not articles or self.thread is not None:
             return None
+        self.preview.flush()
         interactive = pattern is None
         if interactive:
             dlg = RenameDialog(articles, self.settings.value("rename_pattern", DEFAULT_PATTERN),
@@ -1344,6 +1534,7 @@ class MainWindow(QMainWindow):
             elif panel in self.windows:
                 self.windows[panel].update_title()
             self._refresh_group_item(row)
+        self._refresh_counts()
         self.search_index = SearchIndex(self.articles)
         self.duplicate_groups = find_duplicates(self.articles)
         self._update_duplicates_button()
