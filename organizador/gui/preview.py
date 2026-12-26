@@ -28,6 +28,7 @@ from ..crossref import fill_missing, normalize_doi
 from ..i18n import tr
 from ..models import Article, Metadata
 from ..store import LocalStore, parse_tags
+from .plain import plain_label
 
 
 class PageView(QScrollArea):
@@ -35,7 +36,7 @@ class PageView(QScrollArea):
         super().__init__(parent)
         self.setWidgetResizable(True)
         self.setAlignment(Qt.AlignCenter)
-        self.label = QLabel(tr("Selecione um artigo para ver a pré-visualização."))
+        self.label = plain_label(tr("Selecione um artigo para ver a pré-visualização."))
         self.label.setAlignment(Qt.AlignCenter)
         self.label.setObjectName("placeholder")
         self.setWidget(self.label)
@@ -72,7 +73,7 @@ class PreviewPanel(QWidget):
         self.zoom = 1.0
         self.highlights: list[str] = []
 
-        self.title = QLabel(tr("Pré-visualização"))
+        self.title = plain_label(tr("Pré-visualização"))
         self.title.setObjectName("panelTitle")
         self.title.setWordWrap(True)
 
@@ -123,7 +124,7 @@ class PreviewPanel(QWidget):
                                    "(revista, volume, número, páginas, editora, ISSN/ISBN…).\n"
                                    "Nos metadados estimados a partir do PDF, substitui-os pelos do CrossRef."))
         self.doi_btn.clicked.connect(self.lookup_doi)
-        self.lookup_lbl = QLabel()
+        self.lookup_lbl = plain_label()
         self.lookup_lbl.setObjectName("hint")
         self.lookup_lbl.setWordWrap(True)
         self._lookup_done.connect(self.apply_lookup)
@@ -135,10 +136,10 @@ class PreviewPanel(QWidget):
         self.f_keywords = QLineEdit()
         self.f_keywords.setPlaceholderText(tr("separadas por ;"))
         self.f_abstract = QPlainTextEdit()
-        self.source_lbl = QLabel()
+        self.source_lbl = plain_label()
         self.source_lbl.setObjectName("hint")
         self.source_lbl.setWordWrap(True)
-        self.terms_lbl = QLabel()
+        self.terms_lbl = plain_label()
         self.terms_lbl.setWordWrap(True)
         self.terms_lbl.setObjectName("hint")
         # Alturas limitadas: num portátil o formulário cabe quase todo sem deslizar.
@@ -186,7 +187,7 @@ class PreviewPanel(QWidget):
         btns.addWidget(self.reset_btn)
         btns.addStretch()
         btns.addWidget(self.ris_btn)
-        self.meta_status = QLabel()
+        self.meta_status = plain_label()
         self.meta_status.setObjectName("hint")
         self.meta_status.setWordWrap(True)
         form_widget = QWidget()
@@ -221,7 +222,7 @@ class PreviewPanel(QWidget):
                                              "onde o vai usar…\nSão guardadas automaticamente neste computador, "
                                              "entram na exportação RIS (campo Notes) e no .md."))
         self.note_edit.textChanged.connect(self._on_note_typed)
-        self.note_status = QLabel()
+        self.note_status = plain_label()
         self.note_status.setObjectName("hint")
         self.note_timer = QTimer(self)
         self.note_timer.setSingleShot(True)

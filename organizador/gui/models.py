@@ -10,6 +10,7 @@ from ..duplicates import reason_text
 from ..i18n import tr
 from ..models import Article
 from ..search import fold
+from .plain import plain_tooltip
 
 COLUMNS = ["Título", "Autores", "Ano", "Revista", "Metadados"]
 
@@ -93,7 +94,7 @@ class ArticleTableModel(QAbstractTableModel):
             if art.note:
                 note = art.note if len(art.note) <= 300 else art.note[:300] + "…"
                 parts.append(tr("Nota: {note}", note=note))
-            return "\n".join(parts)
+            return plain_tooltip("\n".join(parts))
         if role == Qt.UserRole:  # texto pesquisável pelo filtro
             return " ".join([art.display_title, " ".join(m.authors), m.journal, m.year, " ".join(m.keywords),
                              " ".join(art.top_terms), art.path.name, art.note,

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from .. import APP_NAME
 from ..i18n import plural, tr
 from ..models import Article
+from .plain import plain_label, plain_tooltip
 from .style import MUTED
 from ..rename import DEFAULT_PATTERN, PRESETS, RenamePlan, plan_renames, unknown_fields
 
@@ -52,7 +53,7 @@ class RenameDialog(QDialog):
         self.tree.header().setSectionResizeMode(1, QHeaderView.Stretch)
         self.tree.setColumnWidth(0, 330)
         self.tree.itemChanged.connect(lambda *_: self._update_count())
-        self.summary = QLabel()
+        self.summary = plain_label()
         self.summary.setObjectName("hint")
         self.summary.setWordWrap(True)
         note = QLabel(tr("Só muda o nome dos ficheiros, na mesma pasta. As correções, notas e etiquetas "
@@ -94,7 +95,7 @@ class RenameDialog(QDialog):
             item = QTreeWidgetItem([plan.old.name, plan.new.name if plan.changes else
                                     tr("(fica igual: faltam o título e o autor)")])
             item.setData(0, Qt.UserRole, i)
-            item.setToolTip(0, str(plan.old))
+            item.setToolTip(0, plain_tooltip(str(plan.old)))
             if plan.changes:
                 item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
                 item.setCheckState(0, Qt.Checked)

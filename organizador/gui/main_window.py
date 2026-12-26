@@ -55,6 +55,7 @@ from ..store import LocalStore, parse_tags
 from .about import AboutDialog
 from .duplicates_dialog import DuplicatesDialog
 from .graph_view import GraphWindow
+from .plain import plain_label, plain_tooltip
 from .timeline_view import TimelineWindow
 from .updates import UpdateController
 from .models import ArticleFilterModel, ArticleTableModel
@@ -163,10 +164,10 @@ class ThemePanel(QWidget):
     def __init__(self, cluster: Cluster, parent=None):
         super().__init__(parent)
         self.cluster = cluster
-        self.header = header = QLabel(cluster.label)
+        self.header = header = plain_label(cluster.label)
         header.setObjectName("panelTitle")
         header.setWordWrap(True)
-        terms = QLabel(tr("Termos característicos: {terms}", terms=", ".join(cluster.terms) or "—"))
+        terms = plain_label(tr("Termos característicos: {terms}", terms=", ".join(cluster.terms) or "—"))
         terms.setObjectName("hint")
         terms.setWordWrap(True)
         self.detach_btn = QPushButton(tr("Abrir em janela própria"))
@@ -1087,7 +1088,7 @@ class MainWindow(QMainWindow):
         tip = f"{c.label}\n" + ", ".join(c.terms)
         if c.renamed:
             tip += tr("\n(nome automático: {auto})", auto=c.auto_label)
-        item.setToolTip(tip + tr("\n\nDuplo clique para renomear"))
+        item.setToolTip(plain_tooltip(tip + tr("\n\nDuplo clique para renomear")))
 
     def rename_current(self) -> None:
         row = self.groups.currentRow()

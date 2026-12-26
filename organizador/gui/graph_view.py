@@ -40,6 +40,7 @@ from .. import APP_NAME
 from ..graphs import AUTHORS, KEYWORDS, Graph, build_graph, dominant_cluster, layout, strip_accents, write_graphml
 from ..i18n import plural, tr
 from ..models import Article, Cluster
+from .plain import plain_label, plain_tooltip
 from .style import MUTED
 
 # Paleta categórica (ordem fixa, validada para daltonismo). Grupos a partir do 9.º ficam a cinzento.
@@ -113,7 +114,7 @@ class GraphCanvas(QGraphicsView):
             item.setPos(x * half, y * half)
             if node.inferred:
                 item.setBrush(QBrush(QColor(cluster_color(dominant_cluster(node))), Qt.Dense3Pattern))
-            item.setToolTip(self._tooltip(node))
+            item.setToolTip(plain_tooltip(self._tooltip(node)))
             scene.addItem(item)
             self.items_by_key[key] = item
         max_w = max((e.weight for e in graph.edges.values()), default=1)
@@ -126,8 +127,8 @@ class GraphCanvas(QGraphicsView):
             line.setPen(QPen(EDGE, width))
             line.setData(0, width)
             line.setZValue(0)
-            line.setToolTip(tr("{a} — {b}: {n} artigo(s) em comum",
-                               a=graph.nodes[a].label, b=graph.nodes[b].label, n=edge.weight))
+            line.setToolTip(plain_tooltip(tr("{a} — {b}: {n} artigo(s) em comum",
+                                             a=graph.nodes[a].label, b=graph.nodes[b].label, n=edge.weight)))
             scene.addItem(line)
             self.lines.append((line, ia, ib))
             ia.edges.append((line, ib))
@@ -266,7 +267,7 @@ class GraphWindow(QWidget):
         options.addStretch(1)
         options.addWidget(self.find)
 
-        self.info = QLabel()
+        self.info = plain_label()
         self.info.setObjectName("hint")
         self.info.setWordWrap(True)
         self.legend = QLabel()
@@ -282,10 +283,10 @@ class GraphWindow(QWidget):
 
         side = QWidget()
         side.setMinimumWidth(300)
-        self.node_title = QLabel(tr("Clique num nó para ver os artigos."))
+        self.node_title = plain_label(tr("Clique num nó para ver os artigos."))
         self.node_title.setObjectName("panelTitle")
         self.node_title.setWordWrap(True)
-        self.node_info = QLabel()
+        self.node_info = plain_label()
         self.node_info.setObjectName("hint")
         self.node_info.setWordWrap(True)
         self.article_list = QListWidget()
@@ -405,7 +406,7 @@ class GraphWindow(QWidget):
             year = f" ({art.metadata.year})" if art.metadata.year else ""
             item = QListWidgetItem(f"{art.display_title}{year}\n{art.path.name}")
             item.setData(Qt.UserRole, art)
-            item.setToolTip(str(art.path))
+            item.setToolTip(plain_tooltip(str(art.path)))
             self.article_list.addItem(item)
         self.neighbour_list.clear()
         neighbours = self.full.neighbours(key)

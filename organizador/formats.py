@@ -115,6 +115,21 @@ def _bib_escape(value: str) -> str:
     return "".join(_BIB_ESCAPES.get(ch, ch) for ch in _clean(value))
 
 
+def _bib_verbatim(value: str) -> str:
+    """DOI e URL: não levam escapes do LaTeX, mas uma chaveta (vinda do PDF) fechava o campo e
+    deixava acrescentar outros. Passam a %7B, %7D e %5C, válidos num endereço."""
+    return _clean(value).replace("\\", "%5C").replace("{", "%7B").replace("}", "%7D")
+
+
+def _balanced(value: str) -> bool:
+    depth = 0
+    for ch in value:
+        depth += (ch == "{") - (ch == "}")
+        if depth < 0:
+            return False
+    return depth == 0
+
+
 def _bib_name(name: str) -> str:
     # Chavetas: sem elas o BibTeX parte «Food and Agriculture Organization» em dois autores.
     return f"{{{_bib_escape(name)}}}" if _is_organisation(name) else _bib_escape(name)
@@ -198,7 +213,7 @@ def metadata_to_bibtex(meta: Metadata, key: str, file_path: Path | None = None, 
     fields += [("volume", _bib_escape(meta.volume)), ("number", _bib_escape(meta.issue)),
                ("pages", _bib_escape(_pages(meta.pages, "--"))), ("publisher", _bib_escape(meta.publisher)),
                ("issn", _bib_escape(meta.issn)), ("isbn", _bib_escape(meta.isbn)),
-               ("doi", _clean(meta.doi)), ("url", _clean(meta.url)), ("language", _bib_escape(meta.language)),
+               ("doi", _bib_verbatim(meta.doi)), ("url", _bib_verbatim(meta.url)), ("language", _bib_escape(meta.language)),
                ("abstract", _bib_escape(meta.abstract)),
                ("keywords", ", ".join(_bib_escape(k) for k in _keywords(meta, tags or [])))]
     if note:
@@ -207,7 +222,8 @@ def metadata_to_bibtex(meta: Metadata, key: str, file_path: Path | None = None, 
     if group:
         # groups: grupos do JabRef; o Zotero guarda-o no campo «Extra».
         fields.append(("groups", _bib_escape(group)))
-    if file_path is not None:
+    # Um nome de ficheiro com chavetas desemparelhadas estragava o registo: fica sem o anexo.
+    if file_path is not None and _balanced(str(file_path.resolve())):
         fields.append(("file", _bib_file(file_path)))
     body = ",\n".join(f"  {name} = {{{value}}}" for name, value in fields if value)
     return f"@{entry}{{{key},\n{body}\n}}\n"
