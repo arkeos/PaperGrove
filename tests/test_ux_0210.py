@@ -21,7 +21,7 @@ from organizador.gui.main_window import MainWindow  # noqa: E402
 from organizador.gui.style import STYLESHEET  # noqa: E402
 from organizador.pipeline import analyse_folder, complete_references  # noqa: E402
 from organizador.store import LocalStore  # noqa: E402
-from test_ux_fixes import app, settings, wait_until, win  # noqa: E402,F401
+from test_ux_fixes import app, real_look, settings, wait_until, win  # noqa: E402,F401
 
 
 class Offline:
@@ -53,7 +53,10 @@ def group_with(clusters, name: str):
 
 
 # ------------------------------------------------------------ teclado
-def test_tab_goes_through_the_whole_window(app, win):
+def test_tab_goes_through_the_whole_window(app, real_look, win):
+    win.resize(1280, 800)
+    app.processEvents()
+    assert win.search.isVisible()
     win.activateWindow()
     win.panels[0].table.selectRow(0)
     win.search.setFocus()
@@ -279,7 +282,8 @@ def test_empty_folder_is_explained_in_the_middle(app, win, tmp_path: Path):
     assert "vazia" in win.empty_folder_lbl.text() and win.empty_folder_lbl.isVisible()
 
 
-def test_language_hint_when_restart_is_refused(app, win, asked):
+def test_language_hint_when_restart_is_refused(app, real_look, win, asked):
+    win.resize(1280, 800)
     assert win.lang_hint.isHidden()
     win.lang_combo.setCurrentIndex(win.lang_combo.findData("fr"))
     app.processEvents()
