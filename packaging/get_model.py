@@ -17,8 +17,8 @@ from fetch import fetch
 REPO = "https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/"
 # SHA-256 de cada ficheiro: se o modelo publicado mudar, o build para em vez de o incluir sem aviso.
 FILES = {
-    "model.onnx": ("onnx/model_quantized.onnx", "POR-PREENCHER"),
-    "tokenizer.json": ("tokenizer.json", "POR-PREENCHER"),
+    "model.onnx": ("onnx/model_quantized.onnx", "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193"),
+    "tokenizer.json": ("tokenizer.json", "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"),
 }
 DEST = Path(__file__).resolve().parent.parent / "models" / "multilingual-e5-small"
 NOTICE = """Modelo intfloat/multilingual-e5-small (licença MIT)
