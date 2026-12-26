@@ -1,8 +1,22 @@
 # Organizador de Artigos
 
-Aplicação para Windows que ajuda investigadores a organizar coleções de artigos em PDF.
+Aplicação para Windows que ajuda investigadores a organizar coleções de artigos em PDF: agrupa-os
+por tema, mostra uma pré-visualização de cada um e exporta as referências em RIS, BibTeX ou
+CSL-JSON para o EndNote, o Zotero ou o Mendeley.
 
-![Janela principal](docs/screenshot.png)
+**[Descarregar o instalador](https://github.com/arkeos/organizador-de-artigos/releases)** ·
+[O que faz](#o-que-faz) · [Instalar](#instalar) · [Desenvolvimento](#desenvolvimento) ·
+[Limitações](#limitações-conhecidas) · [Como citar](#como-citar) · [Licença](#licença)
+
+![Janela principal: grupos temáticos à esquerda, artigos do grupo ao centro e pré-visualização à direita](docs/screenshot.png)
+
+> **English:** Windows app that helps researchers organise folders of PDF articles. It groups them
+> by topic, previews each one and exports references as RIS, BibTeX or CSL-JSON (EndNote, Zotero,
+> Mendeley). The interface is available in Portuguese, English and French.
+>
+> **Français :** application Windows qui aide les chercheurs à organiser leurs articles PDF. Elle
+> les regroupe par thème, affiche un aperçu de chacun et exporte les références en RIS, BibTeX ou
+> CSL-JSON (EndNote, Zotero, Mendeley). Interface en portugais, anglais et français.
 
 ## O que faz
 
@@ -127,8 +141,8 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     confirma o SHA-256 e instala em silêncio, voltando a abrir a app. Pode desligar-se em
     *ⓘ Sobre ▸ Procurar atualizações automaticamente*. Para publicar uma versão:
     `git tag organizador-v0.8.0 && git push origin organizador-v0.8.0` (o workflow compila e
-    cria a versão com o instalador). **Requer que as versões sejam públicas**: com o repositório
-    privado, a app não as consegue ver e simplesmente não encontra atualizações.
+    cria a versão com o instalador). Os pré-lançamentos `teste-vX.Y.Z` são ignorados: enquanto não
+    houver uma versão `organizador-vX.Y.Z`, a app não encontra atualizações.
 20. **Grafos de autores e de palavras-chave:** botão *🕸 Grafos*. Abre uma janela com a rede de
     **coautoria** (autores ligados quando assinam o mesmo artigo) ou a rede de **palavras-chave**
     (termos ligados quando aparecem no mesmo artigo). O tamanho do nó é o número de artigos, a
@@ -176,6 +190,8 @@ Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam n
 
 Descarregar `OrganizadorArtigos-Setup-x.y.z.exe` das
 [Releases](https://github.com/arkeos/organizador-de-artigos/releases) do repositório e executar.
+Requer o Windows 10 ou 11 de 64 bits. As versões marcadas como *Pre-release* são de teste.
+O instalador não tem assinatura digital, por isso o Windows pode mostrar um aviso do SmartScreen.
 O instalador não pede privilégios de administrador. Opcionalmente, acrescenta
 *Organizar com o Organizador de Artigos* ao menu de clique direito das pastas no Explorador.
 
@@ -200,7 +216,7 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
 
 O resultado fica em `dist\installer\`. O mesmo processo corre automaticamente no GitHub
-Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta pasta.
+Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repositório.
 
 ## Estrutura
 
@@ -241,3 +257,24 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
   metadados do PDF, que muitas vezes estão vazios. Podem acrescentar-se à mão no separador
   *Metadados / RIS*. Dois investigadores com o mesmo apelido e a mesma inicial, escritos só
   com iniciais, ficam juntos.
+
+## Como citar
+
+Os dados de citação estão em [`CITATION.cff`](CITATION.cff). No GitHub, *Cite this repository*, na
+coluna da direita, mostra a referência em APA e em BibTeX.
+
+## Problemas e sugestões
+
+Podem ser comunicados em [Issues](https://github.com/arkeos/organizador-de-artigos/issues). As
+Issues são públicas: não anexe PDFs com direitos de autor nem dados pessoais.
+
+## Licença
+
+Copyright © 2026 António Jorge Costa. Distribuído com a licença
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only): pode usar, estudar, alterar e
+partilhar a aplicação; quem distribuir uma versão alterada, ou a disponibilizar através de uma
+rede, tem de publicar o código dessa versão com a mesma licença. É fornecida sem garantias.
+
+Os componentes de terceiros mantêm as suas licenças: PyMuPDF / MuPDF (AGPL v3), PySide6 / Qt
+(LGPL v3), scikit-learn e NumPy (BSD), ONNX Runtime (MIT), tokenizers e tessdata_fast (Apache 2.0)
+e multilingual-e5-small (MIT).

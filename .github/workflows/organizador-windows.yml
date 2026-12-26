@@ -50,7 +50,7 @@ jobs:
           $version = (python -c "import organizador; print(organizador.__version__)").Trim()
           choco install innosetup --no-progress -y | Out-Null
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging\installer.iss
-      # O instalador (~200 MB) vai para as Releases do repositório, privado como ele, e não para os
+      # O instalador (~200 MB) vai para as Releases do repositório, públicas como ele, e não para os
       # artefactos do Actions, que têm um limite de espaço pequeno partilhado por toda a conta.
       #  - envio normal: pré-lançamento «teste-vX.Y.Z», substituído a cada build da mesma versão. A
       #    procura de atualizações da app ignora-o;
