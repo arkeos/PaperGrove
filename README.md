@@ -6,7 +6,7 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
 
 **[Descarregar o instalador](https://github.com/arkeos/organizador-de-artigos/releases)** ·
 [O que faz](#o-que-faz) · [Instalar](#instalar) · [Desenvolvimento](#desenvolvimento) ·
-[Limitações](#limitações-conhecidas) · [Como citar](#como-citar)
+[Limitações](#limitações-conhecidas) · [Como citar](#como-citar) · [Licença](#licença)
 
 ![Janela principal: grupos temáticos à esquerda, artigos do grupo ao centro e pré-visualização à direita](docs/screenshot.png)
 
@@ -267,3 +267,14 @@ coluna da direita, mostra a referência em APA e em BibTeX.
 
 Podem ser comunicados em [Issues](https://github.com/arkeos/organizador-de-artigos/issues). As
 Issues são públicas: não anexe PDFs com direitos de autor nem dados pessoais.
+
+## Licença
+
+Copyright © 2026 António Jorge Costa. Distribuído com a licença
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only): pode usar, estudar, alterar e
+partilhar a aplicação; quem distribuir uma versão alterada, ou a disponibilizar através de uma
+rede, tem de publicar o código dessa versão com a mesma licença. É fornecida sem garantias.
+
+Os componentes de terceiros mantêm as suas licenças: PyMuPDF / MuPDF (AGPL v3), PySide6 / Qt
+(LGPL v3), scikit-learn e NumPy (BSD), ONNX Runtime (MIT), tokenizers e tessdata_fast (Apache 2.0)
+e multilingual-e5-small (MIT).
