@@ -1,4 +1,4 @@
-"""0.17.0: os cinco problemas prioritários da revisão UX/UI."""
+"""0.17.0 e 0.18.0: problemas encontrados na revisão UX/UI."""
 
 from __future__ import annotations
 
@@ -251,6 +251,111 @@ def test_timeline_with_the_keyboard(win):
     tw.article_list.itemActivated.emit(tw.article_list.item(0))
     assert opened == [tw.article_list.item(0).data(Qt.UserRole)]
     tw.close()
+
+
+# ------------------------------------------------------------ 0.18.0: problemas menores
+def test_changed_options_wait_for_reanalysis(win):
+    assert not win.options_pending() and not win.reload_btn.property("pending")
+    summary = win.statusBar().currentMessage()
+    win.k_spin.setValue(4)
+    assert win.reload_btn.property("pending") is True and "Reanalisar" in win.statusBar().currentMessage()
+    win.k_spin.setValue(0)  # voltou ao que estava: nada por aplicar
+    assert win.reload_btn.property("pending") is False and win.statusBar().currentMessage() == summary
+    win.online_cb.setChecked(True)
+    win._after_files_changed(structure_changed=True)  # PDF novo na pasta: não é uma análise
+    assert win.options_pending()
+
+
+def test_reanalysis_keeps_article_page_and_windows(win):
+    import pymupdf
+    panel = win.panels[1]
+    art = panel.cluster.articles[0]
+    doc = pymupdf.open(art.path)
+    doc.new_page()
+    data = doc.tobytes()
+    doc.close()
+    art.path.write_bytes(data)
+    win.detach(win.panels[0])
+    detached = {a.path for a in win.panels[0].cluster.articles}
+    win.select_article(art)
+    win.preview.go(1)
+    win._on_finished(*analyse_folder(win.folder, online=False, store=win.store))
+    assert win.preview.article.path == art.path and win.preview.article is not art
+    assert win.preview.page_no == 1
+    assert [{a.path for a in p.cluster.articles} for p in win.windows] == [detached]
+    # Outra pasta: começa do princípio.
+    win.folder = win.folder / "outra"
+    win._on_finished(win.articles, win.clusters)
+    assert not win.windows and win.preview.article is None
+
+
+def test_search_results_and_groups_share_one_list(win):
+    assert not win.tabs.tabBar().isVisible() and not win.results_btn.isVisible()
+    win.groups.setCurrentRow(0)
+    win.search_mode.setCurrentIndex(win.search_mode.findData("text"))
+    win.search.setText("medieval")
+    win.run_text_search()
+    assert win.results_btn.isVisible() and win.results_btn.isChecked() and win.groups.currentRow() == -1
+    win.groups.setCurrentRow(0)  # o grupo que estava aberto antes da pesquisa
+    assert win.tabs.currentWidget() is win.panels[0] and not win.results_btn.isChecked()
+    win.results_btn.click()
+    assert win.tabs.currentWidget() is win.results_panel and win.results_btn.isChecked()
+    win.results_btn.click()  # já lá está: continua marcado
+    assert win.results_btn.isChecked()
+    win.search_mode.setCurrentIndex(win.search_mode.findData("meta"))
+    assert not win.results_btn.isVisible() and win.groups.currentRow() >= 0
+
+
+def test_symbols_are_explained_only_when_used(win):
+    panel = win.panels[0]
+    assert panel.symbols_lbl.isHidden()
+    art = panel.cluster.articles[0]
+    win.preview.set_article(art)
+    win.preview.note_edit.setPlainText("rever")
+    win.preview.save_note()
+    assert panel.symbols_lbl.text() == "✎ com nota" and not panel.symbols_lbl.isHidden()
+    for b in (win.preview.prev_btn, win.preview.next_btn, win.preview.zoom_in, win.preview.zoom_out):
+        assert b.accessibleName() and b.toolTip()
+
+
+def test_welcome_offers_the_last_folder(app, settings, tmp_path: Path, monkeypatch):
+    warned, opened = [], []
+    monkeypatch.setattr(mw.QMessageBox, "warning", lambda *a: warned.append(a[-1]))
+    settings.setValue("last_folder", str(tmp_path / "Tese"))
+    w = MainWindow(store=LocalStore(tmp_path / "d"))
+    monkeypatch.setattr(w, "open_folder", opened.append)
+    assert "Tese" in w.last_btn.text()
+    w.last_btn.click()
+    assert warned and not opened  # a pasta já não existe
+    (tmp_path / "Tese").mkdir()
+    w.last_btn.click()
+    assert opened == [tmp_path / "Tese"]
+    w.close()
+
+
+def test_timeline_names_do_not_overlap_and_groups_can_be_highlighted(win):
+    from organizador.gui.timeline_view import SHARE, spread_labels
+    out = spread_labels([(100, 0), (100, 1), (98, 2), (5, 3)], 15, 10, 100)
+    ys = [y for _, y, _ in out]
+    assert min(ys) >= 10 and max(ys) <= 100 and all(b - a >= 15 for a, b in zip(ys, ys[1:]))
+    for i, a in enumerate(win.articles):
+        a.metadata.year = str(2010 + i % 4)
+    tw = win.show_timeline()
+    tw.view.setCurrentIndex(tw.view.findData(SHARE))
+    first = tw.chart.series[0]
+    tw._toggle_emphasis(str(first))
+    assert tw.chart.emphasis == first and "bold" in tw.legend.text()
+    assert not tw.chart.to_image().isNull()
+    tw._toggle_emphasis(str(first))
+    assert tw.chart.emphasis is None
+    tw.close()
+
+
+def test_control_images_exist():
+    from organizador.gui import style
+    import re
+    paths = re.findall(r'url\("([^"]+)"\)', style.STYLESHEET)
+    assert len(set(paths)) == 3 and all(Path(p).is_file() for p in paths)
 
 
 def test_graph_search_without_results_is_explained(win):

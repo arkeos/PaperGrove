@@ -17,6 +17,11 @@ COLUMNS = ["Título", "Autores", "Ano", "Revista", "Metadados"]
 _fold = lru_cache(maxsize=20000)(fold)  # o filtro volta a ler os mesmos textos a cada letra escrita
 
 
+def source_label(source: str) -> str:
+    """Origem dos metadados, em palavras de quem usa (e não «heurística»)."""
+    return {"crossref": "CrossRef ✓", "manual": tr("manual ✎")}.get(source, tr("estimado · rever"))
+
+
 def _authors_short(article: Article) -> str:
     authors = article.metadata.authors
     if not authors:
@@ -68,7 +73,7 @@ class ArticleTableModel(QAbstractTableModel):
                     return tr("erro")
                 if art.needs_ocr:
                     return tr("sem texto")
-                label = {"crossref": "CrossRef ✓", "manual": tr("manual ✎")}.get(m.source, tr(m.source))
+                label = source_label(m.source)
                 return label + (" · OCR" if art.ocr_used else "")
         if role == Qt.ToolTipRole:
             parts = [art.path.name]

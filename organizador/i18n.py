@@ -35,6 +35,23 @@ def plural(n: int, one: str, many: str, /, **values) -> str:
 
 
 EN: dict[str, str] = {
+    # --- 0.18.0
+    "estimado · rever": "estimated · review",
+    "Página anterior": "Previous page",
+    "Página seguinte": "Next page",
+    "Reduzir": "Zoom out",
+    "Ampliar": "Zoom in",
+    "⧉ repetido": "⧉ duplicate",
+    "↪ o tema principal é outro": "↪ main topic is another one",
+    "✎ com nota": "✎ has a note",
+    "🏷 etiquetas": "🏷 tags",
+    "Continuar com «{folder}»": "Continue with “{folder}”",
+    "A pasta {folder} não está acessível.": "The folder {folder} is not reachable.",
+    "Aplicar as opções mudadas (F5)": "Apply the changed options (F5)",
+    "Ler e agrupar de novo os PDFs da pasta (F5)": "Read and group the PDFs in the folder again (F5)",
+    "Opções por aplicar: clique em «Reanalisar».": "Options not applied yet: click “Re-analyse”.",
+    "Clique num grupo para o realçar (de novo para voltar a ver todos)":
+        "Click a group to highlight it (again to show them all)",
     # --- 0.17.0
     "Alterações por guardar: guardam-se sozinhas ao mudar de artigo.":
         "Unsaved changes: they are saved automatically when you switch article.",
@@ -66,8 +83,11 @@ EN: dict[str, str] = {
     "⟳  Reanalisar": "⟳  Re-analyse",
     "Renomear grupo": "Rename group",
     "Online (CrossRef)": "Online (CrossRef)",
-    "Procura título, autores, revista e ano pelo DOI do artigo.\nDesative para trabalhar sem internet.":
-        "Looks up title, authors, journal and year from the article's DOI.\nTurn off to work offline.",
+    "Procura título, autores, revista e ano no CrossRef, pelo DOI do artigo.\nSe não houver DOI, ou se o CrossRef "
+    "não o conhecer, envia o título e o\nprimeiro autor. O PDF nunca é enviado. Desative para trabalhar sem internet.":
+        "Looks up title, authors, journal and year in CrossRef, from the article's DOI.\nIf there is no DOI, or "
+        "CrossRef does not know it, the title and first author\nare sent. The PDF is never sent. Turn off to work "
+        "offline.",
     "Reconhece o texto de PDFs digitalizados (sem texto selecionável).\nFunciona sem internet. Demora alguns "
     "segundos por página na\nprimeira análise; depois o resultado fica guardado.":
         "Recognises the text of scanned PDFs (no selectable text).\nWorks offline. Takes a few seconds per page on "
@@ -191,7 +211,6 @@ EN: dict[str, str] = {
     "erro": "error",
     "sem texto": "no text",
     "manual ✎": "manual ✎",
-    "heurística": "estimated",
     "Também pertence a este tópico (não é o tema principal do artigo).":
         "Also belongs to this topic (not the article's main topic).",
     "Termos: {terms}": "Terms: {terms}",

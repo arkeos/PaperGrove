@@ -91,6 +91,10 @@ class PreviewPanel(QWidget):
                         (self.zoom_in, lambda: self.set_zoom(self.zoom * 1.2)),
                         (self.open_btn, self.open_external)):
             w.clicked.connect(slot)
+        for w, text in ((self.prev_btn, tr("Página anterior")), (self.next_btn, tr("Página seguinte")),
+                        (self.zoom_out, tr("Reduzir")), (self.zoom_in, tr("Ampliar"))):
+            w.setToolTip(text)
+            w.setAccessibleName(text)  # os leitores de ecrã liam só o símbolo
         nav = QHBoxLayout()
         nav.addWidget(self.prev_btn)
         nav.addWidget(self.page_lbl)

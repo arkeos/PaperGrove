@@ -238,6 +238,11 @@ class ThemePanel(QWidget):
         self.stack.addWidget(self.table)
         self.stack.addWidget(empty)
         layout.addWidget(self.stack)
+        self.symbols_lbl = QLabel()
+        self.symbols_lbl.setObjectName("hint")
+        self.symbols_lbl.setWordWrap(True)
+        layout.addWidget(self.symbols_lbl)
+        self.refresh_symbols()
 
     def _on_current(self, current, _previous):
         if current.isValid():
@@ -260,6 +265,16 @@ class ThemePanel(QWidget):
     def selected_articles(self) -> list[Article]:
         rows = self.table.selectionModel().selectedRows()
         return [self.proxy.data(r, ArticleTableModel.ArticleRole) for r in rows]
+
+    def refresh_symbols(self) -> None:
+        """Legenda dos símbolos da tabela: só os que lá aparecem."""
+        arts = self.cluster.all_articles
+        used = [(any(a.duplicates for a in arts), tr("⧉ repetido")),
+                (bool(self.cluster.secondary), tr("↪ o tema principal é outro")),
+                (any(a.note for a in arts), tr("✎ com nota")),
+                (any(a.tags for a in arts), tr("🏷 etiquetas"))]
+        self.symbols_lbl.setText("   ".join(text for on, text in used if on))
+        self.symbols_lbl.setVisible(any(on for on, _ in used))
 
     def set_filter(self, text: str) -> None:
         self.proxy.set_needle(text)
@@ -336,6 +351,9 @@ class MainWindow(QMainWindow):
         self._pending_sizes: dict[Path, int] = {}
         self.last_placements: list = []
         self._shown: tuple[Path | None, str | None] = (None, None)  # pasta e método do que está no ecrã
+        self._applied: tuple | None = None  # opções com que foi feita a análise que está no ecrã
+        self._summary = ""  # resumo da análise, na barra de estado
+        self._return_to: tuple[Path, int] | None = None  # artigo e página a reabrir depois de reanalisar
 
         self._build_toolbar()
         self._build_body()
@@ -345,7 +363,7 @@ class MainWindow(QMainWindow):
         self.auto_updates_act.setChecked(self.updates.automatic)
         self.auto_updates_act.toggled.connect(self.updates.set_automatic)
         self.updates.check_on_startup()
-        self.tabs.setFocus()  # sem isto, «Abrir pasta» aparecia contornado ao arrancar
+        self.start_btn.setFocus()  # sem isto, «Abrir pasta» aparecia contornado ao arrancar
 
     # ------------------------------------------------------------ construção
     def _build_toolbar(self) -> None:
@@ -445,8 +463,9 @@ class MainWindow(QMainWindow):
         self.addToolBar(tb2)
         self.online_cb = QCheckBox(tr("Online (CrossRef)"))
         self.online_cb.setChecked(self.settings.value("online", True, type=bool))
-        self.online_cb.setToolTip(tr("Procura título, autores, revista e ano pelo DOI do artigo.\n"
-                                     "Desative para trabalhar sem internet."))
+        self.online_cb.setToolTip(tr("Procura título, autores, revista e ano no CrossRef, pelo DOI do artigo.\n"
+                                     "Se não houver DOI, ou se o CrossRef não o conhecer, envia o título e o\n"
+                                     "primeiro autor. O PDF nunca é enviado. Desative para trabalhar sem internet."))
 
         self.ocr_cb = QCheckBox("OCR")
         self.ocr_lang = QComboBox()
@@ -531,6 +550,7 @@ class MainWindow(QMainWindow):
         # O Qt deixa os botões criados a partir de ações fora da ordem do teclado.
         for act in (self.open_act, self.reload_act, self.graph_act, self.timeline_act):
             tb.widgetForAction(act).setFocusPolicy(Qt.TabFocus)
+        self.reload_btn = tb.widgetForAction(self.reload_act)
 
         spacer = QWidget()
         spacer.setObjectName("spacer")
@@ -557,6 +577,11 @@ class MainWindow(QMainWindow):
         self.search_timer.setSingleShot(True)
         self.search_timer.setInterval(450)
         self.search_timer.timeout.connect(self.run_text_search)
+        # O método reagrupa logo; estas opções podem obrigar a ler tudo de novo e esperam por «Reanalisar».
+        self.k_spin.valueChanged.connect(lambda *_: self._on_option_changed())
+        self.ocr_cb.toggled.connect(lambda *_: self._on_option_changed())
+        self.ocr_lang.currentIndexChanged.connect(lambda *_: self._on_option_changed())
+        self.online_cb.toggled.connect(lambda *_: self._on_option_changed())
         self.search_index: SearchIndex | None = None
         self.results_panel: SearchResultsPanel | None = None
         self._on_search_mode()
@@ -569,6 +594,8 @@ class MainWindow(QMainWindow):
         self.groups.setTextElideMode(Qt.ElideRight)
         self.groups.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.groups.currentRowChanged.connect(self._on_group_row)
+        # Clicar no grupo já escolhido também conta: a sua janela própria pode estar atrás desta.
+        self.groups.itemClicked.connect(lambda item: self._on_group_row(self.groups.row(item)))
         self.groups.itemDoubleClicked.connect(lambda item: self.rename_group(self.panels[self.groups.row(item)]))
         self.groups.setToolTip(tr("Duplo clique para renomear o grupo"))
         self.tag_list = QListWidget()
@@ -581,6 +608,12 @@ class MainWindow(QMainWindow):
         left = QWidget()
         ll = QVBoxLayout(left)
         ll.setContentsMargins(0, 0, 0, 0)
+        self.results_btn = QPushButton()
+        self.results_btn.setObjectName("results")
+        self.results_btn.setCheckable(True)
+        self.results_btn.clicked.connect(self._show_results)
+        self.results_btn.hide()
+        ll.addWidget(self.results_btn)
         ll.addWidget(self.groups, 3)
         ll.addWidget(self.tag_title)
         ll.addWidget(self.tag_list, 1)
@@ -590,7 +623,8 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
         self.tabs.currentChanged.connect(self._on_tab)
-        self.tabs.tabBarDoubleClicked.connect(lambda i: i >= 0 and self.detach(self.tabs.widget(i)))
+        # Os separadores repetiam a lista da esquerda e, com quatro grupos, já não cabiam.
+        self.tabs.tabBar().hide()
 
         self.preview = PreviewPanel(self.store)
         self.preview.metadata_changed.connect(self._on_metadata_changed)
@@ -657,7 +691,7 @@ class MainWindow(QMainWindow):
         msg.setAlignment(Qt.AlignCenter)
         msg.setWordWrap(True)
         msg.setObjectName("welcome")
-        btn = QPushButton(tr("📂  Escolher pasta de PDFs…"))
+        self.start_btn = btn = QPushButton(tr("📂  Escolher pasta de PDFs…"))
         btn.setObjectName("primary")
         btn.clicked.connect(self.choose_folder)
         w = QWidget()
@@ -665,8 +699,46 @@ class MainWindow(QMainWindow):
         lay.addStretch()
         lay.addWidget(msg)
         lay.addWidget(btn, 0, Qt.AlignCenter)
+        last = self.settings.value("last_folder", "")
+        self.last_btn: QPushButton | None = None
+        if last and Path(last) != self.folder:
+            self.last_btn = QPushButton(tr("Continuar com «{folder}»", folder=Path(last).name or last))
+            self.last_btn.setToolTip(last)
+            self.last_btn.clicked.connect(lambda: self.open_last_folder(Path(last)))
+            lay.addWidget(self.last_btn, 0, Qt.AlignCenter)
         lay.addStretch()
         self.tabs.addTab(w, tr("Início"))
+
+    def open_last_folder(self, folder: Path) -> None:
+        # Só se confirma ao clicar: ao arrancar, uma pasta de rede desligada atrasava a janela.
+        if not folder.is_dir():
+            QMessageBox.warning(self, tr(APP_NAME), tr("A pasta {folder} não está acessível.", folder=folder))
+            return
+        self.open_folder(folder)
+
+    # ------------------------------------------------------------ opções por aplicar
+    def _options(self) -> tuple:
+        ocr = self.ocr_cb.isChecked()
+        return self.k_spin.value(), self.online_cb.isChecked(), ocr, self.ocr_lang.currentData() if ocr else None
+
+    def options_pending(self) -> bool:
+        return bool(self.articles) and self._applied is not None and self._options() != self._applied
+
+    def _mark_pending(self) -> bool:
+        """Realça «Reanalisar» quando há opções mudadas que ainda não tiveram efeito."""
+        pending = self.options_pending()
+        self.reload_btn.setProperty("pending", pending)
+        self.reload_btn.style().unpolish(self.reload_btn)
+        self.reload_btn.style().polish(self.reload_btn)
+        self.reload_act.setToolTip(tr("Aplicar as opções mudadas (F5)") if pending
+                                   else tr("Ler e agrupar de novo os PDFs da pasta (F5)"))
+        return pending
+
+    def _on_option_changed(self) -> None:
+        if not self.articles or self._applied is None:
+            return
+        self.statusBar().showMessage(tr("Opções por aplicar: clique em «Reanalisar».") if self._mark_pending()
+                                     else self._summary)
 
     # ------------------------------------------------------------ análise
     def open_folder(self, folder: Path) -> None:
@@ -830,8 +902,9 @@ class MainWindow(QMainWindow):
         analysed = self.pages.currentIndex() == 1
         self.pages.setCurrentIndex(0)
         self._set_busy(False)
+        self._mark_pending()
         if analysed:
-            (self.groups if self.articles else self.tabs).setFocus()
+            (self.groups if self.articles else self.start_btn).setFocus()
 
     def show_about(self, tab: int = 0) -> None:
         AboutDialog(self, start_tab=tab).exec()
@@ -877,7 +950,10 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, tr(APP_NAME), tr("A análise falhou:\n{message}", message=message))
 
     def _on_finished(self, articles: list, clusters: list) -> None:
+        place = self._place() if self.folder is not None and self.folder == self._shown[0] else None
+        self._return_to = None
         self.articles, self.clusters = articles, clusters
+        self._applied = self._options()
         self._shown = (self.folder, self.method_combo.currentData())
         self._pending_sizes.clear()
         self.set_watching(self.watch_act.isChecked())
@@ -891,6 +967,7 @@ class MainWindow(QMainWindow):
         for w in old_tabs:
             w.deleteLater()
         self.results_panel = None
+        self.results_btn.hide()
         self.search_index = SearchIndex(articles)
         self.groups.clear()
         self.panels = []
@@ -953,9 +1030,48 @@ class MainWindow(QMainWindow):
         n_notes = sum(1 for a in articles if a.note)
         if n_notes:
             msg += plural(n_notes, " · {n} com nota", " · {n} com notas")
+        self._summary = msg
         self.statusBar().showMessage(msg)
+        if place is not None:
+            self._restore_place(*place)
         if self.search_mode.currentData() == "text" and self.search.text().strip():
             self.run_text_search()
+
+    def _place(self) -> tuple:
+        """O que estava aberto: artigo e página, e as janelas temáticas (artigos e posição)."""
+        current = self.preview.article
+        article = (current.path, self.preview.page_no) if current is not None else self._return_to
+        windows = [({a.path for a in p.cluster.articles}, w.geometry()) for p, w in self.windows.items()]
+        return article, windows
+
+    def _restore_place(self, article: tuple[Path, int] | None, windows: list) -> None:
+        """Depois de reanalisar a mesma pasta, reabre as janelas dos grupos que se mantêm e o artigo."""
+        for paths, geometry in windows:
+            def overlap(p: ThemePanel) -> float:
+                now = {a.path for a in p.cluster.articles}
+                return len(now & paths) / max(1, len(now | paths))
+            free = [p for p in self.panels if p not in self.windows]
+            best = max(free, key=overlap, default=None)
+            if best is not None and overlap(best) >= 0.5:  # o mesmo critério dos nomes dos grupos
+                self.detach(best, geometry)
+        if article is None:
+            return
+        path, page = article
+        for panel in self.panels:
+            row = next((i for i, a in enumerate(panel.model.articles)
+                        if a.path == path and id(a) not in panel.model.secondary), None)
+            if row is None:
+                continue
+            if panel not in self.windows:
+                self.tabs.setCurrentWidget(panel)
+            index = panel.proxy.mapFromSource(panel.model.index(row, 0))
+            if index.isValid():
+                panel.table.selectRow(index.row())
+                panel.table.scrollTo(index)
+            else:  # escondido pelo filtro, que se mantém
+                self.preview.set_article(panel.model.articles[row])
+            self.preview.go(page)
+            return
 
     # ------------------------------------------------------------ grupos
     @staticmethod
@@ -1027,6 +1143,7 @@ class MainWindow(QMainWindow):
             self.tabs.removeTab(self.tabs.indexOf(self.results_panel))
             self.results_panel.deleteLater()
             self.results_panel = None
+            self.results_btn.hide()
 
     def _on_search_text(self, text: str) -> None:
         if self.search_mode.currentData() == "text":
@@ -1047,8 +1164,14 @@ class MainWindow(QMainWindow):
         parsed = parse_search(query)
         hits = self.search_index.search(parsed) if query else []
         self.results_panel.show_results(query, hits, highlight_terms(query), parsed)
-        self.tabs.setTabText(self.tabs.indexOf(self.results_panel), tr("🔍  Pesquisa ({n})", n=len(hits)))
-        self.tabs.setCurrentWidget(self.results_panel)
+        self.results_btn.setText(tr("🔍  Pesquisa ({n})", n=len(hits)))
+        self.results_btn.show()
+        self._show_results()
+
+    def _show_results(self) -> None:
+        if self.results_panel is not None:
+            self.tabs.setCurrentWidget(self.results_panel)
+            self._on_tab(self.tabs.currentIndex())
 
     def _open_search_hit(self, article: Article, page: int, terms: list) -> None:
         if page == NOTE_PAGE:
@@ -1068,19 +1191,26 @@ class MainWindow(QMainWindow):
 
     def _on_tab(self, index: int) -> None:
         panel = self.tabs.widget(index)
-        if panel in self.panels:
+        on_results = panel is not None and panel is self.results_panel
+        self.results_btn.setChecked(on_results)
+        if panel in self.panels or on_results:
             self.groups.blockSignals(True)
-            self.groups.setCurrentRow(self.panels.index(panel))
+            # Nos resultados nenhum grupo fica escolhido: clicar em qualquer um deles abre-o.
+            self.groups.setCurrentRow(-1 if on_results else self.panels.index(panel))
             self.groups.blockSignals(False)
 
-    def detach(self, panel) -> None:
+    def detach(self, panel, geometry=None) -> None:
         if not isinstance(panel, ThemePanel) or panel in self.windows:
             return
         self.tabs.removeTab(self.tabs.indexOf(panel))
         win = ThemeWindow(panel, self)
         win.closed.connect(self._reattach)
         self.windows[panel] = win
+        if geometry is not None:  # reaberta depois de reanalisar: no mesmo sítio, sem roubar o foco
+            win.setGeometry(geometry)
+            win.setAttribute(Qt.WA_ShowWithoutActivating)
         win.show()
+        panel.show()
 
     def _reattach(self, panel: ThemePanel) -> None:
         self.windows.pop(panel, None)
@@ -1105,6 +1235,7 @@ class MainWindow(QMainWindow):
             if index >= 0:
                 self.tabs.setTabText(index, self._tab_text(p))
             p.show_empty_message(text, matches)
+            p.refresh_symbols()
 
     def clear_filter(self) -> None:
         self.search.clear()
@@ -1208,11 +1339,18 @@ class MainWindow(QMainWindow):
             return None
         dlg = DuplicatesDialog(self.duplicate_groups, self.folder, self)
         dlg.article_requested.connect(self.select_article)
-        dlg.about_to_move.connect(lambda: self.preview.set_article(None))
+        dlg.about_to_move.connect(self._release_preview)
         dlg.files_moved.connect(self._on_duplicates_moved)
         if modal:
             dlg.exec()
         return dlg
+
+    def _release_preview(self) -> None:
+        """Fecha o PDF aberto (o Windows não o deixava mover) e guarda o sítio para lá voltar."""
+        current = self.preview.article
+        if current is not None:
+            self._return_to = (current.path, self.preview.page_no)
+        self.preview.set_article(None)
 
     def _on_duplicates_moved(self, moved: list) -> None:
         self.statusBar().showMessage(plural(len(moved), "{n} cópia posta de parte em «{folder}»",
@@ -1521,10 +1659,10 @@ class MainWindow(QMainWindow):
     def _after_files_changed(self, structure_changed: bool = False) -> None:
         """Atualiza a janela depois de renomear, juntar ou retirar PDFs, sem refazer a análise."""
         if structure_changed:
-            current = self.preview.article
+            applied = self._applied
             self._on_finished(self.articles, self.clusters)
-            if current is not None and current in self.articles:
-                self.select_article(current)
+            self._applied = applied  # não houve análise: o que estava por aplicar continua por aplicar
+            self._mark_pending()
             return
         for row, panel in enumerate(self.panels):
             panel.refresh()

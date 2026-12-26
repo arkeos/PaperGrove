@@ -24,6 +24,7 @@ from .. import APP_NAME
 from ..duplicates import DUPLICATES_FOLDER, is_extra_copy, keeper, move_to_duplicates, reason_text
 from ..i18n import plural, tr
 from ..models import Article
+from .models import source_label
 
 
 def _size(path: Path) -> str:
@@ -86,8 +87,7 @@ class DuplicatesDialog(QDialog):
                         pass
                 child = QTreeWidgetItem([art.path.name, str(folder) if str(folder) != "." else "·",
                                          str(art.page_count or ""), _size(art.path),
-                                         {"crossref": "CrossRef", "manual": tr("manual")}.get(
-                                             art.metadata.source, tr(art.metadata.source)),
+                                         source_label(art.metadata.source),
                                          "✓" if art is keep else ""])
                 child.setData(0, Qt.UserRole, art)
                 child.setToolTip(0, str(art.path))

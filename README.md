@@ -37,8 +37,8 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
      com um TF-IDF por grupo, como no BERTopic (sem as dependências pesadas do BERTopic:
      PyTorch, UMAP, numba). É um componente opcional do instalador (tipo «Completa»).
    Mudar de método reagrupa a pasta aberta; o texto, o OCR e o CrossRef vêm da cache.
-5. Cada grupo aparece num **separador**, que pode ser **aberto numa janela própria**
-   (botão ou duplo clique no separador). Fechar a janela devolve-o aos separadores.
+5. Os grupos aparecem na **lista à esquerda** e cada um pode ser **aberto numa janela própria**
+   (botão *Abrir em janela própria*). Fechar a janela devolve-o à janela principal.
 6. Clicar num artigo mostra a **pré-visualização** (páginas, zoom, abrir no leitor de PDF).
    No separador *Metadados / RIS* é possível corrigir os dados antes de exportar.
 7. **Exportação RIS** de todos os artigos, de um grupo ou da seleção. Cada registo inclui
@@ -120,6 +120,8 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     mostra os números; clicar num período lista os artigos e os termos mais frequentes (clicar
     num artigo abre-o na janela principal). Exporta PNG e CSV (Excel). As cores dos grupos são
     as mesmas dos grafos; artigos sem ano são contados à parte.
+    Na evolução dos temas, o nome de cada grupo está no fim da sua linha; clicar num grupo da
+    legenda realça-o.
 19. **Atualizações automáticas:** uma vez por dia a app pergunta ao GitHub (Releases) se há uma
     versão mais nova; se houver, mostra as novidades e *Instalar agora* descarrega o instalador,
     confirma o SHA-256 e instala em silêncio, voltando a abrir a app. Pode desligar-se em
@@ -158,6 +160,9 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     quantos artigos correspondem («2 de 7»).
 25. **Teclado:** Tab percorre os botões e sai das tabelas (as setas mudam de artigo). Grafos:
     Ctrl+G; linha temporal: Ctrl+T, com as setas, Início e Fim para escolher o período.
+26. **Opções por aplicar:** mudar o número de grupos, o OCR ou o modo online realça *Reanalisar*.
+    Depois de reanalisar a mesma pasta, voltam o artigo e a página que estavam abertos e as
+    janelas próprias dos grupos que se mantêm.
 
 Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
 à parte, «Sem texto», em vez de interromperem a análise.
@@ -229,7 +234,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
   cópia pesquisável do PDF. Autores raramente são detetados em PDFs digitalizados sem DOI.
 - Com menos de ~15 artigos os grupos são pouco estáveis; pode fixar-se o número de grupos.
 - Sem DOI, os metadados são estimados e devem ser revistos (a tabela indica a origem:
-  *CrossRef ✓*, *heurística* ou *manual*).
+  *CrossRef ✓*, *estimado · rever* ou *manual ✎*).
 - As correções ficam guardadas só neste computador (não são sincronizadas).
 - O grafo de coautoria depende dos autores identificados: vêm do CrossRef (com DOI) ou dos
   metadados do PDF, que muitas vezes estão vazios. Podem acrescentar-se à mão no separador
