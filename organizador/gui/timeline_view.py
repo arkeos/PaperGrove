@@ -60,10 +60,25 @@ def nice_step(max_value: float, ticks: int = 5) -> float:
     return 10 * mag
 
 
+def spread_labels(ends: list[tuple[float, int]], step: float, top: float,
+                  bottom: float) -> list[tuple[float, float, int]]:
+    """Afasta os nomes que ficariam sobrepostos. Devolve (y da linha, y do nome, grupo)."""
+    order = sorted(ends)
+    ys = []
+    for y, _ in order:
+        ys.append(max(y, ys[-1] + step) if ys else max(y, top))
+    limit = bottom
+    for i in range(len(ys) - 1, -1, -1):  # os que passaram do fundo sobem
+        ys[i] = min(ys[i], limit)
+        limit = ys[i] - step
+    return [(y, new, cid) for (y, cid), new in zip(order, ys)]
+
+
 class TimelineChart(QWidget):
     period_clicked = Signal(int)
 
     MARGIN = (52, 18, 18, 40)  # esquerda, topo, direita, baixo
+    FADED = 0.18  # opacidade dos outros grupos quando há um realçado
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -71,6 +86,7 @@ class TimelineChart(QWidget):
         self.mode = COUNT
         self.selected = -1
         self.series: list[int] = []
+        self.emphasis: int | None = None  # grupo realçado a partir da legenda
         self.setMouseTracking(True)
         self.setMinimumSize(520, 320)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -81,6 +97,8 @@ class TimelineChart(QWidget):
         self.series = [c.id for c in timeline.clusters]
         if any(-1 in p.articles for p in timeline.periods):
             self.series.append(-1)
+        if self.emphasis not in self.series:
+            self.emphasis = None
         if self.selected >= len(timeline.periods):
             self.selected = -1
         self.update()
@@ -88,7 +106,22 @@ class TimelineChart(QWidget):
     # ------------------------------------------------------------ geometria
     def _plot(self) -> QRectF:
         l, t, r, b = self.MARGIN
+        if self.mode == SHARE:
+            r = self._label_width() + 34  # nomes dos grupos no fim das linhas
         return QRectF(l, t, max(10, self.width() - l - r), max(10, self.height() - t - b))
+
+    def _label_width(self) -> int:
+        return int(min(210, self.width() * 0.24))
+
+    def _opacity(self, cid: int) -> float:
+        return 1.0 if self.emphasis is None or cid == self.emphasis else self.FADED
+
+    def emphasise(self, cid: int | None) -> None:
+        self.emphasis = cid if cid in self.series else None
+        self.update()
+
+    def series_name(self, cid: int) -> str:
+        return next((c.label for c in self.timeline.clusters if c.id == cid), tr("sem grupo"))
 
     def _slot(self) -> float:
         n = len(self.timeline.periods) if self.timeline else 1
@@ -195,7 +228,9 @@ class TimelineChart(QWidget):
                     path.closeSubpath()
                 else:
                     path.addRect(rect)
+                painter.setOpacity(self._opacity(cid))
                 painter.fillPath(path, series_color(cid))
+                painter.setOpacity(1.0)
                 bottom = top - gap
             if p.total:  # total por cima da barra (rótulo seletivo: só o total)
                 painter.setPen(INK_SOFT)
@@ -212,12 +247,15 @@ class TimelineChart(QWidget):
 
     def _paint_lines(self, painter: QPainter) -> None:
         periods = self.timeline.periods
-        for cid in self.series:
+        ends: list[tuple[float, int]] = []
+        for cid in sorted(self.series, key=lambda c: c == self.emphasis):  # o realçado por cima
             color = series_color(cid)
             points = [QPointF(self._x(i), self._y(100 * p.share(cid))) for i, p in enumerate(periods) if p.total]
             if not points:
                 continue
-            painter.setPen(QPen(color, 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            ends.append((points[-1].y(), cid))
+            painter.setOpacity(self._opacity(cid))
+            painter.setPen(QPen(color, 3 if cid == self.emphasis else 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             for a, b in zip(points, points[1:]):
                 painter.drawLine(a, b)
             painter.setPen(QPen(SURFACE, 2))  # anel da cor do fundo
@@ -225,6 +263,24 @@ class TimelineChart(QWidget):
             for pt in points:
                 painter.drawEllipse(pt, 4.5, 4.5)
             painter.setBrush(Qt.NoBrush)
+            painter.setOpacity(1.0)
+        if ends:
+            last = max(i for i, p in enumerate(periods) if p.total)
+            self._paint_names(painter, self._x(last), ends)
+
+    def _paint_names(self, painter: QPainter, x: float, ends: list[tuple[float, int]]) -> None:
+        """Nome de cada grupo no fim da sua linha: a cor sozinha não chega para as distinguir."""
+        plot, fm = self._plot(), painter.fontMetrics()
+        for y_line, y, cid in spread_labels(ends, fm.height() + 1, plot.top(), plot.bottom()):
+            painter.setOpacity(self._opacity(cid))
+            left = plot.right() + 22
+            painter.setPen(QPen(series_color(cid), 1.5))
+            painter.drawLine(QPointF(x + 6, y_line), QPointF(left - 4, y))
+            painter.setPen(INK)
+            painter.drawText(QRectF(left, y - fm.height() / 2, self._label_width(), fm.height()),
+                             Qt.AlignLeft | Qt.AlignVCenter,
+                             fm.elidedText(self.series_name(cid), Qt.ElideRight, self._label_width()))
+        painter.setOpacity(1.0)
 
     # ------------------------------------------------------------ interação
     def tooltip_text(self, index: int) -> str:
@@ -328,6 +384,9 @@ class TimelineWindow(QWidget):
         self.legend.setObjectName("hint")
         self.legend.setWordWrap(True)
         self.legend.setTextFormat(Qt.RichText)
+        self.legend.setTextInteractionFlags(Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
+        self.legend.setToolTip(tr("Clique num grupo para o realçar (de novo para voltar a ver todos)"))
+        self.legend.linkActivated.connect(self._toggle_emphasis)
 
         side = QWidget()
         side.setMinimumWidth(300)
@@ -398,6 +457,16 @@ class TimelineWindow(QWidget):
         self.info.setText(info.strip())
         self._update_legend()
 
+    def _toggle_emphasis(self, link: str) -> None:
+        cid = int(link)
+        self.chart.emphasise(None if self.chart.emphasis == cid else cid)
+        self._update_legend()
+
+    def _legend_item(self, cid: int, text: str) -> str:
+        weight = "bold" if cid == self.chart.emphasis else "normal"
+        return (f'<a href="{cid}" style="color:{INK_SOFT.name()}; text-decoration:none; font-weight:{weight}">'
+                f'<span style="color:{series_color(cid).name()}">■</span> {text}</a>')
+
     def _update_legend(self) -> None:
         tl = self.timeline
         parts = []
@@ -406,9 +475,9 @@ class TimelineWindow(QWidget):
             arrow = ""
             if len([p for p in tl.periods if p.total]) >= 4 and abs(trend) >= 10:
                 arrow = tr(" ↑ a crescer") if trend > 0 else tr(" ↓ a perder peso")
-            parts.append(f'<span style="color:{series_color(c.id).name()}">■</span> {escape(c.label)}{arrow}')
+            parts.append(self._legend_item(c.id, escape(c.label) + arrow))
         if -1 in self.chart.series:
-            parts.append(f'<span style="color:{OTHER}">■</span> {tr("sem grupo")}')
+            parts.append(self._legend_item(-1, tr("sem grupo")))
         self.legend.setText(" &nbsp; ".join(parts))
 
     # ------------------------------------------------------------ painel lateral

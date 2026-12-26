@@ -4,6 +4,7 @@ Uso, a partir da raiz do repositório:   python packaging/make_icon.py
 
 Cria:
   organizador/assets/icon.png        ícone da janela (256 px)
+  organizador/assets/check, down, up imagens das caixas de seleção e das listas
   packaging/icon.ico                 ícone do executável e do instalador (16–256 px)
   packaging/wizard-large*.bmp        imagem lateral do assistente de instalação
   packaging/wizard-small*.bmp        imagem do canto superior do assistente
@@ -86,12 +87,31 @@ def wizard_image(size: tuple[int, int], sheets: Image.Image, ratio: float) -> Im
     return img.convert("RGB")
 
 
+def draw_glyph(points, color, side: int, width: float = 2.0) -> Image.Image:
+    """Traço simples (visto, seta) numa grelha de 14 × 14."""
+    k = 16
+    img = Image.new("RGBA", (14 * k, 14 * k), (0, 0, 0, 0))
+    ImageDraw.Draw(img).line([(x * k, y * k) for x, y in points], fill=color, width=round(width * k), joint="curve")
+    return img.resize((side, side), Image.LANCZOS)
+
+
+def draw_controls(assets: Path) -> None:
+    """Imagens das caixas de seleção e das listas (style.py); «@2x» para ecrãs a 150% ou mais."""
+    ink = (59, 65, 80, 255)
+    glyphs = {"check": ([(3, 7.4), (6, 10.2), (11, 4.2)], (255, 255, 255, 255)),
+              "down": ([(3.5, 5.5), (7, 9), (10.5, 5.5)], ink), "up": ([(3.5, 8.5), (7, 5), (10.5, 8.5)], ink)}
+    for name, (points, color) in glyphs.items():
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            draw_glyph(points, color, 14 * scale).save(assets / f"{name}{suffix}.png")
+
+
 def main() -> None:
     icon = draw_icon()
     sheets = draw_sheets()
     assets = ROOT / "organizador" / "assets"
     assets.mkdir(parents=True, exist_ok=True)
     icon.resize((256, 256), Image.LANCZOS).save(assets / "icon.png", optimize=True)
+    draw_controls(assets)
     icon.save(ROOT / "packaging" / "icon.ico",
               sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)])
 

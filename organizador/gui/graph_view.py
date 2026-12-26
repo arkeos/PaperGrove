@@ -40,6 +40,7 @@ from .. import APP_NAME
 from ..graphs import AUTHORS, KEYWORDS, Graph, build_graph, dominant_cluster, layout, strip_accents, write_graphml
 from ..i18n import plural, tr
 from ..models import Article, Cluster
+from .style import MUTED
 
 # Paleta categórica (ordem fixa, validada para daltonismo). Grupos a partir do 9.º ficam a cinzento.
 PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -407,7 +408,7 @@ class GraphWindow(QWidget):
             item = QListWidgetItem(f"{self.full.nodes[other].label}  ({edge.weight})")
             item.setData(Qt.UserRole, other)
             if other not in self.graph.nodes:
-                item.setForeground(QColor("#9aa2b1"))
+                item.setForeground(QColor(MUTED))
                 item.setToolTip(tr("Escondido pelos filtros atuais"))
             self.neighbour_list.addItem(item)
 

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from .. import APP_NAME
 from ..i18n import plural, tr
 from ..models import Article
+from .style import MUTED
 from ..rename import DEFAULT_PATTERN, PRESETS, RenamePlan, plan_renames, unknown_fields
 
 
@@ -86,7 +87,7 @@ class RenameDialog(QDialog):
         self.tree.clear()
         bad = unknown_fields(self.pattern_text)
         self.plans = [] if bad else plan_renames(self.articles, self.pattern_text, self.ascii_cb.isChecked())
-        grey = QBrush(QColor("#8a8f98"))
+        grey = QBrush(QColor(MUTED))
         for i, plan in enumerate(self.plans):
             if plan.status == "same":
                 continue
