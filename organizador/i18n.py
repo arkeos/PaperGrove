@@ -1,13 +1,16 @@
-"""Idioma da interface: português europeu (por omissão) e inglês.
+"""Idioma da interface: português europeu (por omissão), inglês e francês.
 
-Os textos são escritos em português no código e passam por ``tr()``; a tradução inglesa
-está no dicionário ``EN`` (a chave é o texto português, com ``{campos}`` para valores).
+Os textos são escritos em português no código e passam por ``tr()``; as traduções
+estão nos dicionários ``EN`` (aqui) e ``FR`` (``i18n_fr``); a chave é o texto português, com
+``{campos}`` para valores.
 Um texto sem tradução aparece em português, nunca dá erro.
 """
 
 from __future__ import annotations
 
-LANGUAGES = {"pt": "Português", "en": "English"}
+from .i18n_fr import FR
+
+LANGUAGES = {"pt": "Português", "en": "English", "fr": "Français"}
 DEFAULT = "pt"
 
 _language = DEFAULT
@@ -24,14 +27,17 @@ def language() -> str:
 
 def tr(text: str, /, **values) -> str:
     """Traduz ``text`` para o idioma ativo e preenche os ``{campos}``."""
-    if _language == "en":
-        text = EN.get(text, text)
+    text = _TRANSLATIONS.get(_language, {}).get(text, text)
     return text.format(**values) if values else text
 
 
 def plural(n: int, one: str, many: str, /, **values) -> str:
-    """``plural(2, "{n} grupo", "{n} grupos")`` -> "2 grupos" (ou "2 groups")."""
-    return tr(one if n == 1 else many, n=n, **values)
+    """``plural(2, "{n} grupo", "{n} grupos")`` -> "2 grupos" (ou "2 groups").
+
+    Em francês o zero é singular («0 article»).
+    """
+    singular = n in (0, 1) if _language == "fr" else n == 1
+    return tr(one if singular else many, n=n, **values)
 
 
 EN: dict[str, str] = {
@@ -698,4 +704,9 @@ EN: dict[str, str] = {
     "{n} artigos com ano, de {first} a {last}.": "{n} articles with a year, from {first} to {last}.",
     "{n} artigos sem ano não aparecem (podem corrigir-se em Metadados / RIS).":
         "{n} articles without a year are not shown (you can fix them in Metadata / RIS).",
+    # --- nomes das barras de ferramentas (menu do botão direito)
+    "Barra principal": "Main toolbar",
+    "Opções da análise": "Analysis options",
 }
+
+_TRANSLATIONS = {"en": EN, "fr": FR}

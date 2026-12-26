@@ -367,7 +367,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ construção
     def _build_toolbar(self) -> None:
-        tb = QToolBar("Principal")
+        tb = QToolBar(tr("Barra principal"))
         tb.setMovable(False)
         self.addToolBar(tb)
 
@@ -457,7 +457,7 @@ class MainWindow(QMainWindow):
 
         # 2.ª linha: opções da análise.
         self.addToolBarBreak()
-        tb2 = QToolBar("Análise")
+        tb2 = QToolBar(tr("Opções da análise"))
         tb2.setObjectName("options")
         tb2.setMovable(False)
         self.addToolBar(tb2)

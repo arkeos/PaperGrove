@@ -1,4 +1,4 @@
-"""Idioma da interface: todos os textos marcados têm tradução inglesa."""
+"""Idioma da interface: todos os textos marcados têm tradução em inglês e em francês."""
 
 from __future__ import annotations
 
@@ -26,17 +26,27 @@ def _marked_strings():
                         pass
 
 
-def test_every_marked_string_has_english():
-    missing = sorted({(f, s) for f, s in _marked_strings() if s not in i18n.EN})
+TRANSLATIONS = pytest.mark.parametrize("texts", [i18n.EN, i18n.FR], ids=["en", "fr"])
+
+
+@TRANSLATIONS
+def test_every_marked_string_is_translated(texts):
+    missing = sorted({(f, s) for f, s in _marked_strings() if s not in texts})
     assert not missing, "\n".join(f"{f}: {s!r}" for f, s in missing)
 
 
-def test_english_placeholders_match():
+def test_french_covers_the_same_texts_as_english():
+    # Inclui os textos que chegam a tr() por variáveis (métodos, idiomas do OCR…).
+    assert set(i18n.FR) == set(i18n.EN)
+
+
+@TRANSLATIONS
+def test_placeholders_match(texts):
     import string
     fmt = string.Formatter()
-    for pt, en in i18n.EN.items():
+    for pt, other in texts.items():
         names = lambda s: {f for _, f, _, _ in fmt.parse(s) if f}
-        assert names(pt) == names(en), pt
+        assert names(pt) == names(other), pt
 
 
 @pytest.fixture
@@ -52,6 +62,57 @@ def test_tr_and_plural(english):
     assert i18n.tr("texto sem tradução") == "texto sem tradução"
     i18n.set_language("xx")
     assert i18n.language() == "pt"
+
+
+@pytest.fixture
+def french():
+    i18n.set_language("fr")
+    yield
+    i18n.set_language("pt")
+
+
+def test_french_plural_and_typography(french):
+    assert i18n.plural(0, "{n} artigo", "{n} artigos") == "0 article"
+    assert i18n.plural(1, "{n} artigo", "{n} artigos") == "1 article"
+    assert i18n.plural(2, "{n} artigo", "{n} artigos") == "2 articles"
+    # Espaço inseparável antes de «:» e dentro das aspas.
+    assert i18n.tr("Correções guardadas: «{title}»", title="X") == "Corrections enregistrées\u00a0: «\u00a0X\u00a0»"
+
+
+def test_main_window_in_french(french, pdf_folder: Path, tmp_path: Path):
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])  # noqa: F841
+    from organizador.gui.main_window import MainWindow
+    from organizador.pipeline import analyse_folder
+    from organizador.store import LocalStore
+
+    store = LocalStore(tmp_path / "d")
+    win = MainWindow(store=store)
+    assert win.open_act.text() == "📂  Ouvrir un dossier…"
+    assert [win.lang_combo.itemData(i) for i in range(win.lang_combo.count())] == ["pt", "en", "fr"]
+    assert win.lang_combo.currentData() == "fr"
+    win._on_finished(*analyse_folder(pdf_folder, online=False, store=store))
+    assert "articles dans" in win.statusBar().currentMessage()
+    win.panels[0].table.selectRow(0)
+    assert win.preview.tabs.tabText(0) == "Aperçu"
+    assert "Page 1 sur" in win.preview.page_lbl.text()
+    win.close()
+
+
+def test_qt_dialogs_have_a_translation_in_every_language():
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtCore import QLibraryInfo
+    folder = Path(QLibraryInfo.path(QLibraryInfo.TranslationsPath))
+    assert (folder / "qtbase_fr.qm").exists() and (folder / "qtbase_pt_BR.qm").exists()
+
+
+def test_installer_has_every_language():
+    iss = (SRC.parent / "packaging" / "installer.iss").read_text(encoding="utf-8")
+    messages = {lang: {line.split(".", 1)[1].split("=")[0] for line in iss.splitlines() if line.startswith(lang + ".")}
+                for lang in ("portuguese", "english", "french")}
+    assert messages["portuguese"] and messages["portuguese"] == messages["english"] == messages["french"]
+    for code in i18n.LANGUAGES:
+        assert f".AppLanguageCode={code}\n" in iss
 
 
 def test_pipeline_messages_in_english(english, pdf_folder: Path, tmp_path: Path):
@@ -93,9 +154,10 @@ def test_main_window_in_english(english, pdf_folder: Path, tmp_path: Path):
     win.close()
 
 
-def test_no_duplicate_keys():
-    src = (SRC / "i18n.py").read_text(encoding="utf-8")
+@pytest.mark.parametrize("file, name", [("i18n.py", "EN"), ("i18n_fr.py", "_TEXTS")])
+def test_no_duplicate_keys(file, name):
+    src = (SRC / file).read_text(encoding="utf-8")
     tree = ast.parse(src)
-    d = next(n.value for n in ast.walk(tree) if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "EN")
+    d = next(n.value for n in ast.walk(tree) if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == name)
     keys = [k.value for k in d.keys]
     assert len(keys) == len(set(keys)), [k for k in keys if keys.count(k) > 1]
