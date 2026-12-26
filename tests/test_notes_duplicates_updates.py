@@ -113,7 +113,7 @@ class _Session:
 
 def _release(tag, content=b"", digest=True, name=None):
     return {"tag_name": tag, "body": "Novidades da versão", "html_url": f"https://example.org/{tag}",
-            "assets": [{"name": name or f"OrganizadorArtigos-Setup-{tag.split('v')[-1]}.exe",
+            "assets": [{"name": name or f"PaperGrove-Setup-{tag.split('v')[-1]}.exe",
                         "browser_download_url": f"https://example.org/{tag}.exe", "size": len(content),
                         "digest": "sha256:" + hashlib.sha256(content).hexdigest() if digest else None}]}
 
@@ -146,9 +146,9 @@ def test_download_verifies_checksum(tmp_path: Path):
 
 def test_installer_arguments_keep_install_mode(monkeypatch):
     monkeypatch.setenv("ProgramFiles", r"C:\Program Files")
-    args = updater.installer_arguments(Path(r"C:\Program Files\Organizador de Artigos"))
+    args = updater.installer_arguments(Path(r"C:\Program Files\PaperGrove"))
     assert "/SILENT" in args and "/RELAUNCH=1" in args and "/ALLUSERS" in args
-    args = updater.installer_arguments(Path(r"C:\Users\ana\AppData\Local\Programs\Organizador de Artigos"))
+    args = updater.installer_arguments(Path(r"C:\Users\ana\AppData\Local\Programs\PaperGrove"))
     assert "/CURRENTUSER" in args
 
 

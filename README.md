@@ -1,4 +1,4 @@
-# Organizador de Artigos
+# PaperGrove
 
 Aplicação para Windows que ajuda investigadores a organizar coleções de artigos em PDF: agrupa-os
 por tema, mostra uma pré-visualização de cada um e exporta as referências em RIS, BibTeX ou
@@ -188,12 +188,16 @@ Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam n
 
 ## Instalar
 
-Descarregar `OrganizadorArtigos-Setup-x.y.z.exe` das
+Descarregar `PaperGrove-Setup-x.y.z.exe` das
 [Releases](https://github.com/arkeos/organizador-de-artigos/releases) do repositório e executar.
 Requer o Windows 10 ou 11 de 64 bits. As versões marcadas como *Pre-release* são de teste.
 O instalador não tem assinatura digital, por isso o Windows pode mostrar um aviso do SmartScreen.
 O instalador não pede privilégios de administrador. Opcionalmente, acrescenta
-*Organizar com o Organizador de Artigos* ao menu de clique direito das pastas no Explorador.
+*Organizar com o PaperGrove* ao menu de clique direito das pastas no Explorador.
+
+Até à versão 0.19.2 a aplicação chamava-se **Organizador de Artigos**. O instalador do PaperGrove
+atualiza essa versão e troca os atalhos. As notas, correções, etiquetas e definições mantêm-se: a
+pasta de dados continua a ser `%LOCALAPPDATA%\OrganizadorArtigos`.
 
 ## Desenvolvimento
 

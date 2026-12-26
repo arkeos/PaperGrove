@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_NAME
+from .. import APP_NAME, DATA_ID
 from ..graphs import AUTHORS, KEYWORDS, Graph, build_graph, dominant_cluster, layout, strip_accents, write_graphml
 from ..i18n import plural, tr
 from ..models import Article, Cluster
@@ -219,7 +219,7 @@ class GraphWindow(QWidget):
         super().__init__(parent, Qt.Window)
         self.setWindowTitle(tr("Grafos — {app}", app=tr(APP_NAME)))
         self.resize(1250, 780)
-        self.settings = QSettings("OrganizadorArtigos", "OrganizadorArtigos")
+        self.settings = QSettings(DATA_ID, DATA_ID)
         self.articles, self.clusters, self.group_of, self.folder = articles, clusters, group_of, folder
         self.full: Graph | None = None
         self.graph: Graph | None = None

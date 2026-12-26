@@ -38,7 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_NAME, __version__
+from .. import APP_NAME, DATA_ID, __version__
 from ..clustering import METHODS
 from ..duplicates import find_duplicates
 from ..i18n import LANGUAGES, language, plural, set_language, tr
@@ -334,7 +334,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(f"{tr(APP_NAME)} {__version__}")
         self.resize(1400, 860)
-        self.settings = QSettings("OrganizadorArtigos", "OrganizadorArtigos")
+        self.settings = QSettings(DATA_ID, DATA_ID)
         self.store = store or LocalStore(default_cache_dir())
         self.folder: Path | None = None
         self.articles: list[Article] = []

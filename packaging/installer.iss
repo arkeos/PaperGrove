@@ -1,34 +1,35 @@
 ; Instalador Windows (Inno Setup 6). Compilar depois do PyInstaller:
 ;   iscc packaging\installer.iss
-; Resultado: dist\installer\OrganizadorArtigos-Setup-<versão>.exe
+; Resultado: dist\installer\PaperGrove-Setup-<versão>.exe
 
-#define AppName "Organizador de Artigos"
+#define AppName "PaperGrove"
 #ifndef AppVersion
   #define AppVersion "0.9.0"
 #endif
-#define AppExe "OrganizadorArtigos.exe"
+#define AppExe "PaperGrove.exe"
 #define AppURL "https://github.com/arkeos/organizador-de-artigos"
 
 [Setup]
+; O AppId não muda: é ele que faz a instalação atualizar o «Organizador de Artigos» (nome até à 0.19.2).
 AppId={{7B0B4F6E-3C1D-4C3A-9F0B-2E7A3D5C9A11}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=Organizador de Artigos
+AppPublisher=PaperGrove
 AppPublisherURL={#AppURL}
 AppCopyright=© 2026 António Jorge Costa
 AppSupportURL={#AppURL}/issues
 AppComments=Organiza artigos em PDF por tema e exporta referências RIS (EndNote, Zotero, Mendeley).
 VersionInfoVersion={#AppVersion}
 VersionInfoDescription=Instalador do {#AppName}
-DefaultDirName={autopf}\OrganizadorArtigos
+DefaultDirName={autopf}\PaperGrove
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 ; Instala só para o utilizador atual (não pede privilégios de administrador).
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist\installer
-OutputBaseFilename=OrganizadorArtigos-Setup-{#AppVersion}
+OutputBaseFilename=PaperGrove-Setup-{#AppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -53,12 +54,12 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 
 [CustomMessages]
-portuguese.ContextMenu=Adicionar «Organizar com o Organizador de Artigos» ao menu das pastas (clique direito)
-english.ContextMenu=Add "Organise with Organizador de Artigos" to the folder right-click menu
-french.ContextMenu=Ajouter « Organiser avec Organizador de Artigos » au menu des dossiers (clic droit)
-portuguese.ContextMenuVerb=Organizar com o Organizador de Artigos
-english.ContextMenuVerb=Organise with Organizador de Artigos
-french.ContextMenuVerb=Organiser avec Organizador de Artigos
+portuguese.ContextMenu=Adicionar «Organizar com o PaperGrove» ao menu das pastas (clique direito)
+english.ContextMenu=Add "Organise with PaperGrove" to the folder right-click menu
+french.ContextMenu=Ajouter « Organiser avec PaperGrove » au menu des dossiers (clic droit)
+portuguese.ContextMenuVerb=Organizar com o PaperGrove
+english.ContextMenuVerb=Organise with PaperGrove
+french.ContextMenuVerb=Organiser avec PaperGrove
 portuguese.TypeFull=Completa (com agrupamento semântico)
 english.TypeFull=Full (with semantic grouping)
 french.TypeFull=Complète (avec regroupement sémantique)
@@ -98,9 +99,13 @@ Name: "contextmenu"; Description: "{cm:ContextMenu}"; GroupDescription: "{cm:Int
 ; Remove ficheiros de uma versão anterior que já não existam nesta.
 Type: filesandordirs; Name: "{app}\_internal"
 Type: filesandordirs; Name: "{app}\models"
+; Nome antigo da aplicação (até à 0.19.2): executável e atalhos.
+Type: files; Name: "{app}\OrganizadorArtigos.exe"
+Type: files; Name: "{autoprograms}\Organizador de Artigos.lnk"
+Type: files; Name: "{autodesktop}\Organizador de Artigos.lnk"
 
 [Files]
-Source: "..\dist\OrganizadorArtigos\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\PaperGrove\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\models\*"; DestDir: "{app}\models"; Components: semantic; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -109,6 +114,8 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:Ic
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
+; As chaves mantêm o nome antigo, «OrganizadorArtigos»: guardam as definições de quem já usava a aplicação
+; e a entrada do menu de contexto é substituída em vez de ficar repetida.
 ; Idioma inicial da aplicação = idioma escolhido no instalador (só se ainda não houver escolha).
 Root: HKCU; Subkey: "Software\OrganizadorArtigos\OrganizadorArtigos"; ValueType: string; ValueName: "language"; ValueData: "{cm:AppLanguageCode}"; Flags: createvalueifdoesntexist
 ; Clique direito numa pasta (e no fundo de uma pasta aberta) → abre e analisa essa pasta.
@@ -118,6 +125,9 @@ Root: HKA; Subkey: "Software\Classes\Directory\shell\OrganizadorArtigos\command"
 Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OrganizadorArtigos"; ValueType: string; ValueName: ""; ValueData: "{cm:ContextMenuVerb}"; Flags: uninsdeletekey; Tasks: contextmenu
 Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OrganizadorArtigos"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"",0"; Tasks: contextmenu
 Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OrganizadorArtigos\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%V"""; Tasks: contextmenu
+; Sem a opção do menu de contexto, tira a entrada de uma versão anterior (apontava para o executável antigo).
+Root: HKA; Subkey: "Software\Classes\Directory\shell\OrganizadorArtigos"; ValueType: none; Flags: deletekey; Tasks: not contextmenu
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OrganizadorArtigos"; ValueType: none; Flags: deletekey; Tasks: not contextmenu
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

@@ -83,7 +83,7 @@ EN: dict[str, str] = {
     "«{name}» já existe. Substituir?": "“{name}” already exists. Replace it?",
     "A pasta {folder} não está acessível. A lista de artigos mantém-se.":
         "The folder {folder} is not reachable. The article list is kept.",
-    # O nome da aplicação («Organizador de Artigos») é uma marca: não se traduz.
+    # O nome da aplicação («PaperGrove») é uma marca: não se traduz.
     # --- barra de ferramentas
     "📂  Abrir pasta…": "📂  Open folder…",
     "⟳  Reanalisar": "⟳  Re-analyse",

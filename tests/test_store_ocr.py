@@ -97,3 +97,12 @@ def test_ocr_reads_scanned_pdf(scanned_folder: Path, tessdata: Path, tmp_path: P
 def test_ocr_can_be_disabled(scanned_folder: Path, tmp_path: Path):
     [art], clusters = analyse_folder(scanned_folder, online=False, store=LocalStore(tmp_path), ocr_language=None)
     assert art.needs_ocr and not art.ocr_used
+
+
+def test_renamed_app_keeps_the_researchers_data_folder():
+    """A app mudou de nome para PaperGrove na 0.20.0; os dados ficam na pasta do nome antigo."""
+    from organizador import APP_NAME, DATA_ID
+    from organizador.pipeline import default_cache_dir
+    assert APP_NAME == "PaperGrove"
+    assert DATA_ID == "OrganizadorArtigos"
+    assert default_cache_dir().name == "OrganizadorArtigos"

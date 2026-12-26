@@ -149,7 +149,7 @@ class UpdateController(QObject):
             return not dlg.wasCanceled()
 
         try:
-            path = updater.download(info, Path(tempfile.gettempdir()) / "OrganizadorArtigos-update", step)
+            path = updater.download(info, Path(tempfile.gettempdir()) / "PaperGrove-update", step)
         except updater.UpdateError as exc:
             dlg.close()
             if str(exc) != "cancelled":

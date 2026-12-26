@@ -1,4 +1,4 @@
-name: Organizador de Artigos (Windows)
+name: PaperGrove (Windows)
 
 on:
   push:
@@ -50,6 +50,17 @@ jobs:
           $version = (python -c "import organizador; print(organizador.__version__)").Trim()
           choco install innosetup --no-progress -y | Out-Null
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging\installer.iss
+      - name: Atualização por cima da versão com o nome antigo (0.19.2)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download teste-v0.19.2 --pattern "*.exe" --dir "$env:RUNNER_TEMP\anterior"
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::Sem o instalador 0.19.2: atualização não testada"; exit 0 }
+          $new = (Get-ChildItem dist\installer\*.exe).FullName
+          $old = (Get-ChildItem "$env:RUNNER_TEMP\anterior\*.exe").FullName
+          .\packaging\test_upgrade.ps1 -Old $old -New $new
       # O instalador (~200 MB) vai para as Releases do repositório, públicas como ele, e não para os
       # artefactos do Actions, que têm um limite de espaço pequeno partilhado por toda a conta.
       #  - envio normal: pré-lançamento «teste-vX.Y.Z», substituído a cada build da mesma versão. A
@@ -67,7 +78,7 @@ jobs:
             if [[ "$GITHUB_REF_NAME" != "organizador-v$version" ]]; then
               echo "A etiqueta $GITHUB_REF_NAME não corresponde à versão $version"; exit 1
             fi
-            gh release create "$GITHUB_REF_NAME" "$exe" --title "Organizador de Artigos $version" \
+            gh release create "$GITHUB_REF_NAME" "$exe" --title "PaperGrove $version" \
               --generate-notes --latest
           else
             tag="teste-v$version"
@@ -75,6 +86,6 @@ jobs:
               gh release delete "$tag" --yes --cleanup-tag
             fi
             gh release create "$tag" "$exe" --prerelease --target "$GITHUB_SHA" \
-              --title "Organizador de Artigos $version (teste)" \
+              --title "PaperGrove $version (teste)" \
               --notes "Instalador de teste gerado a partir de $GITHUB_REF_NAME ($GITHUB_SHA)."
           fi
