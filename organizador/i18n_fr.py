@@ -320,6 +320,12 @@ _TEXTS: dict[str, str] = {
         "métadonnées et exporte des références RIS pour EndNote, Zotero ou Mendeley.",
     "Desenvolvida com a ajuda de IA (Claude Code, da Anthropic): veja o separador ao lado.":
         "Développée avec l’aide de l’IA (Claude Code, d’Anthropic) : voir l’onglet suivant.",
+    "Licença": "Licence",
+    "Software livre, distribuído com a licença {licence}. Pode usá-lo, estudá-lo, alterá-lo e "
+    "partilhá-lo nos termos dessa licença. É fornecido sem qualquer garantia.":
+        "Logiciel libre, distribué sous la licence {licence}. Vous pouvez l’utiliser, l’étudier, le "
+        "modifier et le partager selon les termes de cette licence. Il est fourni sans aucune garantie.",
+    "Código-fonte:": "Code source :",
     "Componentes de terceiros": "Composants tiers",
     "(com Tesseract OCR)": "(avec Tesseract OCR)",
     "(idiomas do OCR)": "(langues de l’OCR)",

@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from organizador import i18n
-from organizador.gui.about import load_stats, stats_html
+from organizador import COPYRIGHT, SOURCE_URL, __version__, i18n
+from organizador.gui.about import about_html, load_stats, stats_html
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -48,6 +48,28 @@ def test_stats_html_en_and_missing():
         assert "not included" in stats_html(None)
     finally:
         i18n.set_language("pt")
+
+
+@pytest.mark.parametrize("lang, heading", [("pt", "Licença"), ("en", "Licence"), ("fr", "Licence")])
+def test_about_shows_the_licence(lang, heading):
+    i18n.set_language(lang)
+    try:
+        page = about_html()
+    finally:
+        i18n.set_language("pt")
+    assert f"<h3>{heading}</h3>" in page and COPYRIGHT in page
+    assert f"<a href='{SOURCE_URL}/blob/main/LICENSE'>GNU AGPL v3</a>" in page
+
+
+def test_licence_goes_with_the_installer():
+    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in (ROOT / "LICENSE").read_text(encoding="utf-8")
+    script = (ROOT / "packaging" / "installer.iss").read_text(encoding="utf-8")
+    assert "InfoBeforeFile=..\\LICENSE" in script and 'Source: "..\\LICENSE"' in script
+    assert f"AppCopyright={COPYRIGHT}" in script
+
+
+def test_citation_has_the_current_version():
+    assert f'version: "{__version__}"' in (ROOT / "CITATION.cff").read_text(encoding="utf-8")
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="sem git")
