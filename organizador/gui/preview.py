@@ -6,7 +6,7 @@ import copy
 import threading
 
 import pymupdf as fitz
-from PySide6.QtCore import QRectF, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QElapsedTimer, QRectF, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QFormLayout,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSpinBox,
     QTabWidget,
     QToolButton,
     QVBoxLayout,
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from .. import APP_NAME
 from ..crossref import fill_missing, normalize_doi
+from ..extract import read_error
 from ..i18n import tr
 from ..models import Article, Metadata
 from ..store import LocalStore, parse_tags
@@ -32,6 +34,9 @@ from .plain import plain_label
 
 
 class PageView(QScrollArea):
+    page_step = Signal(int)  # passar à página seguinte (1) ou anterior (-1)
+    TURN_PAUSE = 350  # ms: um só gesto no rato ou no touchpad não salta várias páginas
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWidgetResizable(True)
@@ -40,6 +45,30 @@ class PageView(QScrollArea):
         self.label.setAlignment(Qt.AlignCenter)
         self.label.setObjectName("placeholder")
         self.setWidget(self.label)
+        self.setAccessibleName(tr("Página do PDF"))
+        self._since_turn = QElapsedTimer()
+
+    def _turn(self, step: int) -> bool:
+        """No fim (ou no princípio) da página, passa à seguinte (ou à anterior)."""
+        bar = self.verticalScrollBar()
+        if bar.value() != (bar.maximum() if step > 0 else bar.minimum()):
+            return False
+        if not self._since_turn.isValid() or self._since_turn.elapsed() >= self.TURN_PAUSE:
+            self._since_turn.start()
+            self.page_step.emit(step)
+        return True
+
+    def wheelEvent(self, event):
+        dy = event.angleDelta().y()
+        if dy and not event.modifiers() and self._turn(-1 if dy > 0 else 1):
+            event.accept()
+            return
+        super().wheelEvent(event)
+
+    def keyPressEvent(self, event):
+        step = {Qt.Key_PageDown: 1, Qt.Key_PageUp: -1}.get(event.key())
+        if step is None or not self._turn(step):
+            super().keyPressEvent(event)
 
     def show_image(self, image: QImage | None, message: str = "") -> None:
         if image is None:
@@ -53,6 +82,7 @@ class PreviewPanel(QWidget):
     """Mostra páginas do PDF selecionado e permite corrigir os metadados."""
 
     metadata_changed = Signal(object)  # Article
+    review_requested = Signal(object)  # Article: os metadados estimados estão certos
     export_requested = Signal(object)  # Article
     markdown_requested = Signal(object)  # Article
     note_changed = Signal(object)  # Article
@@ -80,7 +110,14 @@ class PreviewPanel(QWidget):
         # Barra de navegação
         self.prev_btn = QToolButton(text="◀")
         self.next_btn = QToolButton(text="▶")
-        self.page_lbl = QLabel("–")
+        self.page_box = QSpinBox()  # mostra «Página 3 de 12»; escreve-se o número para lá ir
+        self.page_box.setObjectName("page")
+        self.page_box.setButtonSymbols(QSpinBox.NoButtons)
+        self.page_box.setAlignment(Qt.AlignCenter)
+        self.page_box.setKeyboardTracking(False)
+        self.page_box.setToolTip(tr("Escreva o número da página e carregue em Enter"))
+        self.page_box.setAccessibleName(tr("Página"))
+        self.page_box.valueChanged.connect(lambda n: self.go(n - 1 - self.page_no))
         self.zoom_out = QToolButton(text="−")
         self.zoom_in = QToolButton(text="+")
         self.open_btn = QPushButton(tr("Abrir PDF"))
@@ -98,7 +135,7 @@ class PreviewPanel(QWidget):
             w.setAccessibleName(text)  # os leitores de ecrã liam só o símbolo
         nav = QHBoxLayout()
         nav.addWidget(self.prev_btn)
-        nav.addWidget(self.page_lbl)
+        nav.addWidget(self.page_box)
         nav.addWidget(self.next_btn)
         nav.addStretch()
         nav.addWidget(self.zoom_out)
@@ -107,10 +144,12 @@ class PreviewPanel(QWidget):
         nav.addWidget(self.md_btn)
 
         self.view = PageView()
+        self.view.page_step.connect(self._turn_page)
 
         # Separador de metadados
         self.f_title = QLineEdit()
         self.f_authors = QPlainTextEdit()
+        self.f_authors.setTabChangesFocus(True)
         self.f_authors.setPlaceholderText(tr("Um autor por linha: Apelido, Nome"))
         self.f_year = QLineEdit()
         self.f_journal = QLineEdit()
@@ -119,6 +158,9 @@ class PreviewPanel(QWidget):
         self.f_pages = QLineEdit()
         self.f_doi = QLineEdit()
         self.f_doi.setPlaceholderText("10.xxxx/…")
+        for w, name in ((self.f_volume, tr("Volume")), (self.f_issue, tr("Número")), (self.f_pages, tr("Páginas")),
+                        (self.f_doi, "DOI")):
+            w.setAccessibleName(name)
         self.doi_btn = QPushButton(tr("Completar pelo DOI"))
         self.doi_btn.setToolTip(tr("Procura este DOI no CrossRef e preenche os campos em falta\n"
                                    "(revista, volume, número, páginas, editora, ISSN/ISBN…).\n"
@@ -136,6 +178,7 @@ class PreviewPanel(QWidget):
         self.f_keywords = QLineEdit()
         self.f_keywords.setPlaceholderText(tr("separadas por ;"))
         self.f_abstract = QPlainTextEdit()
+        self.f_abstract.setTabChangesFocus(True)
         self.source_lbl = plain_label()
         self.source_lbl.setObjectName("hint")
         self.source_lbl.setWordWrap(True)
@@ -169,10 +212,7 @@ class PreviewPanel(QWidget):
         form.addRow("", self.source_lbl)
         form.addRow(tr("Termos"), self.terms_lbl)
         self.save_btn = QPushButton(tr("Guardar correções"))
-        self.save_btn.setToolTip(tr("As correções ficam guardadas neste computador e são\n"
-                                    "reaplicadas sempre que o PDF voltar a ser analisado.\n"
-                                    "Também se guardam sozinhas ao mudar de artigo."))
-        self.save_btn.clicked.connect(lambda: self.save_metadata())
+        self.save_btn.clicked.connect(self._on_save_clicked)
         self.reset_btn = QPushButton(tr("Repor"))
         self.reset_btn.setToolTip(tr("Desfaz as alterações por guardar. Se não houver nenhuma, repõe os\n"
                                      "metadados automáticos (do PDF/CrossRef) e apaga as correções\n"
@@ -218,6 +258,8 @@ class PreviewPanel(QWidget):
 
         # Separador de notas pessoais (guardadas automaticamente).
         self.note_edit = QPlainTextEdit()
+        self.note_edit.setTabChangesFocus(True)
+        self.note_edit.setAccessibleName(tr("Notas pessoais"))
         self.note_edit.setPlaceholderText(tr("Escreva aqui as suas notas sobre este artigo: ideias, citações, "
                                              "onde o vai usar…\nSão guardadas automaticamente neste computador, "
                                              "entram na exportação RIS (campo Notes) e no .md."))
@@ -229,6 +271,7 @@ class PreviewPanel(QWidget):
         self.note_timer.setInterval(800)
         self.note_timer.timeout.connect(self.save_note)
         self.tags_edit = QLineEdit()
+        self.tags_edit.setAccessibleName(tr("Etiquetas"))
         self.tags_edit.setPlaceholderText(tr("Etiquetas separadas por vírgulas: método, capítulo 2, a ler…"))
         self.tags_edit.setToolTip(tr("As etiquetas ficam guardadas neste computador, entram na exportação RIS\n"
                                      "(campo Keywords) e no .md, e servem para filtrar: escreva #etiqueta\n"
@@ -309,8 +352,9 @@ class PreviewPanel(QWidget):
         self.lookup_lbl.setText("")
         enabled = article is not None
         for w in (self.prev_btn, self.next_btn, self.zoom_in, self.zoom_out, self.open_btn, self.md_btn,
-                  self.save_btn, self.ris_btn, self.doi_btn):
+                  self.ris_btn, self.doi_btn):
             w.setEnabled(enabled)
+        self._show_page_number()
         if article is None:
             self.title.setText(tr("Pré-visualização"))
             self.view.show_image(None, tr("Selecione um artigo para ver a pré-visualização."))
@@ -325,7 +369,10 @@ class PreviewPanel(QWidget):
                 self.doc = None
                 self.view.show_image(None, tr("PDF protegido por palavra-passe"))
         except Exception as exc:
-            self.view.show_image(None, tr("Não foi possível abrir o PDF:\n{error}", error=exc))
+            self.view.show_image(None, read_error(article.path, exc)[1])
+        if self.doc is None:  # nada para folhear nem converter; «Abrir PDF» pode servir noutro leitor
+            for w in (self.prev_btn, self.next_btn, self.zoom_in, self.zoom_out, self.md_btn):
+                w.setEnabled(False)
         self._fill_form()
         self._fill_note()
         self.render()
@@ -337,9 +384,28 @@ class PreviewPanel(QWidget):
             self._render_page()
         except Exception as exc:  # página danificada: as outras podem estar bem
             self.view.show_image(None, tr("Não foi possível mostrar esta página:\n{error}", error=exc))
-        self.page_lbl.setText(tr("Página {page} de {total}", page=self.page_no + 1, total=self.doc.page_count))
+        self._show_page_number()
         self.prev_btn.setEnabled(self.page_no > 0)
         self.next_btn.setEnabled(self.page_no < self.doc.page_count - 1)
+
+    def _show_page_number(self) -> None:
+        box, total = self.page_box, self.doc.page_count if self.doc is not None else 0
+        box.blockSignals(True)
+        before, after = tr("Página {page} de {total}", page="\0", total=total).split("\0")
+        box.setSpecialValueText("" if total else "–")  # o Qt mostra-o no valor mínimo
+        box.setPrefix(before if total else "")
+        box.setSuffix(after if total else "")
+        box.setRange(1 if total else 0, total)
+        box.setValue(self.page_no + 1 if total else 0)
+        box.setEnabled(total > 1)
+        box.blockSignals(False)
+
+    def _turn_page(self, step: int) -> None:
+        before = self.page_no
+        self.go(step)
+        if self.page_no != before:
+            bar = self.view.verticalScrollBar()
+            bar.setValue(bar.minimum() if step > 0 else bar.maximum())
 
     def _render_page(self) -> None:
         page = self.doc[self.page_no]
@@ -473,7 +539,29 @@ class PreviewPanel(QWidget):
 
     def _can_reset(self) -> bool:
         a = self.article
-        return a is not None and (self.has_edits() or (a.metadata.source == "manual" and a.auto_metadata is not None))
+        return a is not None and (self.has_edits() or (a.metadata.source in ("manual", "revisto")
+                                                       and a.auto_metadata is not None))
+
+    def _update_save_button(self) -> None:
+        """O botão guarda as correções ou, se não houver nenhuma, confirma os metadados estimados."""
+        a = self.article
+        edits = self.has_edits()
+        review = a is not None and not edits and not a.error and a.metadata.source == "heurística"
+        self.save_btn.setText(tr("Marcar como revisto") if review else tr("Guardar correções"))
+        self.save_btn.setToolTip(
+            tr("Os metadados estimados estão certos: o artigo deixa de aparecer como «estimado · rever».") if review
+            else tr("As correções ficam guardadas neste computador e são\n"
+                    "reaplicadas sempre que o PDF voltar a ser analisado.\n"
+                    "Também se guardam sozinhas ao mudar de artigo."))
+        self.save_btn.setEnabled(review or edits)
+
+    def _on_save_clicked(self) -> None:
+        if self.article is None:
+            return
+        if self.has_edits():
+            self.save_metadata()
+        else:
+            self.review_requested.emit(self.article)
 
     def _on_form_edited(self) -> None:
         if self._loading_form or self.article is None:
@@ -481,6 +569,7 @@ class PreviewPanel(QWidget):
         self.meta_status.setText(tr("Alterações por guardar: guardam-se sozinhas ao mudar de artigo.")
                                  if self.has_edits() else "")
         self.reset_btn.setEnabled(self._can_reset())
+        self._update_save_button()
 
     def _fill_form(self) -> None:
         self._loading_form = True
@@ -491,6 +580,7 @@ class PreviewPanel(QWidget):
         self._form_values = self._read_form()
         self.meta_status.setText("")
         self.reset_btn.setEnabled(self._can_reset())
+        self._update_save_button()
 
     def _show_metadata(self) -> None:
         a = self.article
@@ -513,7 +603,8 @@ class PreviewPanel(QWidget):
             self.terms_lbl.setText("")
             return
         src = tr({"crossref": "Metadados confirmados no CrossRef.",
-                  "manual": "Metadados corrigidos manualmente (guardados neste computador)."}.get(
+                  "manual": "Metadados corrigidos manualmente (guardados neste computador).",
+                  "revisto": "Metadados estimados a partir do PDF e confirmados por si."}.get(
             m.source, "Metadados estimados a partir do PDF: convém rever antes de exportar."))
         if a.ocr_used:
             src += tr(" Texto obtido por OCR (PDF digitalizado): confirme título e autores.")
@@ -659,9 +750,9 @@ class PreviewPanel(QWidget):
             self.lookup_lbl.setText("")
             self._fill_form()
             return
-        if a.auto_metadata is None or a.metadata.source != "manual":
+        if a.auto_metadata is None or a.metadata.source not in ("manual", "revisto"):
             return
-        if confirm and QMessageBox.question(
+        if confirm and a.metadata.source == "manual" and QMessageBox.question(
                 self, tr(APP_NAME), tr("Apagar as correções manuais deste artigo e repor os metadados automáticos?")
         ) != QMessageBox.Yes:
             return

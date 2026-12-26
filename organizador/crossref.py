@@ -67,6 +67,7 @@ class CrossRefClient:
         self._cache: dict[str, dict] = {}
         self._dirty = False
         self._saved_at = -SAVE_INTERVAL
+        self.thread = threading.local()  # .offline: o último pedido desta tarefa falhou por falta de rede
         self.network_errors = 0  # pedidos falhados por falta de rede (não ficam em cache)
         if cache_file and cache_file.exists():
             try:
@@ -104,6 +105,7 @@ class CrossRefClient:
         except requests.RequestException:
             with self._lock:
                 self.network_errors += 1
+            self.thread.offline = True
             return None  # sem rede: não guardar em cache para tentar de novo mais tarde
         try:
             data = resp.json().get("message") if resp.status_code == 200 else {}

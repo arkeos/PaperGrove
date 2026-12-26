@@ -2,6 +2,7 @@
 
 - ``edicoes.json``: metadados corrigidos à mão (sobrepõem-se aos do PDF e do CrossRef);
 - ``grupos.json``: nomes dados à mão aos grupos temáticos;
+- ``movidos.json``: artigos mudados de grupo à mão;
 - ``notas.json``: notas pessoais sobre cada artigo;
 - ``etiquetas.json``: etiquetas que o investigador dá a cada artigo;
 - ``ocr/<chave>.json``: texto obtido por OCR (o OCR é lento, só se faz uma vez por PDF).
@@ -111,6 +112,8 @@ class LocalStore:
         self._protected: set[Path] = set()  # ficheiros que não foi possível ler nem pôr de lado
         self._edits: dict[str, dict] = self._load(self.edits_file, {})
         self._groups: list[dict] = self._load(self.groups_file, [])
+        self.moves_file = self.folder / "movidos.json"
+        self._moves: dict[str, dict] = self._load(self.moves_file, {})
         self.notes_file = self.folder / "notas.json"
         self._notes: dict[str, dict] = self._load(self.notes_file, {})
         self.tags_file = self.folder / "etiquetas.json"
@@ -146,7 +149,8 @@ class LocalStore:
         if not entry:
             return None
         meta = metadata_from_dict(entry.get("metadata", {}))
-        meta.source = "manual"
+        if meta.source != "revisto":
+            meta.source = "manual"
         return meta
 
     def save_edit(self, key: str, metadata: Metadata, path: Path | None = None) -> bool:
@@ -220,6 +224,26 @@ class LocalStore:
                 result[ci] = self._groups[gi]["nome"]
                 used.add(gi)
         return result
+
+    # ------------------------------------------------------------ artigos mudados de grupo (0.21.0)
+    def moves(self) -> dict[str, set[str]]:
+        """Chave do artigo -> chaves dos artigos com que o investigador o quis juntar."""
+        return {k: set(e.get("membros", [])) for k, e in self._moves.items() if isinstance(e, dict)}
+
+    def save_moves(self, records: dict[str, list[str] | None]) -> bool:
+        """Guarda as mudanças de grupo (``None`` apaga a do artigo). Devolve False se o disco falhar."""
+        with self._lock:
+            for key, members in records.items():
+                if members is None:
+                    self._moves.pop(key, None)
+                else:
+                    self._moves[key] = {"membros": members,
+                                        "guardado": datetime.now().isoformat(timespec="seconds")}
+            try:
+                self._write(self.moves_file, self._moves)
+                return True
+            except OSError:
+                return False
 
     # ------------------------------------------------------------ notas pessoais
     def get_note(self, key: str) -> str:

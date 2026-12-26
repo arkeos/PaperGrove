@@ -364,6 +364,12 @@ def layout(graph: Graph, iterations: int = 200, seed: int = 7) -> dict[str, tupl
     blocks: list[tuple[list[str], np.ndarray]] = []
     for keys in linked:
         pos = _force_layout(keys, graph, iterations, seed)
+        pos = pos - np.median(pos, axis=0)
+        far = np.linalg.norm(pos, axis=1)
+        # Um nó muito afastado encolhia todos os outros: passa a ficar logo a seguir ao conjunto.
+        limit = 1.25 * np.percentile(far, 90)
+        if limit > 0:
+            pos = pos * np.minimum(1.0, limit / np.maximum(far, 1e-9))[:, None]
         span = np.abs(pos).max() or 1.0
         pos = pos / span * np.sqrt(len(keys)) * 0.5  # componentes maiores ocupam mais espaço
         blocks.append((keys, pos))

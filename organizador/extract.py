@@ -277,6 +277,15 @@ def apply_ocr(article: Article, result: dict) -> None:
     article.ocr_used = True
 
 
+def read_error(path: Path, exc: Exception) -> tuple[str, str]:
+    """(tipo, explicação) de um PDF que não abriu, sem a mensagem em inglês do PyMuPDF."""
+    if isinstance(exc, FileNotFoundError) or not path.exists():
+        return "missing", tr("Não foi possível ler o PDF: o ficheiro já não está na pasta.")
+    if isinstance(exc, fitz.FileDataError):
+        return "damaged", tr("Não foi possível ler o PDF: o ficheiro está danificado ou não é um PDF.")
+    return "", tr("Não foi possível ler o PDF: {error}", error=exc)
+
+
 def extract_article(path: Path) -> Article:
     """Lê um PDF e devolve o texto inicial e metadados heurísticos."""
     article = Article(path=path)
@@ -284,7 +293,7 @@ def extract_article(path: Path) -> Article:
         article.key = file_key(path)
         with fitz.open(path) as doc:
             if doc.needs_pass:
-                article.error = tr("PDF protegido por palavra-passe")
+                article.error, article.error_kind = tr("PDF protegido por palavra-passe"), "protected"
                 return article
             article.page_count = doc.page_count
             article.pages = [clean_text(doc[i].get_text())
@@ -295,7 +304,7 @@ def extract_article(path: Path) -> Article:
                 article.needs_ocr = True
             article.metadata = heuristic_metadata(doc, article.text)
     except Exception as exc:  # PDFs corrompidos não devem parar a análise
-        article.error = tr("Não foi possível ler o PDF: {error}", error=exc)
+        article.error_kind, article.error = read_error(path, exc)
     return article
 
 

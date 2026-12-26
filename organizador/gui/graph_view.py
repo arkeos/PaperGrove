@@ -87,6 +87,7 @@ class GraphCanvas(QGraphicsView):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._zoomed = False
         self.setScene(QGraphicsScene(self))
         self.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
         self.setDragMode(QGraphicsView.ScrollHandDrag)
@@ -97,11 +98,14 @@ class GraphCanvas(QGraphicsView):
         self.graph: Graph | None = None
         self.selected = ""
         self.lines: list[tuple[QGraphicsLineItem, NodeItem, NodeItem]] = []
+        self.ranked: list[str] = []
+        self.n_labels = 0
 
     def show_graph(self, graph: Graph, positions: dict[str, tuple[float, float]], n_labels: int = 25) -> None:
         scene = self.scene()
         scene.clear()
         self.items_by_key, self.graph, self.selected = {}, graph, ""
+        self.ranked, self.n_labels = [], n_labels
         self.lines: list[tuple[QGraphicsLineItem, NodeItem, NodeItem]] = []
         if not graph.nodes:
             return
@@ -136,7 +140,8 @@ class GraphCanvas(QGraphicsView):
         font = QFont()
         font.setPointSizeF(8.5)
         ranked = sorted(graph.nodes, key=lambda k: (-graph.nodes[k].size, -len(self.items_by_key[k].edges)))
-        for i, key in enumerate(ranked):
+        self.ranked = ranked
+        for key in ranked:
             item = self.items_by_key[key]
             label = QGraphicsSimpleTextItem(graph.nodes[key].label)
             label.setFont(font)
@@ -145,10 +150,12 @@ class GraphCanvas(QGraphicsView):
             label.setPos(item.pos() + QPointF(item.radius + 2, -item.radius - 2))
             label.setZValue(3)
             item.label = label
-            item.always_label = i < n_labels
-            label.setVisible(item.always_label)
+            label.hide()  # _place_labels escolhe os que cabem
             scene.addItem(label)
-        scene.setSceneRect(scene.itemsBoundingRect().adjusted(-60, -60, 60, 60))
+        # Só os nós contam: os nomes têm tamanho fixo no ecrã e, medidos na cena, encolhiam o grafo.
+        xs = [i.pos().x() for i in self.items_by_key.values()]
+        ys = [i.pos().y() for i in self.items_by_key.values()]
+        scene.setSceneRect(QRectF(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)).adjusted(-60, -40, 130, 40))
         self.fit()
 
     def _tooltip(self, node) -> str:
@@ -163,10 +170,51 @@ class GraphCanvas(QGraphicsView):
     def fit(self) -> None:
         if self.scene().items():
             self.fitInView(self.scene().sceneRect(), Qt.KeepAspectRatio)
+        self._zoomed = False
+        self._place_labels()
+
+    def _free_labels(self, keys: list[str], limit: int | None = None) -> set[str]:
+        """Os nomes que cabem sem se sobrepor, por ordem de importância."""
+        placed: list[QRectF] = []
+        out: set[str] = set()
+        for key in keys:
+            if limit is not None and len(out) >= limit:
+                break
+            label = self.items_by_key[key].label
+            size = label.boundingRect()
+            corner = self.viewportTransform().map(label.pos())
+            rect = QRectF(corner.x(), corner.y(), size.width() + 4, size.height())
+            if not any(rect.intersects(other) for other in placed):
+                placed.append(rect)
+                out.add(key)
+        return out
+
+    def _place_labels(self) -> None:
+        """Ao aproximar há mais espaço, por isso aparecem mais nomes."""
+        if not self.ranked:
+            return
+        zoom = max(1.0, self.transform().m11() / max(self._fit_scale(), 1e-6))
+        free = self._free_labels(self.ranked, int(self.n_labels * zoom ** 2))
+        for key, item in self.items_by_key.items():
+            item.always_label = key in free
+        self.highlight(self.selected)
+
+    def _fit_scale(self) -> float:
+        rect, view = self.scene().sceneRect(), self.viewport().size()
+        return min(view.width() / max(rect.width(), 1), view.height() / max(rect.height(), 1))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self._zoomed:
+            self._place_labels()
+        else:
+            self.fit()  # ocupa a área toda, a não ser que a pessoa já tenha escolhido o zoom
 
     def wheelEvent(self, event):
         factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
         self.scale(factor, factor)
+        self._zoomed = True
+        self._place_labels()
 
     def select(self, key: str) -> None:
         self.selected = key
@@ -182,12 +230,14 @@ class GraphCanvas(QGraphicsView):
         """Realça o nó e os vizinhos; os restantes ficam esbatidos."""
         focus = self.items_by_key.get(key)
         near = ({focus} | {n for _, n in focus.edges}) if focus else set()
+        named = self._free_labels([key, *(k for k in self.ranked if k != key and self.items_by_key[k] in near)]
+                                  ) if focus else set()
         for item in self.items_by_key.values():
             item.setOpacity(1.0 if focus is None or item in near else 0.25)
             ring = QColor("#13306e") if item is focus else QColor("#ffffff")
             item.setPen(QPen(ring, 2.5 if item is focus else 1.5))
             if item.label is not None:
-                item.label.setVisible(item.always_label if focus is None else item in near)
+                item.label.setVisible(item.always_label if focus is None else item.key in named)
         for line, a, b in self.lines:
             width = line.data(0)
             if focus is not None and focus in (a, b):
@@ -291,11 +341,14 @@ class GraphWindow(QWidget):
         self.node_info.setWordWrap(True)
         self.article_list = QListWidget()
         self.article_list.setWordWrap(True)
+        self.article_list.setAccessibleName(tr("Artigos"))
         self.article_list.itemClicked.connect(self._on_article_item)
         self.article_list.itemActivated.connect(self._on_article_item)  # Enter
         self.article_list.setToolTip(tr("Clique para abrir o artigo na janela principal"))
         self.neighbour_list = QListWidget()
         self.neighbour_list.itemClicked.connect(lambda it: self.select_node(it.data(Qt.UserRole)))
+        self.neighbour_list.itemActivated.connect(lambda it: self.select_node(it.data(Qt.UserRole)))  # Enter
+        self.neighbour_list.setAccessibleName(tr("Nós ligados"))
         self.neighbour_title = QLabel()
         self.neighbour_title.setObjectName("hint")
         sl = QVBoxLayout(side)

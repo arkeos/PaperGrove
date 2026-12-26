@@ -53,8 +53,14 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
    Mudar de método reagrupa a pasta aberta; o texto, o OCR e o CrossRef vêm da cache.
 5. Os grupos aparecem na **lista à esquerda** e cada um pode ser **aberto numa janela própria**
    (botão *Abrir em janela própria*). Fechar a janela devolve-o à janela principal.
-6. Clicar num artigo mostra a **pré-visualização** (páginas, zoom, abrir no leitor de PDF).
-   No separador *Metadados / RIS* é possível corrigir os dados antes de exportar.
+   **Mudar um artigo de grupo:** *Seleção › Mover para o grupo* (ou clique direito na tabela). O
+   artigo fica marcado com ⇄ e a escolha é guardada (`movidos.json`): ao reanalisar, volta para o
+   grupo onde estiver pelo menos metade dos artigos com que foi junto. *Voltar ao grupo automático*
+   desfaz a mudança.
+6. Clicar num artigo mostra a **pré-visualização** (páginas, zoom, abrir no leitor de PDF). Muda-se de
+   página com as setas, escrevendo o número, com a roda do rato no fim da página ou com PgUp/PgDn.
+   No separador *Metadados / RIS* é possível corrigir os dados antes de exportar ou, se os dados
+   estimados estiverem certos, *Marcar como revisto* (também para vários artigos, em *Seleção*).
 7. **Exportação RIS** de todos os artigos, de um grupo ou da seleção. Cada registo inclui
    o caminho do PDF (`L1`), para que o EndNote o anexe, e, quando o CrossRef os tem, os
    editores (`A2`), a data completa (`DA`), o ISBN nos livros e capítulos (`SN`) e o idioma (`LA`).
@@ -96,7 +102,8 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
     para reiniciar logo, com a mesma pasta). O instalador também está nas três línguas e define o
     idioma inicial da app conforme a língua escolhida na instalação.
 
-14. **Sobre e IA no desenvolvimento** (botão *ⓘ Sobre* ou F1): créditos e estatísticas da IA
+14. **Ajuda** (botão *ⓘ Ajuda* ou F1): por onde começar, métodos, símbolos e atalhos.
+    **Sobre e IA no desenvolvimento** (*ⓘ Ajuda › Sobre*): créditos e estatísticas da IA
     usada para desenvolver a app — commits feitos com IA, modelo, sessões, linhas escritas,
     versões, pull requests e dimensão do código. São geradas a partir do histórico git quando o
     instalador é criado (`packaging/dev_stats.py`); a app não usa a internet para as mostrar.
@@ -114,7 +121,7 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
     (`notas.json`), marcadas com ✎ na tabela, incluídas no filtro, no RIS (campo `N1`, *Notes*
     no EndNote) e no `.md` (secção *Notas pessoais*). A pesquisa no texto também procura nas notas.
     **Etiquetas:** no mesmo separador, etiquetas livres separadas por vírgulas (`método, a ler`),
-    com as já usadas noutros artigos a um clique; o botão *🏷 Etiquetar* de cada grupo etiqueta vários artigos
+    com as já usadas noutros artigos a um clique; *Seleção › Etiquetar* etiqueta vários artigos
     selecionados de uma vez. Ficam em `etiquetas.json`, aparecem na tabela (🏷) e numa lista à
     esquerda (clicar filtra os artigos; no filtro também se pode escrever `#etiqueta`), e são
     exportadas no RIS como `KW` (*Keywords* no EndNote; etiquetas no Zotero/Mendeley) e no `.md`
@@ -139,7 +146,7 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
 19. **Atualizações automáticas:** uma vez por dia a app pergunta ao GitHub (Releases) se há uma
     versão mais nova; se houver, mostra as novidades e *Instalar agora* descarrega o instalador,
     confirma o SHA-256 e instala em silêncio, voltando a abrir a app. Pode desligar-se em
-    *ⓘ Sobre ▸ Procurar atualizações automaticamente*. Para publicar uma versão:
+    *ⓘ Ajuda › Procurar atualizações automaticamente*. Para publicar uma versão:
     `git tag organizador-v0.8.0 && git push origin organizador-v0.8.0` (o workflow compila e
     cria a versão com o instalador). Os pré-lançamentos `teste-vX.Y.Z` são ignorados: enquanto não
     houver uma versão `organizador-vX.Y.Z`, a app não encontra atualizações.
@@ -172,14 +179,18 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
     cancelar, ficam no ecrã a pasta e os grupos que lá estavam.
 24. **Filtro:** ignora acentos e maiúsculas (`regiao` encontra «Região»). Cada grupo mostra
     quantos artigos correspondem («2 de 7»).
-25. **Teclado:** Tab percorre os botões e sai das tabelas (as setas mudam de artigo). Grafos:
-    Ctrl+G; linha temporal: Ctrl+T, com as setas, Início e Fim para escolher o período.
+25. **Teclado:** Tab percorre a janela toda (as setas mudam de grupo ou de artigo). Pesquisa: Ctrl+F;
+    grafos: Ctrl+G; linha temporal: Ctrl+T, com as setas, Início e Fim para escolher o período.
 26. **Opções por aplicar:** mudar o número de grupos, o OCR ou o modo online realça *Reanalisar*.
     Depois de reanalisar a mesma pasta, voltam o artigo e a página que estavam abertos e as
     janelas próprias dos grupos que se mantêm.
 
-Ficheiros corrompidos (e PDFs digitalizados, se o OCR estiver desligado) ficam num grupo
-à parte, «Sem texto», em vez de interromperem a análise.
+27. **Sem ligação ao CrossRef:** um aviso por cima dos grupos diz quantos artigos ficaram com metadados
+    estimados, com *Tentar de novo*. *Completar referências* pode ser cancelado a meio: o que já foi
+    preenchido mantém-se.
+
+Os PDFs digitalizados (se o OCR estiver desligado), protegidos por palavra-passe ou danificados ficam
+num grupo à parte, «Por ler», com o motivo na coluna *Metadados*, em vez de interromperem a análise.
 
 ### Importar no EndNote
 
@@ -232,7 +243,9 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
 | `organizador/semantic.py` | Embeddings multilingues offline (onnxruntime + tokenizers) |
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
 | `organizador/store.py` | Correções de metadados, notas, nomes de grupos e cache de OCR guardados entre sessões |
+| `organizador/moves.py` | Artigos mudados de grupo à mão, repostos depois de cada análise |
 | `organizador/search.py` | Pesquisa no texto integral e nas notas (sem acentos/maiúsculas, OU, exclusões, excertos por página) |
+| `organizador/gui/help.py` | Janela «Ajuda»: primeiros passos, métodos, símbolos e atalhos |
 | `organizador/gui/about.py` | Janela «Sobre» e estatísticas da IA no desenvolvimento |
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
 | `organizador/i18n_fr.py` | Tradução francesa da interface |
@@ -255,7 +268,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
   cópia pesquisável do PDF. Autores raramente são detetados em PDFs digitalizados sem DOI.
 - Com menos de ~15 artigos os grupos são pouco estáveis; pode fixar-se o número de grupos.
 - Sem DOI, os metadados são estimados e devem ser revistos (a tabela indica a origem:
-  *CrossRef ✓*, *estimado · rever* ou *manual ✎*).
+  *CrossRef ✓*, *estimado · rever*, *revisto ✓* ou *manual ✎*).
 - As correções ficam guardadas só neste computador (não são sincronizadas).
 - O grafo de coautoria depende dos autores identificados: vêm do CrossRef (com DOI) ou dos
   metadados do PDF, que muitas vezes estão vazios. Podem acrescentar-se à mão no separador

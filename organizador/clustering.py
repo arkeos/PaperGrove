@@ -24,7 +24,7 @@ from .stopwords import STOP_WORDS
 
 MAX_BODY_CHARS = 30000
 MAX_CLUSTERS = 12
-NO_TEXT_LABEL = "Sem texto (precisa de OCR ou não foi lido)"
+NO_TEXT_LABEL = "Por ler"  # digitalizados sem OCR, protegidos, danificados ou quase sem texto
 
 _URL_RE = re.compile(r"https?://\S+|www\.\S+|\S+@\S+|\b10\.\d{4,9}/\S+")
 

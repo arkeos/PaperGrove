@@ -168,7 +168,7 @@ def _keep_score(a: Article) -> tuple:
         size = a.path.stat().st_size
     except OSError:
         size = 0
-    return (a.metadata.source == "manual", bool(a.note), a.metadata.source == "crossref", not a.ocr_used,
+    return (a.metadata.source in ("manual", "revisto"), bool(a.note), a.metadata.source == "crossref", not a.ocr_used,
             a.page_count, size, -len(str(a.path)))
 
 

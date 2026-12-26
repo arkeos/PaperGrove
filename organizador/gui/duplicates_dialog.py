@@ -65,6 +65,7 @@ class DuplicatesDialog(QDialog):
         intro.setWordWrap(True)
 
         self.tree = QTreeWidget()
+        self.tree.setAccessibleName(tr("Artigos duplicados"))
         self.tree.setHeaderLabels([tr("Artigo / ficheiro"), tr("Pasta"), tr("Págs."), tr("Tamanho"), tr("Metadados"),
                                    tr("Manter")])
         self.tree.setAlternatingRowColors(True)

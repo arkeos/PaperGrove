@@ -9,7 +9,7 @@ authors:
   - family-names: "Costa"
     given-names: "António Jorge"
 license: AGPL-3.0-only
-version: "0.20.0"
+version: "0.21.0"
 date-released: "2026-12-26"
 repository-code: "https://github.com/arkeos/organizador-de-artigos"
 url: "https://github.com/arkeos/organizador-de-artigos"

@@ -31,6 +31,7 @@ class SearchResultsPanel(QWidget):
         self.hint.setWordWrap(True)
         self.tree = QTreeWidget()
         self.tree.setColumnCount(3)
+        self.tree.setAccessibleName(tr("Resultados da pesquisa"))
         self.tree.setHeaderLabels([tr("Artigo / página"), tr("Grupo"), tr("Ocorrências")])
         self.tree.setAlternatingRowColors(True)
         self.tree.setTextElideMode(Qt.ElideRight)
