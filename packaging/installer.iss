@@ -16,6 +16,7 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=Organizador de Artigos
 AppPublisherURL={#AppURL}
+AppCopyright=© 2026 António Jorge Costa
 AppSupportURL={#AppURL}/issues
 AppComments=Organiza artigos em PDF por tema e exporta referências RIS (EndNote, Zotero, Mendeley).
 VersionInfoVersion={#AppVersion}
@@ -32,6 +33,8 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 WizardSizePercent=110
+; Mostra a licença sem exigir que seja aceite: a AGPL não o pede para usar a aplicação (secção 9).
+InfoBeforeFile=..\LICENSE
 SetupIconFile=icon.ico
 WizardImageFile=wizard-large.bmp,wizard-large-200.bmp
 WizardSmallImageFile=wizard-small.bmp,wizard-small-200.bmp
@@ -98,6 +101,7 @@ Type: filesandordirs; Name: "{app}\models"
 
 [Files]
 Source: "..\dist\OrganizadorArtigos\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\models\*"; DestDir: "{app}\models"; Components: semantic; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

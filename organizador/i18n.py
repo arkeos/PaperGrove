@@ -352,6 +352,12 @@ EN: dict[str, str] = {
         "references for EndNote, Zotero or Mendeley.",
     "Desenvolvida com a ajuda de IA (Claude Code, da Anthropic): veja o separador ao lado.":
         "Developed with the help of AI (Claude Code, by Anthropic): see the next tab.",
+    "Licença": "Licence",
+    "Software livre, distribuído com a licença {licence}. Pode usá-lo, estudá-lo, alterá-lo e "
+    "partilhá-lo nos termos dessa licença. É fornecido sem qualquer garantia.":
+        "Free software, distributed under the {licence} licence. You may use, study, change and share it "
+        "under the terms of that licence. It comes with no warranty of any kind.",
+    "Código-fonte:": "Source code:",
     "Componentes de terceiros": "Third-party components",
     "(com Tesseract OCR)": "(with Tesseract OCR)",
     "(idiomas do OCR)": "(OCR languages)",

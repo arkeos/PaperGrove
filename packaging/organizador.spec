@@ -9,7 +9,9 @@ import re
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
-VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "organizador" / "__init__.py").read_text()).group(1)
+INIT = (ROOT / "organizador" / "__init__.py").read_text(encoding="utf-8")
+VERSION = re.search(r'__version__ = "([^"]+)"', INIT).group(1)
+COPYRIGHT = re.search(r'COPYRIGHT = "([^"]+)"', INIT).group(1)
 
 # Módulos Qt grandes que a aplicação não usa.
 EXCLUDES = [
@@ -52,6 +54,7 @@ try:
                 StringStruct("FileDescription", "Organizador de Artigos"),
                 StringStruct("FileVersion", VERSION),
                 StringStruct("InternalName", "OrganizadorArtigos"),
+                StringStruct("LegalCopyright", f"{COPYRIGHT}. GNU AGPL v3"),
                 StringStruct("OriginalFilename", "OrganizadorArtigos.exe"),
                 StringStruct("ProductName", "Organizador de Artigos"),
                 StringStruct("ProductVersion", VERSION),

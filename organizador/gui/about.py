@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTabWidget, QTextBrowser, QVBoxLayout
 
-from .. import APP_NAME, __version__
+from .. import APP_NAME, COPYRIGHT, SOURCE_URL, __version__
 from ..i18n import plural, tr
 
 STATS_FILE = Path(__file__).resolve().parent.parent / "assets" / "dev_stats.json"
@@ -115,12 +115,26 @@ def stats_html(stats: dict | None) -> str:
     return "".join(out)
 
 
+def licence_html() -> str:
+    """Direitos de autor, licença e código-fonte (a AGPL pede que a interface os mostre)."""
+    link = f"<a href='{SOURCE_URL}/blob/main/LICENSE'>GNU AGPL v3</a>"
+    return "".join([
+        "<h3>" + tr("Licença") + f"</h3><p>{_e(COPYRIGHT)}</p>",
+        "<p>" + tr(
+            "Software livre, distribuído com a licença {licence}. Pode usá-lo, estudá-lo, alterá-lo e "
+            "partilhá-lo nos termos dessa licença. É fornecido sem qualquer garantia.",
+            licence=link) + "</p>",
+        "<p>" + tr("Código-fonte:") + f" <a href='{SOURCE_URL}'>{SOURCE_URL}</a></p>",
+    ])
+
+
 def about_html() -> str:
     return CSS + "".join([
         f"<h2>{_e(tr(APP_NAME))}</h2><p class='muted'>" + tr("Versão {v}", v=_e(__version__)) + "</p>",
         "<p>" + tr("Organiza coleções de artigos científicos em PDF por tema, permite rever os metadados e "
                    "exporta referências RIS para o EndNote, Zotero ou Mendeley.") + "</p>",
         "<p>" + tr("Desenvolvida com a ajuda de IA (Claude Code, da Anthropic): veja o separador ao lado.") + "</p>",
+        licence_html(),
         "<h3>" + tr("Componentes de terceiros") + "</h3><table class='list'>",
         "<tr><td>PySide6 / Qt</td><td>LGPL v3</td></tr>",
         "<tr><td>PyMuPDF / MuPDF " + tr("(com Tesseract OCR)") + "</td><td>AGPL v3</td></tr>",
