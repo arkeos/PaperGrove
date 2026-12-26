@@ -15,6 +15,7 @@ from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QFont, QFontDatabase, QFontInfo  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
+from organizador import i18n  # noqa: E402
 from organizador.gui import main_window as mw  # noqa: E402
 from organizador.gui.main_window import MainWindow  # noqa: E402
 from organizador.gui.style import STYLESHEET  # noqa: E402
@@ -138,7 +139,14 @@ def real_look(app):
     app.setFont(font)
 
 
-def test_metadata_buttons_visible_on_a_laptop(app, real_look, win):
+@pytest.fixture(params=["pt", "en", "fr"])
+def each_language(request):
+    i18n.set_language(request.param)
+    yield request.param
+    i18n.set_language("pt")
+
+
+def test_metadata_buttons_visible_on_a_laptop(app, real_look, each_language, win):
     win.resize(1280, 640)
     win.panels[0].table.selectRow(0)
     win.preview.tabs.setCurrentIndex(1)
@@ -154,6 +162,17 @@ def test_metadata_buttons_visible_on_a_laptop(app, real_look, win):
         assert b.visibleRegion().boundingRect().size() == b.size()
     # O formulário não passa para lá da margem direita.
     assert pv.meta_scroll.widget().width() <= pv.meta_scroll.viewport().width()
+
+
+def test_graph_window_fits_a_laptop(app, real_look, each_language, win):
+    from organizador.gui.graph_view import GraphWindow
+    w = GraphWindow(win.articles, win.clusters, lambda a: None)
+    w.show()
+    for i in range(w.kind.count()):
+        w.kind.setCurrentIndex(i)
+        app.processEvents()
+        assert w.minimumSizeHint().width() <= 1280, w.kind.currentText()
+    w.close()
 
 
 # ------------------------------------------------------------ 3. análise: progresso, cancelar, opções

@@ -77,9 +77,9 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
     *Exportar resultados…* exporta os artigos encontrados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
     há destaque na imagem.
 
-13. **Idioma da aplicação:** português europeu (por omissão) ou inglês, na caixa 🌐 à direita
+13. **Idioma da aplicação:** português europeu (por omissão), inglês ou francês, na caixa 🌐 à direita
     da barra de ferramentas. A escolha fica guardada e aplica-se ao reiniciar (a app oferece-se
-    para reiniciar logo, com a mesma pasta). O instalador também está nas duas línguas e define o
+    para reiniciar logo, com a mesma pasta). O instalador também está nas três línguas e define o
     idioma inicial da app conforme a língua escolhida na instalação.
 
 14. **Sobre e IA no desenvolvimento** (botão *ⓘ Sobre* ou F1): créditos e estatísticas da IA
@@ -215,6 +215,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada alteração a esta
 | `organizador/search.py` | Pesquisa no texto integral e nas notas (sem acentos/maiúsculas, OU, exclusões, excertos por página) |
 | `organizador/gui/about.py` | Janela «Sobre» e estatísticas da IA no desenvolvimento |
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
+| `organizador/i18n_fr.py` | Tradução francesa da interface |
 | `organizador/markdown.py` | Conversão de artigos para Markdown |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
 | `organizador/rename.py` | Nomes de ficheiro a partir dos metadados (padrão, Windows, sem colisões) e desfazer |

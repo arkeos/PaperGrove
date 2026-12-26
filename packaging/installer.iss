@@ -47,26 +47,36 @@ RestartApplications=no
 [Languages]
 Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 
 [CustomMessages]
 portuguese.ContextMenu=Adicionar «Organizar com o Organizador de Artigos» ao menu das pastas (clique direito)
 english.ContextMenu=Add "Organise with Organizador de Artigos" to the folder right-click menu
+french.ContextMenu=Ajouter « Organiser avec Organizador de Artigos » au menu des dossiers (clic droit)
 portuguese.ContextMenuVerb=Organizar com o Organizador de Artigos
 english.ContextMenuVerb=Organise with Organizador de Artigos
+french.ContextMenuVerb=Organiser avec Organizador de Artigos
 portuguese.TypeFull=Completa (com agrupamento semântico)
 english.TypeFull=Full (with semantic grouping)
+french.TypeFull=Complète (avec regroupement sémantique)
 portuguese.TypeCompact=Compacta (sem o modelo semântico, menos ~130 MB)
 english.TypeCompact=Compact (without the semantic model, ~130 MB less)
+french.TypeCompact=Compacte (sans le modèle sémantique, ~130 Mo de moins)
 portuguese.TypeCustom=Personalizada
 english.TypeCustom=Custom
+french.TypeCustom=Personnalisée
 portuguese.CompSemantic=Agrupamento semântico (modelo de linguagem multilingue, ~130 MB)
 english.CompSemantic=Semantic grouping (multilingual language model, ~130 MB)
+french.CompSemantic=Regroupement sémantique (modèle de langue multilingue, ~130 Mo)
 portuguese.AppLanguageCode=pt
 english.AppLanguageCode=en
+french.AppLanguageCode=fr
 portuguese.IconComment=Organizar artigos em PDF por tema
 english.IconComment=Organise PDF articles by topic
+french.IconComment=Organiser des articles PDF par thème
 portuguese.Integration=Integração com o Windows:
 english.Integration=Windows integration:
+french.Integration=Intégration à Windows :
 
 [Types]
 Name: "full"; Description: "{cm:TypeFull}"

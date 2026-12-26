@@ -254,11 +254,17 @@ class GraphWindow(QWidget):
 
         top = QHBoxLayout()
         for w in (QLabel(tr("Grafo:")), self.kind, QLabel(tr("  Ligações mín.:")), self.min_weight,
-                  QLabel(tr("  Máx. nós:")), self.max_nodes, self.hide_isolated, self.use_terms):
+                  QLabel(tr("  Máx. nós:")), self.max_nodes):
             top.addWidget(w)
         top.addStretch(1)
-        for w in (self.find, fit_btn, png_btn, gml_btn):
+        for w in (fit_btn, png_btn, gml_btn):
             top.addWidget(w)
+        # Em duas linhas: numa só, a janela não cabia num portátil (sobretudo em francês).
+        options = QHBoxLayout()
+        for w in (self.hide_isolated, self.use_terms):
+            options.addWidget(w)
+        options.addStretch(1)
+        options.addWidget(self.find)
 
         self.info = QLabel()
         self.info.setObjectName("hint")
@@ -307,6 +313,7 @@ class GraphWindow(QWidget):
 
         layout_ = QVBoxLayout(self)
         layout_.addLayout(top)
+        layout_.addLayout(options)
         layout_.addWidget(self.info)
         layout_.addWidget(split, 1)
         layout_.addWidget(self.legend)
