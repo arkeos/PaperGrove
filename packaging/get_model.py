@@ -10,13 +10,15 @@ publicada em Xenova/multilingual-e5-small. Fica em models/multilingual-e5-small/
 from __future__ import annotations
 
 import sys
-import urllib.request
 from pathlib import Path
 
+from fetch import fetch
+
 REPO = "https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/"
+# SHA-256 de cada ficheiro: se o modelo publicado mudar, o build para em vez de o incluir sem aviso.
 FILES = {
-    "model.onnx": ["onnx/model_quantized.onnx", "onnx/model_int8.onnx"],
-    "tokenizer.json": ["tokenizer.json"],
+    "model.onnx": ("onnx/model_quantized.onnx", "POR-PREENCHER"),
+    "tokenizer.json": ("tokenizer.json", "POR-PREENCHER"),
 }
 DEST = Path(__file__).resolve().parent.parent / "models" / "multilingual-e5-small"
 NOTICE = """Modelo intfloat/multilingual-e5-small (licença MIT)
@@ -27,25 +29,9 @@ Conversão ONNX quantizada: https://huggingface.co/Xenova/multilingual-e5-small
 
 def main() -> int:
     DEST.mkdir(parents=True, exist_ok=True)
-    for name, sources in FILES.items():
-        target = DEST / name
-        if target.exists() and target.stat().st_size > 1_000_000:
-            print(f"{name}: já existe")
-            continue
-        for src in sources:
-            print(f"A descarregar {src} …")
-            tmp = target.with_suffix(".part")
-            try:
-                urllib.request.urlretrieve(REPO + src, tmp)
-            except OSError as exc:
-                print(f"  falhou: {exc}")
-                continue
-            if tmp.stat().st_size > 1_000_000:
-                tmp.replace(target)
-                break
-        else:
-            print(f"Não foi possível obter {name}", file=sys.stderr)
-            return 1
+    ok = [fetch(REPO + src, DEST / name, digest) for name, (src, digest) in FILES.items()]
+    if not all(ok):
+        return 1
     (DEST / "LEIA-ME.txt").write_text(NOTICE, encoding="utf-8")
     return 0
 

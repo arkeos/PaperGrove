@@ -34,6 +34,7 @@ from ..i18n import plural, tr
 from ..models import Article, Cluster
 from ..timeline import PERIODS, Timeline, build_timeline, write_csv
 from .graph_view import OTHER, cluster_color
+from .plain import plain_label, plain_tooltip
 from .style import ACCENT
 
 COUNT, SHARE = "count", "share"
@@ -292,9 +293,9 @@ class TimelineChart(QWidget):
             if n:
                 dot = f'<span style="color:{series_color(cid).name()}">■</span>'
                 share = f" ({100 * p.share(cid):.0f}%)"
-                lines.append(f"{dot} {names.get(cid, tr('sem grupo'))}: {n}{share}")
+                lines.append(f"{dot} {escape(names.get(cid, tr('sem grupo')))}: {n}{share}")
         if p.terms:
-            lines.append(tr("Termos: {terms}", terms=", ".join(t for t, _ in p.terms[:4])))
+            lines.append(tr("Termos: {terms}", terms=", ".join(escape(t) for t, _ in p.terms[:4])))
         return "<br>".join(lines)
 
     def mouseMoveEvent(self, event):
@@ -375,7 +376,7 @@ class TimelineWindow(QWidget):
         top.addWidget(png_btn)
         top.addWidget(csv_btn)
 
-        self.info = QLabel()
+        self.info = plain_label()
         self.info.setObjectName("hint")
         self.info.setWordWrap(True)
         self.chart = TimelineChart()
@@ -390,10 +391,10 @@ class TimelineWindow(QWidget):
 
         side = QWidget()
         side.setMinimumWidth(300)
-        self.period_title = QLabel(tr("Clique num período para ver os artigos."))
+        self.period_title = plain_label(tr("Clique num período para ver os artigos."))
         self.period_title.setObjectName("panelTitle")
         self.period_title.setWordWrap(True)
-        self.period_terms = QLabel()
+        self.period_terms = plain_label()
         self.period_terms.setObjectName("hint")
         self.period_terms.setWordWrap(True)
         self.article_list = QListWidget()
@@ -498,7 +499,7 @@ class TimelineWindow(QWidget):
             item = QListWidgetItem(f"{art.metadata.year} · {art.display_title}\n{art.path.name}")
             item.setData(Qt.UserRole, art)
             item.setForeground(INK)
-            item.setToolTip(str(art.path))
+            item.setToolTip(plain_tooltip(str(art.path)))
             self.article_list.addItem(item)
 
     # ------------------------------------------------------------ exportação

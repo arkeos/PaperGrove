@@ -25,6 +25,7 @@ from ..duplicates import DUPLICATES_FOLDER, is_extra_copy, keeper, move_to_dupli
 from ..i18n import plural, tr
 from ..models import Article
 from .models import source_label
+from .plain import plain_tooltip
 
 
 def _size(path: Path) -> str:
@@ -90,7 +91,7 @@ class DuplicatesDialog(QDialog):
                                          source_label(art.metadata.source),
                                          "✓" if art is keep else ""])
                 child.setData(0, Qt.UserRole, art)
-                child.setToolTip(0, str(art.path))
+                child.setToolTip(0, plain_tooltip(str(art.path)))
                 top.addChild(child)
             self.tree.addTopLevelItem(top)
             top.setFirstColumnSpanned(True)  # só tem efeito depois de o item estar na árvore

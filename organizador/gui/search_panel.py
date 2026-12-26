@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton, QT
 from ..i18n import plural, tr
 from ..models import Article
 from ..search import NOTE_PAGE, ArticleHit, Query
+from .plain import plain_label, plain_tooltip
 
 ROLE = Qt.UserRole + 1
 
@@ -23,9 +24,9 @@ class SearchResultsPanel(QWidget):
         super().__init__(parent)
         self.group_of = group_of
         self.terms: list[str] = []
-        self.header = QLabel()
+        self.header = plain_label()
         self.header.setObjectName("panelTitle")
-        self.hint = QLabel()
+        self.hint = plain_label()
         self.hint.setObjectName("hint")
         self.hint.setWordWrap(True)
         self.tree = QTreeWidget()
@@ -43,7 +44,7 @@ class SearchResultsPanel(QWidget):
         self.export_btn = QPushButton(tr("Exportar resultados…"))
         self.export_btn.setToolTip(tr("Exportar os artigos encontrados em RIS, BibTeX ou CSL-JSON"))
         self.export_btn.clicked.connect(lambda: self.hits and self.export_requested.emit([h.article for h in self.hits]))
-        self.syntax = QLabel()
+        self.syntax = plain_label()
         self.syntax.setObjectName("hint")
         self.syntax.setWordWrap(True)
         top = QHBoxLayout()
@@ -75,7 +76,7 @@ class SearchResultsPanel(QWidget):
         for hit in hits:
             top = QTreeWidgetItem([hit.article.display_title, self.group_of(hit.article), str(hit.count)])
             top.setData(0, ROLE, (hit.article, hit.pages[0].page if hit.pages else 0))
-            top.setToolTip(0, hit.article.path.name)
+            top.setToolTip(0, plain_tooltip(hit.article.path.name))
             f = top.font(0)
             f.setBold(True)
             top.setFont(0, f)
@@ -84,7 +85,7 @@ class SearchResultsPanel(QWidget):
                          else tr("p. {page}:  {snippet}", page=p.page + 1, snippet=p.snippet))
                 child = QTreeWidgetItem([label, "", str(p.count)])
                 child.setData(0, ROLE, (hit.article, p.page))
-                child.setToolTip(0, p.snippet)
+                child.setToolTip(0, plain_tooltip(p.snippet))
                 top.addChild(child)
             self.tree.addTopLevelItem(top)
         if len(hits) <= 10 or n_pages <= 40:

@@ -123,6 +123,12 @@ def _escape(text: str) -> str:
     return text
 
 
+def _inert(text: str) -> str:
+    """Texto do PDF sem HTML nem imagens ativos: ao abrir o .md, uma imagem escondida num título
+    era pedida à rede. «p < 0,05» fica como está."""
+    return re.sub(r"<(?=[A-Za-z/!?])", r"\\<", text).replace("![", "!\\[")
+
+
 def _simple(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", text.lower())
 
@@ -154,7 +160,7 @@ def pdf_to_markdown_body(path: Path, max_pages: int | None = None, title: str = 
 
         def flush():
             if para:
-                out.append(_escape(_clean_paragraph(para)))
+                out.append(_escape(_inert(_clean_paragraph(para))))
                 para.clear()
 
         for ln in lines:
@@ -171,9 +177,9 @@ def pdf_to_markdown_body(path: Path, max_pages: int | None = None, title: str = 
             if is_heading:
                 flush()
                 if out and out[-1].startswith("## ") and current_block == ln["block"]:
-                    out[-1] += " " + text  # título de secção em duas linhas
+                    out[-1] += " " + _inert(text)  # título de secção em duas linhas
                 else:
-                    out.append("## " + text.rstrip(":"))
+                    out.append("## " + _inert(text.rstrip(":")))
                 current_block = ln["block"]
                 continue
             if ln["block"] != current_block:
@@ -219,20 +225,20 @@ def article_to_markdown(article: Article, group: str = "", full_text: bool = Tru
         "pdf": article.path.as_posix(),
         "exported_by": f"Organizador de Artigos {__version__}",
     })
-    parts = [front, "", f"# {m.title or article.path.stem}", ""]
+    parts = [front, "", f"# {_inert(m.title or article.path.stem)}", ""]
     facts = []
     if m.authors:
-        facts.append(f"**{tr('Autores')}:** " + "; ".join(m.authors))
+        facts.append(f"**{tr('Autores')}:** " + _inert("; ".join(m.authors)))
     if m.year:
         facts.append(f"**{tr('Ano')}:** {m.year}")
     if m.journal:
         where = m.journal + (f", {m.volume}" if m.volume else "") + (f"({m.issue})" if m.issue else "") \
             + (f", {m.pages}" if m.pages else "")
-        facts.append(f"**{tr('Revista')}:** {where}")
+        facts.append(f"**{tr('Revista')}:** {_inert(where)}")
     if m.doi:
-        facts.append(f"**DOI:** [{m.doi}](https://doi.org/{m.doi})")
+        facts.append(f"**DOI:** [{_inert(m.doi)}](https://doi.org/{m.doi})")
     if m.keywords:
-        facts.append(f"**{tr('Palavras-chave')}:** " + "; ".join(m.keywords))
+        facts.append(f"**{tr('Palavras-chave')}:** " + _inert("; ".join(m.keywords)))
     if article.tags:
         facts.append(f"**{tr('Etiquetas')}:** " + ", ".join(article.tags))
     if group:
@@ -240,7 +246,7 @@ def article_to_markdown(article: Article, group: str = "", full_text: bool = Tru
     if facts:
         parts += ["  \n".join(facts), ""]
     if m.abstract:
-        parts += [f"## {tr('Resumo')}", "", m.abstract, ""]
+        parts += [f"## {tr('Resumo')}", "", _inert(m.abstract), ""]
     if article.note:
         parts += [f"## {tr('Notas pessoais')}", "", article.note.strip(), ""]
     if full_text:
@@ -250,7 +256,7 @@ def article_to_markdown(article: Article, group: str = "", full_text: bool = Tru
             parts += [f"> {tr('Texto obtido por OCR das primeiras {n} páginas (PDF digitalizado).', n=len(article.pages))}",
                       ""]
             for i, page in enumerate(article.pages, 1):
-                paras = [_escape(_clean_paragraph(p.splitlines())) for p in re.split(r"\n\s*\n", page) if p.strip()]
+                paras = [_escape(_inert(_clean_paragraph(p.splitlines()))) for p in re.split(r"\n\s*\n", page) if p.strip()]
                 parts += [f"<!-- p. {i} -->", "", "\n\n".join(paras), ""]
         elif article.error or article.needs_ocr:
             parts += [f"> {tr('Sem texto extraível (PDF digitalizado sem OCR ou ilegível).')}", ""]

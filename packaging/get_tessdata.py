@@ -9,29 +9,27 @@ O motor de OCR (Tesseract) já vem dentro do PyMuPDF; só faltam estes ficheiros
 from __future__ import annotations
 
 import sys
-import urllib.request
 from pathlib import Path
 
-LANGS = ["eng", "por", "spa", "fra", "deu"]
-BASE = "https://github.com/tesseract-ocr/tessdata_fast/raw/main/{}.traineddata"
+from fetch import fetch
+
+# Versão fixa e SHA-256 de cada ficheiro: o que entra no instalador é sempre o que foi verificado.
+COMMIT = "87416418657359cb625c412a48b6e1d6d41c29bd"
+LANGS = {
+    "eng": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+    "por": "c4932b937207a9514b7514d518b931a99938c02a28a5a5a553f8599ed58b7deb",
+    "spa": "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464",
+    "fra": "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca",
+    "deu": "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d",
+}
+BASE = f"https://github.com/tesseract-ocr/tessdata_fast/raw/{COMMIT}/"
 DEST = Path(__file__).resolve().parent.parent / "tessdata"
 
 
 def main() -> int:
     DEST.mkdir(exist_ok=True)
-    for lang in LANGS:
-        target = DEST / f"{lang}.traineddata"
-        if target.exists() and target.stat().st_size > 100_000:
-            print(f"{target.name}: já existe")
-            continue
-        print(f"A descarregar {target.name} …")
-        tmp = target.with_suffix(".part")
-        urllib.request.urlretrieve(BASE.format(lang), tmp)
-        if tmp.stat().st_size < 100_000:
-            print(f"Ficheiro inválido: {target.name}", file=sys.stderr)
-            return 1
-        tmp.replace(target)
-    return 0
+    ok = [fetch(f"{BASE}{lang}.traineddata", DEST / f"{lang}.traineddata", digest) for lang, digest in LANGS.items()]
+    return 0 if all(ok) else 1
 
 
 if __name__ == "__main__":
