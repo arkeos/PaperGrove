@@ -23,7 +23,9 @@ import requests
 
 from . import __version__
 
-REPOSITORY = "arkeos/organizador-de-artigos"
+# Até à 0.21.0 era «organizador-de-artigos»: o GitHub reencaminha esse endereço para as versões já
+# instaladas, desde que não se crie outro repositório com o nome antigo.
+REPOSITORY = "arkeos/PaperGrove"
 # Só contam as versões com etiqueta «organizador-v…» (pode haver outras publicações no repositório).
 DEFAULT_URL = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=30"
 # Mantém o nome antigo: é o que as versões já instaladas procuram.

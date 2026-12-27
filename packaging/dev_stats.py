@@ -2,7 +2,7 @@
 
 Uso, a partir da raiz do repositório (precisa do histórico git completo):
     python packaging/dev_stats.py                  # só git, sem internet
-    python packaging/dev_stats.py --github arkeos/organizador-de-artigos   # junta os pull requests (GITHUB_TOKEN)
+    python packaging/dev_stats.py --github arkeos/PaperGrove   # junta os pull requests (GITHUB_TOKEN)
 
 Resultado: organizador/assets/dev_stats.json, incluído no executável. A app só lê
 este ficheiro; nunca consulta a internet para o mostrar.

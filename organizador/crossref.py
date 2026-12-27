@@ -23,7 +23,7 @@ from . import __version__
 from .models import Metadata
 
 API = "https://api.crossref.org/works"
-USER_AGENT = f"PaperGrove/{__version__} (https://github.com/arkeos/organizador-de-artigos)"
+USER_AGENT = f"PaperGrove/{__version__} (https://github.com/arkeos/PaperGrove)"
 TIMEOUT = 15
 SAVE_INTERVAL = 5.0  # segundos entre gravações da cache durante uma análise
 TITLE_MATCH_THRESHOLD = 0.9
