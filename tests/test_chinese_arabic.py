@@ -108,7 +108,7 @@ def test_space_drawn_over_a_letter_is_not_a_word_break():
 
 
 def test_pages_without_arabic_are_left_as_they_are(pdf_folder):
-    with fitz.open(next(pdf_folder.glob("*.pdf"))) as doc:
+    with fitz.open(pdf_folder / "ml_0.pdf") as doc:
         assert page_text(doc[0]) == doc[0].get_text()
 
 
