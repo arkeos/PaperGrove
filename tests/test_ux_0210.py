@@ -228,6 +228,14 @@ def test_completion_asks_first_when_online_is_off(win, asked):
     assert win.ask_complete() is False and "modo online está desligado" in asked[0]
 
 
+def test_retry_asks_first_when_online_is_off(win, asked):
+    win._show_offline(True)
+    assert not win.online_cb.isChecked()
+    win.retry_btn.click()
+    assert len(asked) == 1 and "modo online está desligado" in asked[0]
+    assert win.thread is None  # nada foi enviado
+
+
 # ------------------------------------------------------------ pré-visualização
 def make_long_pdf(path: Path, pages: int = 4) -> None:
     import pymupdf

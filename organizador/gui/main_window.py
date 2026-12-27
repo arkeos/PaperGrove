@@ -735,7 +735,7 @@ class MainWindow(QMainWindow):
         self.offline_lbl = plain_label()
         self.offline_lbl.setWordWrap(True)
         self.retry_btn = QPushButton(tr("Tentar de novo"))
-        self.retry_btn.clicked.connect(lambda: self.complete_references())
+        self.retry_btn.clicked.connect(lambda: self.ask_complete())
         hide_btn = QPushButton(tr("Fechar aviso"))
         hide_btn.clicked.connect(self.offline_banner.hide)
         lay = QHBoxLayout(self.offline_banner)
@@ -968,7 +968,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ completar no CrossRef
     def ask_complete(self) -> bool:
-        """«Completar» pelo menu. Com «Online» desligado, confirma antes de enviar dados."""
+        """«Completar» pelo menu ou «Tentar de novo» no aviso. Com «Online» desligado, confirma antes de enviar dados."""
         if not self.online_cb.isChecked() and QMessageBox.question(
                 self, tr(APP_NAME), tr("O modo online está desligado. Enviar mesmo assim ao CrossRef o DOI de cada artigo "
                                        "(ou o título e o primeiro autor)?")) != QMessageBox.Yes:
