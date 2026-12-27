@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pymupdf as fitz
 
+from .writing import join_han, page_text
+
 # Páginas lidas por OCR: a 1.ª (título, autores, DOI) e as seguintes chegam para o tema.
 MAX_OCR_PAGES = 4
 OCR_DPI = 300
@@ -23,6 +25,8 @@ LANGUAGES = [
     ("spa+eng", "Espanhol + Inglês"),
     ("fra+eng", "Francês + Inglês"),
     ("deu+eng", "Alemão + Inglês"),
+    ("chi_sim+eng", "Chinês + Inglês"),
+    ("ara+eng", "Árabe + Inglês"),
 ]
 
 
@@ -80,7 +84,7 @@ def ocr_pdf(path: Path, language: str = "por+eng", tessdata: Path | None = None,
         for i in range(min(doc.page_count, max_pages)):
             page = doc[i]
             tp = page.get_textpage_ocr(language=language, dpi=dpi, full=True, tessdata=str(tessdata))
-            pages.append(page.get_text(textpage=tp))
+            pages.append(join_han(page_text(page, tp), keep_lines=True))
             if i == 0:
                 title = title_from_layout(page, textpage=tp)
     return {"pages": pages, "title": title}

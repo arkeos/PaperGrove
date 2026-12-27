@@ -32,7 +32,7 @@ a = Analysis(
     [str(ROOT / "run.py")],
     pathex=[str(ROOT)],
     datas=datas,
-    hiddenimports=["sklearn.utils._typedefs", "sklearn.utils._heap", "sklearn.utils._sorting",
+    hiddenimports=["rjieba", "sklearn.utils._typedefs", "sklearn.utils._heap", "sklearn.utils._sorting",
                    "sklearn.utils._vector_sentinel", "sklearn.neighbors._partition_nodes"],
     excludes=EXCLUDES,
     noarchive=False,

@@ -44,6 +44,12 @@ jobs:
           QT_QPA_PLATFORM: offscreen
       - name: Executável (PyInstaller)
         run: pyinstaller packaging/organizador.spec --noconfirm
+      - name: O executável leva o separador de palavras chinesas e os idiomas do OCR
+        shell: bash
+        run: |
+          for f in "rjieba*.pyd" "chi_sim.traineddata" "ara.traineddata"; do
+            find dist -name "$f" | grep . || { echo "Falta $f no executável"; exit 1; }
+          done
       - name: Instalador (Inno Setup)
         shell: pwsh
         run: |

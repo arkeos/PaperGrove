@@ -52,35 +52,57 @@ RestartApplications=no
 Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+; O Inno Setup 6 não instala a tradução chinesa: vai nesta pasta, tal como está no repositório deles (6.7.0).
+Name: "chinese"; MessagesFile: "ChineseSimplified.isl"
+; O ficheiro árabe tem RightToLeft=yes: o assistente fica espelhado.
+Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
 
 [CustomMessages]
 portuguese.ContextMenu=Adicionar «Organizar com o PaperGrove» ao menu das pastas (clique direito)
 english.ContextMenu=Add "Organise with PaperGrove" to the folder right-click menu
 french.ContextMenu=Ajouter « Organiser avec PaperGrove » au menu des dossiers (clic droit)
+chinese.ContextMenu=在文件夹右键菜单中添加“用 PaperGrove 整理”
+arabic.ContextMenu=إضافة «تنظيم باستخدام PaperGrove» إلى قائمة المجلدات (النقر بالزر الأيمن)
 portuguese.ContextMenuVerb=Organizar com o PaperGrove
 english.ContextMenuVerb=Organise with PaperGrove
 french.ContextMenuVerb=Organiser avec PaperGrove
+chinese.ContextMenuVerb=用 PaperGrove 整理
+arabic.ContextMenuVerb=تنظيم باستخدام PaperGrove
 portuguese.TypeFull=Completa (com agrupamento semântico)
 english.TypeFull=Full (with semantic grouping)
 french.TypeFull=Complète (avec regroupement sémantique)
+chinese.TypeFull=完整安装（含语义分组）
+arabic.TypeFull=كامل (مع التجميع الدلالي)
 portuguese.TypeCompact=Compacta (sem o modelo semântico, menos ~130 MB)
 english.TypeCompact=Compact (without the semantic model, ~130 MB less)
 french.TypeCompact=Compacte (sans le modèle sémantique, ~130 Mo de moins)
+chinese.TypeCompact=精简安装（不含语义模型，约少 130 MB）
+arabic.TypeCompact=مختصر (دون النموذج الدلالي، أقل بنحو 130 MB)
 portuguese.TypeCustom=Personalizada
 english.TypeCustom=Custom
 french.TypeCustom=Personnalisée
+chinese.TypeCustom=自定义
+arabic.TypeCustom=مخصص
 portuguese.CompSemantic=Agrupamento semântico (modelo de linguagem multilingue, ~130 MB)
 english.CompSemantic=Semantic grouping (multilingual language model, ~130 MB)
 french.CompSemantic=Regroupement sémantique (modèle de langue multilingue, ~130 Mo)
+chinese.CompSemantic=语义分组（多语言语言模型，约 130 MB）
+arabic.CompSemantic=التجميع الدلالي (نموذج لغوي متعدد اللغات، نحو 130 MB)
 portuguese.AppLanguageCode=pt
 english.AppLanguageCode=en
 french.AppLanguageCode=fr
+chinese.AppLanguageCode=zh
+arabic.AppLanguageCode=ar
 portuguese.IconComment=Organizar artigos em PDF por tema
 english.IconComment=Organise PDF articles by topic
 french.IconComment=Organiser des articles PDF par thème
+chinese.IconComment=按主题整理 PDF 文章
+arabic.IconComment=تنظيم مقالات PDF حسب الموضوع
 portuguese.Integration=Integração com o Windows:
 english.Integration=Windows integration:
 french.Integration=Intégration à Windows :
+chinese.Integration=Windows 集成：
+arabic.Integration=التكامل مع Windows:
 
 [Types]
 Name: "full"; Description: "{cm:TypeFull}"

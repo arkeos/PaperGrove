@@ -16,7 +16,7 @@ import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize
 
-from .clustering import NO_TEXT_LABEL, _distinct_terms, document_text
+from .clustering import NO_TEXT_LABEL, TOKEN_PATTERN, _distinct_terms, document_text
 from .duplicates import find_duplicates
 from .extract import extract_article, find_pdfs
 from .i18n import tr
@@ -58,7 +58,7 @@ def assign_to_groups(new: list[Article], clusters: list[Cluster]) -> list[Placem
     if usable and themed:
         corpus_arts = [a for c in themed for a in c.articles if _usable(a)]
         # Como na análise (clustering._make_vectorizer), mas sem min_df: um termo raro também conta.
-        vectorizer = TfidfVectorizer(stop_words=list(STOP_WORDS), token_pattern=r"(?u)\b[^\W\d_]{3,}\b",
+        vectorizer = TfidfVectorizer(stop_words=list(STOP_WORDS), token_pattern=TOKEN_PATTERN,
                                      ngram_range=(1, 2), max_features=20000, sublinear_tf=True)
         vectorizer.fit([document_text(a) for a in corpus_arts + usable])
         vocab = vectorizer.get_feature_names_out()

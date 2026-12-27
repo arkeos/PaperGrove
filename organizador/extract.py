@@ -14,7 +14,9 @@ import pymupdf as fitz
 from .i18n import tr
 from .models import Article, Metadata
 from .store import file_key
+from .native_fields import JOURNAL_TITLE, REFERENCES_RE, has_abstract_heading, language_of, native_fields
 from .textutil import clean_text
+from .writing import ARABIC_LETTERS, HAN_RE, is_arabic_page, join_han, main_script, page_text, rebuild_lines
 
 # Número de páginas lidas para análise temática (o início do artigo chega e é rápido).
 MAX_PAGES_FOR_TEXT = 12
@@ -22,6 +24,8 @@ MAX_PAGES_FOR_TEXT = 12
 MAX_PAGES_FOR_SEARCH = 600
 # Abaixo deste número de caracteres por página o PDF é provavelmente digitalizado.
 MIN_CHARS_PER_PAGE = 200
+# Onde procurar a página do título em chinês ou árabe, quando a primeira está em inglês.
+MAX_PAGES_FOR_NATIVE_TITLE = 8
 
 DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"<>]+)", re.IGNORECASE)
 YEAR_RE = re.compile(r"\b(19[5-9]\d|20[0-4]\d)\b")
@@ -31,7 +35,7 @@ KEYWORDS_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 ABSTRACT_RE = re.compile(
-    r"(?:^|\n)\s*(?:abstract|resumo|resumen|r[ée]sum[ée]|summary)\s*[:.\-—–]?\s*\n?(.{80,2500}?)"
+    r"(?:^|\n)\s*(?:(?:extended\s+)?abstract|resumo|resumen|r[ée]sum[ée]|summary)\s*[:.\-—–]?\s*\n?(.{80,2500}?)"
     r"(?=\n\s*(?:key\s*-?\s*words?|index terms|palavras[\s-]*chave|palabras[\s-]*clave|"
     r"1\.?\s+introdu|introdu[cç]|\n\n))",
     re.IGNORECASE | re.DOTALL,
@@ -45,6 +49,7 @@ _REFERENCES_RE = re.compile(
 )
 
 # Linhas que quase nunca são o título de um artigo.
+_ARABIC_VARIANTS = str.maketrans(ARABIC_LETTERS)
 _NOT_TITLE = re.compile(
     r"(journal|vol\.|volume|issn|doi|http|www\.|©|copyright|received|accepted|"
     r"published|elsevier|springer|wiley|taylor|licen[cs]e|downloaded|university|"
@@ -72,12 +77,17 @@ def find_doi(text: str) -> str:
 
 def before_references(text: str) -> str:
     """O texto até à bibliografia (ou todo, se ela não for encontrada)."""
-    match = _REFERENCES_RE.search(text)
-    return text[: match.start()] if match else text
+    starts = [m.start() for m in (_REFERENCES_RE.search(text), REFERENCES_RE.search(text)) if m]
+    return text[: min(starts)] if starts else text
 
 
 def _normalise_space(s: str) -> str:
-    return re.sub(r"\s+", " ", s).strip()
+    return re.sub(r"\s+", " ", join_han(s)).strip()
+
+
+def _weight(text: str) -> int:
+    """Comprimento de um título: um carater chinês diz tanto como duas ou três letras."""
+    return len(text) + 2 * len(HAN_RE.findall(text))
 
 
 def span_text(span: dict) -> str:
@@ -126,6 +136,11 @@ def _join_spans(spans: list[dict]) -> str:
     return out
 
 
+def is_journal_name(title: str) -> bool:
+    """«مجلة … نصف سنوية», «…学报»: o nome da revista em chinês ou árabe, não o título do artigo."""
+    return bool(JOURNAL_TITLE.search(title.translate(_ARABIC_VARIANTS)))
+
+
 def title_from_layout(page: "fitz.Page", textpage=None) -> str:
     """O título é normalmente o texto de maior tamanho na metade superior da 1.ª página."""
     try:
@@ -134,6 +149,10 @@ def title_from_layout(page: "fitz.Page", textpage=None) -> str:
         return ""
     height = page.rect.height or 1
     lines: list[tuple[float, float, str]] = []  # (tamanho, y, texto)
+    if is_arabic_page(page.get_text(textpage=textpage)):
+        lines = [(round(ln["size"], 1), ln["bbox"][1], ln["text"]) for ln in rebuild_lines(data, ocr=textpage is not None)
+                 if ln["bbox"][1] < height * 0.6 and len(ln["text"]) >= 3]
+        data = {}
     for block in data.get("blocks", []):
         for line in block.get("lines", []):
             spans = [s for s in line.get("spans", []) if span_text(s).strip()]
@@ -144,13 +163,20 @@ def title_from_layout(page: "fitz.Page", textpage=None) -> str:
             y = line["bbox"][1]
             if y < height * 0.6 and len(text) >= 3:
                 lines.append((round(size, 1), y, text))
+    script = main_script(" ".join(t for _, _, t in lines))
+    if script:  # o título vem antes do resumo
+        lines.sort(key=lambda l: l[1])
+        lines = lines[:next((i for i, l in enumerate(lines) if has_abstract_heading(l[2] + "\n", script)), None)]
     if not lines:
         return ""
+    # No OCR a altura da letra varia de linha para linha; em chinês o título ocupa muitas vezes duas.
+    slack = 0.12 if textpage is not None and script == "han" else 0
     candidates = sorted({size for size, _, _ in lines}, reverse=True)
     for size in candidates[:4]:
-        chunk = [t for s, _, t in sorted(lines, key=lambda l: l[1]) if s == size]
+        chunk = [t for s, _, t in sorted(lines, key=lambda l: l[1]) if abs(s - size) <= slack * size]
         title = _normalise_space(" ".join(chunk))
-        if 15 <= len(title) <= 300 and not _NOT_TITLE.search(title) and sum(c.isalpha() for c in title) > 10:
+        if (15 <= _weight(title) and len(title) <= 300 and not _NOT_TITLE.search(title)
+                and not is_journal_name(title) and _weight("".join(filter(str.isalpha, title))) > 10):
             return title
     return ""
 
@@ -183,15 +209,29 @@ def _year_from_pdf_date(raw: str) -> str:
     return m.group(0) if m else ""
 
 
-def heuristic_metadata(doc: "fitz.Document", text: str) -> Metadata:
-    first_page_text = doc[0].get_text() if doc.page_count else ""
+def _native_title_page(pages: list[str], title: str, script: str) -> int:
+    """Página com o título na língua do artigo: a primeira, ou a do resumo se a primeira estiver em inglês."""
+    if main_script(title) == script or not pages or has_abstract_heading(pages[0], script):
+        return 0
+    return next((i for i, p in enumerate(pages[:MAX_PAGES_FOR_NATIVE_TITLE]) if has_abstract_heading(p, script)), 0)
+
+
+def heuristic_metadata(doc: "fitz.Document", text: str, pages: list[str] | None = None) -> Metadata:
+    pages = pages or [page_text(doc[i]) for i in range(min(doc.page_count, 1))]
+    first_page_text = pages[0] if pages else ""
     layout_title = title_from_layout(doc[0]) if doc.page_count else ""
     info = dict(doc.metadata or {})
     try:
         info["xmp"] = doc.get_xml_metadata() or ""
     except Exception:
         pass
-    return metadata_from_text(info, first_page_text, text, layout_title)
+    native_page, script = "", main_script(text)
+    if script:
+        n = _native_title_page(pages, layout_title, script)
+        if n:
+            layout_title = title_from_layout(doc[n]) or layout_title
+        native_page = pages[n] if pages else ""
+    return metadata_from_text(info, first_page_text, text, layout_title, native_page)
 
 
 # Nos metadados XMP, as editoras guardam o DOI em prism:doi, dc:identifier ou pdfx:doi.
@@ -219,8 +259,12 @@ _JUNK_PDF_TITLE = re.compile(
 )
 
 
-def metadata_from_text(info: dict, first_page_text: str, text: str, layout_title: str = "") -> Metadata:
-    """Metadados a partir do texto (extraído do PDF ou obtido por OCR)."""
+def metadata_from_text(info: dict, first_page_text: str, text: str, layout_title: str = "",
+                       native_page: str = "") -> Metadata:
+    """Metadados a partir do texto (extraído do PDF ou obtido por OCR).
+
+    ``native_page`` é a página do título em chinês ou árabe, se não for a primeira.
+    """
     meta = Metadata(source="heurística")
     info = {k: clean_text(str(v)) if v else "" for k, v in info.items()}
     first_page_text, text, layout_title = clean_text(first_page_text), clean_text(text), clean_text(layout_title)
@@ -237,7 +281,6 @@ def metadata_from_text(info: dict, first_page_text: str, text: str, layout_title
         meta.title = pdf_title
     else:
         meta.title = layout_title
-
     meta.authors = _authors_from_metadata(info.get("author") or "")
 
     years = YEAR_RE.findall(first_page_text)
@@ -255,7 +298,27 @@ def metadata_from_text(info: dict, first_page_text: str, text: str, layout_title
     ab = ABSTRACT_RE.search(text[:20000])
     if ab:
         meta.abstract = _normalise_space(ab.group(1))
+
+    script = main_script(text)
+    if script:
+        _prefer_native(meta, script, text, clean_text(native_page) or first_page_text, layout_title)
     return meta
+
+
+def _prefer_native(meta: Metadata, script: str, text: str, native_page: str, layout_title: str) -> None:
+    """Num artigo em chinês ou árabe, a versão nessa língua fica à frente do resumo em inglês."""
+    if main_script(meta.title) != script or is_journal_name(meta.title):
+        meta.title = layout_title or meta.title
+    found = native_fields(text, native_page, layout_title, script)
+    if main_script(found.title) == script:
+        meta.title = found.title
+    # Aqui o autor do ficheiro é quase sempre o nome de utilizador de quem o fez («Admin», «SoWise»).
+    meta.authors = ([to_last_first(a) for a in found.authors]
+                    or [a for a in meta.authors if main_script(a) == script or "," in a and "admin" not in a.lower()])
+    for name in ("abstract", "keywords", "journal", "year", "volume", "issue", "pages"):
+        if getattr(found, name):
+            setattr(meta, name, getattr(found, name))
+    meta.language = meta.language or language_of(text)
 
 
 def apply_ocr(article: Article, result: dict) -> None:
@@ -296,13 +359,13 @@ def extract_article(path: Path) -> Article:
                 article.error, article.error_kind = tr("PDF protegido por palavra-passe"), "protected"
                 return article
             article.page_count = doc.page_count
-            article.pages = [clean_text(doc[i].get_text())
+            article.pages = [clean_text(page_text(doc[i]))
                              for i in range(min(doc.page_count, MAX_PAGES_FOR_SEARCH))]
             pages = min(doc.page_count, MAX_PAGES_FOR_TEXT)
             article.text = "\n".join(article.pages[:pages])
             if pages and len(article.text.strip()) < MIN_CHARS_PER_PAGE * pages:
                 article.needs_ocr = True
-            article.metadata = heuristic_metadata(doc, article.text)
+            article.metadata = heuristic_metadata(doc, article.text, article.pages)
     except Exception as exc:  # PDFs corrompidos não devem parar a análise
         article.error_kind, article.error = read_error(path, exc)
     return article

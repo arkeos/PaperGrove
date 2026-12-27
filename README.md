@@ -12,11 +12,18 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
 
 > **English:** Windows app that helps researchers organise folders of PDF articles. It groups them
 > by topic, previews each one and exports references as RIS, BibTeX or CSL-JSON (EndNote, Zotero,
-> Mendeley). The interface is available in Portuguese, English and French.
+> Mendeley). The interface is available in Portuguese, English, French, Simplified Chinese and Arabic.
 >
 > **Français :** application Windows qui aide les chercheurs à organiser leurs articles PDF. Elle
 > les regroupe par thème, affiche un aperçu de chacun et exporte les références en RIS, BibTeX ou
-> CSL-JSON (EndNote, Zotero, Mendeley). Interface en portugais, anglais et français.
+> CSL-JSON (EndNote, Zotero, Mendeley). Interface en portugais, anglais, français, chinois
+> simplifié et arabe.
+>
+> **中文：** 帮助研究人员整理 PDF 文章的 Windows 应用。按主题分组、预览每篇文章，并将参考文献导出为 RIS、
+> BibTeX 或 CSL-JSON（EndNote、Zotero、Mendeley）。界面支持简体中文。
+>
+> **العربية:** تطبيق لنظام Windows يساعد الباحثين على تنظيم مقالات PDF حسب الموضوع ومعاينتها وتصدير المراجع
+> بصيغة RIS أو BibTeX أو CSL-JSON (EndNote وZotero وMendeley). الواجهة متاحة بالعربية.
 
 ## O que faz
 
@@ -76,8 +83,8 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
    volta a ser analisado, mesmo que tenha mudado de nome ou de pasta (cada PDF é
    identificado pelo conteúdo). O botão *Repor* apaga a correção e volta aos metadados automáticos.
 9. **OCR de PDFs digitalizados**, sem internet: o motor Tesseract já vem dentro do PyMuPDF
-   e o instalador inclui os ficheiros de idioma (português, inglês, espanhol, francês e
-   alemão, ~11 MB). São lidas as primeiras 4 páginas de cada PDF sem texto; o resultado
+   e o instalador inclui os ficheiros de idioma (português, inglês, espanhol, francês,
+   alemão, chinês simplificado e árabe, ~15 MB). São lidas as primeiras 4 páginas de cada PDF sem texto; o resultado
    fica em cache (`%LOCALAPPDATA%\OrganizadorArtigos\ocr\`), por isso só demora na primeira
    análise. O idioma escolhe-se na barra de ferramentas.
 
@@ -97,9 +104,9 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
     *Exportar resultados…* exporta os artigos encontrados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
     há destaque na imagem.
 
-13. **Idioma da aplicação:** português europeu (por omissão), inglês ou francês, na caixa 🌐 à direita
-    da barra de ferramentas. A escolha fica guardada e aplica-se ao reiniciar (a app oferece-se
-    para reiniciar logo, com a mesma pasta). O instalador também está nas três línguas e define o
+13. **Idioma da aplicação:** português europeu (por omissão), inglês, francês, chinês simplificado ou
+    árabe, na caixa 🌐 à direita da barra de ferramentas. Em árabe, a janela fica da direita para a esquerda. A escolha fica guardada e aplica-se ao reiniciar (a app oferece-se
+    para reiniciar logo, com a mesma pasta). O instalador também está nas cinco línguas e define o
     idioma inicial da app conforme a língua escolhida na instalação.
 
 14. **Ajuda** (botão *ⓘ Ajuda* ou F1): por onde começar, métodos, símbolos e atalhos.
@@ -241,6 +248,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
 | `organizador/crossref.py` | Consulta ao CrossRef por DOI ou título, com cache; completar campos em falta |
 | `organizador/clustering.py` | Os três métodos de agrupamento e os rótulos dos grupos |
 | `organizador/semantic.py` | Embeddings multilingues offline (onnxruntime + tokenizers) |
+| `organizador/writing.py`, `native_fields.py` | Artigos em chinês e árabe: separação das palavras, linhas árabes, resumo e autores |
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
 | `organizador/store.py` | Correções de metadados, notas, nomes de grupos e cache de OCR guardados entre sessões |
 | `organizador/moves.py` | Artigos mudados de grupo à mão, repostos depois de cada análise |
@@ -248,7 +256,8 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
 | `organizador/gui/help.py` | Janela «Ajuda»: primeiros passos, métodos, símbolos e atalhos |
 | `organizador/gui/about.py` | Janela «Sobre» e estatísticas da IA no desenvolvimento |
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
-| `organizador/i18n_fr.py` | Tradução francesa da interface |
+| `organizador/i18n_fr.py`, `i18n_zh.py`, `i18n_ar.py` | Traduções francesa, chinesa e árabe da interface |
+| `organizador/gui/bidi.py` | Janela da direita para a esquerda (árabe): listas, tabelas e páginas HTML |
 | `organizador/markdown.py` | Conversão de artigos para Markdown |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
 | `organizador/rename.py` | Nomes de ficheiro a partir dos metadados (padrão, Windows, sem colisões) e desfazer |
@@ -274,6 +283,10 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
   metadados do PDF, que muitas vezes estão vazios. Podem acrescentar-se à mão no separador
   *Metadados / RIS*. Dois investigadores com o mesmo apelido e a mesma inicial, escritos só
   com iniciais, ficam juntos.
+- **Artigos escritos em chinês ou árabe:** o título, os autores, o resumo, as palavras-chave, os grupos, a
+  pesquisa e o OCR funcionam nas duas línguas (só chinês simplificado no OCR). Quando o artigo traz também o
+  resumo em inglês, a app usa o da língua do artigo. Alguns PDFs árabes antigos têm as letras mal codificadas
+  e uma ou outra palavra sai trocada. Em PDFs digitalizados, confirme o título e os autores.
 
 ## Como citar
 
@@ -293,5 +306,5 @@ partilhar a aplicação; quem distribuir uma versão alterada, ou a disponibiliz
 rede, tem de publicar o código dessa versão com a mesma licença. É fornecida sem garantias.
 
 Os componentes de terceiros mantêm as suas licenças: PyMuPDF / MuPDF (AGPL v3), PySide6 / Qt
-(LGPL v3), scikit-learn e NumPy (BSD), ONNX Runtime (MIT), tokenizers e tessdata_fast (Apache 2.0)
+(LGPL v3), scikit-learn e NumPy (BSD), ONNX Runtime e rjieba (MIT), tokenizers e tessdata_fast (Apache 2.0)
 e multilingual-e5-small (MIT).

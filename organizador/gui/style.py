@@ -1,5 +1,6 @@
 """Tema visual (claro, sóbrio, com um acento azul)."""
 
+import re
 from pathlib import Path
 
 ACCENT = "#2457c5"
@@ -82,4 +83,17 @@ QProgressBar {{ border: none; background: #e1e4ea; border-radius: 3px; height: 6
 QProgressBar::chunk {{ background: {ACCENT}; border-radius: 3px; }}
 QSplitter::handle {{ background: #e1e4ea; width: 1px; }}
 QStatusBar {{ background: #ffffff; border-top: 1px solid #e1e4ea; color: #5b6475; }}
+"""
+
+
+def stylesheet(rtl: bool = False) -> str:
+    """O tema; nas línguas da direita para a esquerda, com os lados trocados."""
+    if not rtl:
+        return STYLESHEET
+    swap = {"left": "right", "right": "left"}
+    mirrored = re.sub(r"\b(padding|border)-(left|right)(?=:)", lambda m: f"{m[1]}-{swap[m[2]]}", STYLESHEET)
+    # Sem isto, os botões com menu ficavam sem a seta.
+    return mirrored + f"""
+QPushButton::menu-indicator {{ image: url("{_ASSETS}/down.png"); width: 10px; height: 10px;
+                              subcontrol-origin: padding; subcontrol-position: center right; right: 4px; }}
 """

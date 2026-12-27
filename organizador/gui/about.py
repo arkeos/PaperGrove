@@ -9,7 +9,8 @@ from pathlib import Path
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTabWidget, QTextBrowser, QVBoxLayout
 
 from .. import APP_NAME, COPYRIGHT, SOURCE_URL, __version__
-from ..i18n import plural, tr
+from ..i18n import ltr, plural, tr
+from .bidi import set_page
 
 STATS_FILE = Path(__file__).resolve().parent.parent / "assets" / "dev_stats.json"
 
@@ -59,12 +60,12 @@ def stats_html(stats: dict | None) -> str:
     versions = stats.get("versions", [])
 
     cards = [
-        _card(f"{ai} / {total}", tr("commits feitos com IA"), tr("{p}% do total", p=share)),
+        _card(ltr(f"{ai} / {total}"), tr("commits feitos com IA"), tr("{p}% do total", p=share)),
         _card(_e(len(versions)), tr("versões criadas"),
-              _e(f"{versions[0]['version']} → {versions[-1]['version']}") if versions else ""),
+              _e(ltr(f"{versions[0]['version']} → {versions[-1]['version']}")) if versions else ""),
         _card(_e(stats.get("sessions", 0)), tr("sessões de trabalho com a IA"),
               plural(stats.get("active_days", 0), "em {n} dia", "em {n} dias")),
-        _card(f"+{stats.get('lines_added_ai', 0):,}".replace(",", " "), tr("linhas escritas pela IA"),
+        _card(ltr(f"+{stats.get('lines_added_ai', 0):,}".replace(",", " ")), tr("linhas escritas pela IA"),
               tr("−{n} removidas", n=f"{stats.get('lines_removed_ai', 0):,}".replace(",", " "))),
     ]
     out = [CSS, "<table cellspacing='8'><tr>", *cards, "</tr></table>"]
@@ -98,7 +99,8 @@ def stats_html(stats: dict | None) -> str:
         out.append("<h3>" + tr("Commits") + "</h3><table class='list'><tr><th>" + tr("Data") + "</th><th>"
                    + tr("Descrição") + "</th><th>" + tr("Modelo") + "</th><th>" + tr("Linhas") + "</th></tr>")
         out += [f"<tr><td>{_e(c['date'][:10])}</td><td>{_e(c['subject'])}</td>"
-                f"<td>{_e(c['model'] or tr('sem IA'))}</td><td>+{c['added']} −{c['removed']}</td></tr>"
+                f"<td>{_e(c['model'] or tr('sem IA'))}</td>"
+                "<td>" + ltr(f"+{c['added']} −{c['removed']}") + "</td></tr>"
                 for c in reversed(commits)]
         out.append("</table>")
 
@@ -143,6 +145,7 @@ def about_html() -> str:
         "<tr><td>tessdata_fast " + tr("(idiomas do OCR)") + "</td><td>Apache 2.0</td></tr>",
         "<tr><td>multilingual-e5-small " + tr("(modelo semântico)") + "</td><td>MIT</td></tr>",
         "<tr><td>ONNX Runtime, Hugging Face tokenizers</td><td>MIT / Apache 2.0</td></tr>",
+        "<tr><td>rjieba / jieba-rs</td><td>MIT</td></tr>",
         "<tr><td>CrossRef REST API</td><td>" + tr("metadados bibliográficos (online)") + "</td></tr>",
         "</table>",
     ])
@@ -156,9 +159,9 @@ class AboutDialog(QDialog):
         self.tabs = QTabWidget()
         about = QTextBrowser()
         about.setOpenExternalLinks(True)
-        about.setHtml(about_html())
+        set_page(about, about_html())
         self.ai_view = QTextBrowser()
-        self.ai_view.setHtml(stats_html(stats if stats is not None else load_stats()))
+        set_page(self.ai_view, stats_html(stats if stats is not None else load_stats()))
         self.tabs.addTab(about, tr("Sobre"))
         self.tabs.addTab(self.ai_view, tr("IA no desenvolvimento"))
         self.tabs.setCurrentIndex(start_tab)

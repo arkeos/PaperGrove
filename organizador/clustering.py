@@ -21,10 +21,14 @@ from sklearn.preprocessing import normalize
 from .i18n import tr
 from .models import Article, Cluster
 from .stopwords import STOP_WORDS
+from .writing import HAN, join_words, segment
 
 MAX_BODY_CHARS = 30000
 MAX_CLUSTERS = 12
 NO_TEXT_LABEL = "Por ler"  # digitalizados sem OCR, protegidos, danificados ou quase sem texto
+
+# Três letras no mínimo; em chinês, as palavras têm quase todas duas.
+TOKEN_PATTERN = rf"(?u)\b(?:[^\W\d_]{{3,}}|[{HAN}]{{2,}})\b"
 
 _URL_RE = re.compile(r"https?://\S+|www\.\S+|\S+@\S+|\b10\.\d{4,9}/\S+")
 
@@ -36,7 +40,7 @@ def document_text(article: Article) -> str:
     text = "\n".join(p for p in parts if p)
     text = _URL_RE.sub(" ", text)
     # Palavras hifenizadas na quebra de linha: "classi-\nfication" -> "classification"
-    return re.sub(r"(\w)-\n(\w)", r"\1\2", text)
+    return segment(re.sub(r"(\w)-\n(\w)", r"\1\2", text))
 
 
 def _distinct_terms(scores: np.ndarray, vocab: np.ndarray, n: int) -> list[str]:
@@ -52,7 +56,7 @@ def _distinct_terms(scores: np.ndarray, vocab: np.ndarray, n: int) -> list[str]:
         chosen.append(term)
         if len(chosen) == n:
             break
-    return chosen
+    return [join_words(t) for t in chosen]
 
 
 def _choose_labels(x: np.ndarray, n_clusters: int, random_state: int,
@@ -95,7 +99,7 @@ def _choose_labels(x: np.ndarray, n_clusters: int, random_state: int,
 def _make_vectorizer(n: int, prune: bool = True) -> TfidfVectorizer:
     return TfidfVectorizer(
         stop_words=STOP_WORDS,
-        token_pattern=r"(?u)\b[^\W\d_]{3,}\b",
+        token_pattern=TOKEN_PATTERN,
         ngram_range=(1, 2),
         min_df=2 if prune and n >= 10 else 1,
         max_df=0.85 if prune and n >= 5 else 1.0,

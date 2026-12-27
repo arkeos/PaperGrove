@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTextBrowser, QVBoxLayo
 from .. import APP_NAME
 from ..i18n import tr
 from .about import CSS
+from .bidi import set_page
 
 
 def _table(rows: list[tuple[str, str]]) -> str:
@@ -64,7 +65,7 @@ class HelpDialog(QDialog):
         self.setWindowTitle(tr("Ajuda") + f" — {tr(APP_NAME)}")
         self.resize(720, 640)
         self.view = QTextBrowser()
-        self.view.setHtml(help_html())
+        set_page(self.view, help_html())
         buttons = QDialogButtonBox(QDialogButtonBox.Close)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)

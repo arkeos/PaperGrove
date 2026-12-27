@@ -27,8 +27,9 @@ from PySide6.QtWidgets import (
 from .. import APP_NAME
 from ..crossref import fill_missing, normalize_doi
 from ..extract import read_error
-from ..i18n import tr
+from ..i18n import heading, is_rtl, tr
 from ..models import Article, Metadata
+from ..search import find_on_page
 from ..store import LocalStore, parse_tags
 from .plain import plain_label
 
@@ -108,8 +109,10 @@ class PreviewPanel(QWidget):
         self.title.setWordWrap(True)
 
         # Barra de navegação
-        self.prev_btn = QToolButton(text="◀")
-        self.next_btn = QToolButton(text="▶")
+        # As setas apontam para fora; da direita para a esquerda, a página seguinte está à esquerda.
+        back, forward = ("▶", "◀") if is_rtl() else ("◀", "▶")
+        self.prev_btn = QToolButton(text=back)
+        self.next_btn = QToolButton(text=forward)
         self.page_box = QSpinBox()  # mostra «Página 3 de 12»; escreve-se o número para lá ir
         self.page_box.setObjectName("page")
         self.page_box.setButtonSymbols(QSpinBox.NoButtons)
@@ -361,7 +364,7 @@ class PreviewPanel(QWidget):
             self._fill_form()
             self._fill_note()
             return
-        self.title.setText(article.display_title)
+        self.title.setText(heading(article.display_title))
         try:
             self.doc = fitz.open(article.path)
             if self.doc.needs_pass:
@@ -418,8 +421,8 @@ class PreviewPanel(QWidget):
             painter = QPainter(img)
             color = QColor(255, 200, 0, 110)
             for term in self.highlights:
-                for r in page.search_for(term):
-                    painter.fillRect(QRectF(r.x0 * scale, r.y0 * scale, r.width * scale, r.height * scale), color)
+                for x0, y0, x1, y1 in find_on_page(page, term):
+                    painter.fillRect(QRectF(x0 * scale, y0 * scale, (x1 - x0) * scale, (y1 - y0) * scale), color)
             painter.end()
         self.view.show_image(img)
 
@@ -656,7 +659,7 @@ class PreviewPanel(QWidget):
             # selecionada uma linha diferente da que foi clicada.
             QTimer.singleShot(0, self, lambda: self._after_autosave(article, stored))
             return
-        self.title.setText(article.display_title)
+        self.title.setText(heading(article.display_title))
         self._fill_form()
         self.meta_status.setText(tr("Correções guardadas.") if stored else "")
         self.metadata_changed.emit(article)

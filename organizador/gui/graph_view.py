@@ -38,8 +38,9 @@ from PySide6.QtWidgets import (
 
 from .. import APP_NAME, DATA_ID
 from ..graphs import AUTHORS, KEYWORDS, Graph, build_graph, dominant_cluster, layout, strip_accents, write_graphml
-from ..i18n import plural, tr
+from ..i18n import heading, isolate, plural, tr
 from ..models import Article, Cluster
+from .bidi import bidi_view, rich
 from .plain import plain_label, plain_tooltip
 from .style import MUTED
 
@@ -340,12 +341,14 @@ class GraphWindow(QWidget):
         self.node_info.setObjectName("hint")
         self.node_info.setWordWrap(True)
         self.article_list = QListWidget()
+        bidi_view(self.article_list)
         self.article_list.setWordWrap(True)
         self.article_list.setAccessibleName(tr("Artigos"))
         self.article_list.itemClicked.connect(self._on_article_item)
         self.article_list.itemActivated.connect(self._on_article_item)  # Enter
         self.article_list.setToolTip(tr("Clique para abrir o artigo na janela principal"))
         self.neighbour_list = QListWidget()
+        bidi_view(self.neighbour_list)
         self.neighbour_list.itemClicked.connect(lambda it: self.select_node(it.data(Qt.UserRole)))
         self.neighbour_list.itemActivated.connect(lambda it: self.select_node(it.data(Qt.UserRole)))  # Enter
         self.neighbour_list.setAccessibleName(tr("Nós ligados"))
@@ -426,10 +429,10 @@ class GraphWindow(QWidget):
         parts = []
         for c in self.clusters:
             if c.id in used:
-                parts.append(f'<span style="color:{cluster_color(c.id)}">●</span> {escape(c.label)}')
+                parts.append(f'<span style="color:{cluster_color(c.id)}">●</span> {isolate(escape(c.label))}')
         if any(i >= len(PALETTE) or i < 0 for i in used):
             parts.append(f'<span style="color:{OTHER}">●</span> {tr("outros grupos")}')
-        self.legend.setText(tr("Cor = grupo temático mais comum: ") + " &nbsp; ".join(parts) if parts else "")
+        self.legend.setText(rich(tr("Cor = grupo temático mais comum: ") + " &nbsp; ".join(parts)) if parts else "")
 
     # ------------------------------------------------------------ painel lateral
     def _clear_side(self) -> None:
@@ -446,7 +449,7 @@ class GraphWindow(QWidget):
 
     def _show_node(self, key: str) -> None:
         node = self.graph.nodes[key]
-        self.node_title.setText(node.label)
+        self.node_title.setText(heading(node.label))
         info = plural(node.size, "{n} artigo", "{n} artigos")
         others = [v for v in node.variants if v != node.label]
         if others:

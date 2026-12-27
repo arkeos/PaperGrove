@@ -167,7 +167,7 @@ def shared_client(cache_file: Path) -> CrossRefClient:
 
 
 def similarity(a: str, b: str) -> float:
-    norm = lambda s: re.sub(r"[^a-z0-9à-ÿ]+", " ", s.lower()).strip()
+    norm = lambda s: re.sub(r"[\W_]+", " ", s.lower()).strip()
     return SequenceMatcher(None, norm(a), norm(b)).ratio()
 
 

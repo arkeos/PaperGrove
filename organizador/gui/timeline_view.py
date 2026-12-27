@@ -30,10 +30,11 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME, DATA_ID
-from ..i18n import plural, tr
+from ..i18n import isolate, plural, tr
 from ..models import Article, Cluster
 from ..timeline import PERIODS, Timeline, build_timeline, write_csv
 from .graph_view import OTHER, cluster_color
+from .bidi import bidi_view, rich
 from .plain import plain_label, plain_tooltip
 from .style import ACCENT
 
@@ -159,6 +160,7 @@ class TimelineChart(QWidget):
 
     def paint(self, painter: QPainter, width: int, height: int) -> None:
         painter.setRenderHint(QPainter.Antialiasing)
+        painter.setLayoutDirection(Qt.LeftToRight)  # o tempo corre para a direita, também em árabe
         painter.fillRect(QRectF(0, 0, width, height), SURFACE)
         tl = self.timeline
         if tl is None or not tl.periods:
@@ -398,6 +400,7 @@ class TimelineWindow(QWidget):
         self.period_terms.setObjectName("hint")
         self.period_terms.setWordWrap(True)
         self.article_list = QListWidget()
+        bidi_view(self.article_list)
         self.article_list.setWordWrap(True)
         self.article_list.setAccessibleName(tr("Artigos"))
         self.article_list.setToolTip(tr("Clique para abrir o artigo na janela principal"))
@@ -477,10 +480,10 @@ class TimelineWindow(QWidget):
             arrow = ""
             if len([p for p in tl.periods if p.total]) >= 4 and abs(trend) >= 10:
                 arrow = tr(" ↑ a crescer") if trend > 0 else tr(" ↓ a perder peso")
-            parts.append(self._legend_item(c.id, escape(c.label) + arrow))
+            parts.append(self._legend_item(c.id, isolate(escape(c.label)) + arrow))
         if -1 in self.chart.series:
             parts.append(self._legend_item(-1, tr("sem grupo")))
-        self.legend.setText(" &nbsp; ".join(parts))
+        self.legend.setText(rich(" &nbsp; ".join(parts)))
 
     # ------------------------------------------------------------ painel lateral
     def _clear_side(self) -> None:
