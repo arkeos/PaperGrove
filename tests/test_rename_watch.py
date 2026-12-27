@@ -125,7 +125,7 @@ def test_new_pdfs_go_to_the_right_group(pdf_folder: Path, tmp_path: Path):
     where = {p.article.path.name: p.cluster for p in placements}
     assert _topic_of(where["novo_historia.pdf"]) == "historia"
     assert _topic_of(where["novo_clima.pdf"]) == "clima"
-    assert where["novo_partido.pdf"].label.startswith("Sem texto")
+    assert where["novo_partido.pdf"].label.startswith("Por ler")
     assert len(clusters) == n_groups and len(articles) == 16
     assert not new_pdfs(pdf_folder, {a.path for a in articles})
 

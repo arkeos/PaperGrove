@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, QSettings, QTranslator
+from PySide6.QtCore import QLibraryInfo, QSettings, Qt, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -51,6 +51,9 @@ def main(argv: list[str] | None = None) -> int:
     set_language(lang)
     _install_qt_translations(app, language())
     app.setApplicationDisplayName(tr(APP_NAME))
+    if hasattr(app.styleHints(), "setColorScheme"):  # Qt >= 6.8
+        # O tema é claro: com o Windows em modo escuro, o Qt misturava-lhe cores escuras.
+        app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setStyle("Fusion")
     app.setStyleSheet(STYLESHEET)
     window = MainWindow()

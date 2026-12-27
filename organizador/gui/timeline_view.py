@@ -399,6 +399,7 @@ class TimelineWindow(QWidget):
         self.period_terms.setWordWrap(True)
         self.article_list = QListWidget()
         self.article_list.setWordWrap(True)
+        self.article_list.setAccessibleName(tr("Artigos"))
         self.article_list.setToolTip(tr("Clique para abrir o artigo na janela principal"))
         self.article_list.itemClicked.connect(lambda it: self.article_requested.emit(it.data(Qt.UserRole)))
         self.article_list.itemActivated.connect(lambda it: self.article_requested.emit(it.data(Qt.UserRole)))

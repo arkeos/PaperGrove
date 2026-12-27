@@ -14,6 +14,123 @@ def _typography(text: str) -> str:
 
 
 _TEXTS: dict[str, str] = {
+    # --- 0.21.0
+    "Por ler": "Non lus",
+    " · {n} revisto": " · {n} vérifié",
+    " · {n} revistos": " · {n} vérifiés",
+    "A mudança de grupo foi feita, mas não foi possível guardá-la em disco:\n{file}":
+        "Le changement de groupe a été fait, mais n’a pas pu être enregistré sur le disque :\n{file}",
+    "Abrir a linha temporal": "Ouvrir la chronologie",
+    "Abrir esta ajuda": "Ouvrir cette aide",
+    "Abrir os grafos": "Ouvrir les graphes",
+    "Abrir uma pasta": "Ouvrir un dossier",
+    "Ajuda": "Aide",
+    "Ajuda, atalhos e informação sobre a aplicação (F1)":
+        "Aide, raccourcis et informations sur l’application (F1)",
+    "Artigo mudado de grupo à mão.": "Article changé de groupe à la main.",
+    "Artigo repetido na pasta.": "Article en double dans le dossier.",
+    "Artigos": "Articles",
+    "Artigos do grupo {name}": "Articles du groupe {name}",
+    "Até à versão 0.19.2 chamava-se «Organizador de Artigos».":
+        "Appelée « Organizador de Artigos » jusqu’à la version 0.19.2.",
+    "Cancelado antes do fim.": "Annulé avant la fin.",
+    "Clique num artigo para o ver. Em «Metadados / RIS» pode corrigir os dados ou marcá-los como revistos.":
+        "Cliquez sur un article pour le voir. Dans « Métadonnées / RIS », vous pouvez corriger ses données ou les marquer comme vérifiées.",
+    "Com «Online» ligado (na barra de cima), o DOI de cada artigo, ou o título e o primeiro autor, são enviados ao CrossRef para obter os metadados. O PDF nunca é enviado.":
+        "Avec « En ligne » activé (dans la barre du haut), le DOI de chaque article, ou son titre et son premier auteur, est envoyé à CrossRef pour obtenir les métadonnées. Le PDF n’est jamais envoyé.",
+    "Com «Online» ligado, o DOI de cada artigo é enviado ao CrossRef; se não houver DOI, ou se não for conhecido, vão o título e o primeiro autor. Os PDFs, as notas e as etiquetas nunca são enviados.":
+        "Avec « En ligne » activé, le DOI de chaque article est envoyé à CrossRef ; s’il n’y a pas de DOI, ou s’il y est inconnu, ce sont le titre et le premier auteur. Les PDF, les notes et les étiquettes ne sont jamais envoyés.",
+    "Como usar, símbolos e atalhos (F1)": "Mode d’emploi, symboles et raccourcis (F1)",
+    "Compara as palavras dos artigos. Rápido; serve para começar.":
+        "Compare les mots des articles. Rapide ; convient pour commencer.",
+    "Compara o significado, mesmo entre línguas diferentes. Mais lento.":
+        "Compare le sens, même entre langues différentes. Plus lent.",
+    "Completar referências no CrossRef (envia o DOI ou o título)…":
+        "Compléter les références avec CrossRef (envoie le DOI ou le titre)…",
+    "Dados estimados que confirmou.": "Données estimées que vous avez confirmées.",
+    "Dados lidos do PDF, sem confirmação do CrossRef.":
+        "Données lues dans le PDF, sans confirmation de CrossRef.",
+    "Dar um nome ao grupo": "Nommer le groupe",
+    "Em «Exportar», grave as referências em RIS (EndNote), BibTeX ou CSL-JSON (Zotero, Mendeley).":
+        "Dans « Exporter », enregistrez les références en RIS (EndNote), BibTeX ou CSL-JSON (Zotero, Mendeley).",
+    "Escolha uma pasta com PDFs. Os artigos aparecem agrupados por tema, na lista da esquerda.":
+        "Choisissez un dossier de PDF. Les articles apparaissent regroupés par thème, dans la liste de gauche.",
+    "Escreva o número da página e carregue em Enter": "Saisissez le numéro de page et appuyez sur Entrée",
+    "Etiquetar, mudar de grupo ou marcar como revistos os artigos selecionados\n(Ctrl+clique para vários; o clique direito na tabela abre o mesmo menu)":
+        "Étiqueter les articles sélectionnés, les changer de groupe ou les marquer comme vérifiés\n(Ctrl+clic pour plusieurs ; le clic droit dans le tableau ouvre le même menu)",
+    "Etiquetar…": "Étiqueter…",
+    "Fechar aviso": "Fermer l’avis",
+    "Grupos temáticos": "Groupes thématiques",
+    "Ir para a caixa de pesquisa": "Aller au champ de recherche",
+    "Marcar como revisto": "Marquer comme vérifié",
+    "Mover para o grupo": "Déplacer vers le groupe",
+    "Muda ao reiniciar:": "Change au redémarrage :",
+    "Mudado para este grupo à mão.": "Placé dans ce groupe à la main.",
+    "Mudar de página na pré-visualização": "Changer de page dans l’aperçu",
+    "Método de agrupamento": "Méthode de regroupement",
+    "Métodos de agrupamento": "Méthodes de regroupement",
+    "Nenhuma referência foi completada.": "Aucune référence n’a été complétée.",
+    "Não foi possível ler o PDF: o ficheiro está danificado ou não é um PDF.":
+        "Impossible de lire le PDF : le fichier est endommagé ou n’est pas un PDF.",
+    "Não foi possível ler o PDF: o ficheiro já não está na pasta.":
+        "Impossible de lire le PDF : le fichier n’est plus dans le dossier.",
+    "Não há PDFs em «{folder}». Escolha outra pasta ou copie para lá os artigos e clique em «Reanalisar».":
+        "Il n’y a pas de PDF dans « {folder} ». Choisissez un autre dossier, ou copiez-y les articles et cliquez sur « Réanalyser ».",
+    "Nós ligados": "Nœuds liés",
+    "Número": "Numéro",
+    "Número de grupos": "Nombre de groupes",
+    "O modo online está desligado. Enviar mesmo assim ao CrossRef o DOI de cada artigo (ou o título e o primeiro autor)?":
+        "Le mode en ligne est désactivé. Envoyer quand même à CrossRef le DOI de chaque article (ou son titre et son premier auteur) ?",
+    "O que sai do computador": "Ce qui quitte l’ordinateur",
+    "O tema principal do artigo é outro.": "Le thème principal de l’article est un autre.",
+    "Onde procurar": "Où chercher",
+    "Os metadados estimados estão certos: o artigo deixa de aparecer como «estimado · rever».":
+        "Les métadonnées estimées sont correctes : l’article n’apparaît plus comme « estimé · à vérifier ».",
+    "PDFs digitalizados (ative o OCR e reanalise), protegidos por palavra-passe, danificados ou quase sem texto. A coluna «Metadados» indica o motivo.":
+        "PDF numérisés (activez l’OCR et réanalysez), protégés par mot de passe, endommagés ou presque sans texte. La colonne « Métadonnées » indique le motif.",
+    "Pesquisar": "Rechercher",
+    "Preenche revista, volume, número, páginas, editora e ISSN/ISBN\nem falta, antes de exportar para o EndNote. Envia o DOI de cada artigo\nou, se não houver, o título e o primeiro autor. O PDF nunca é enviado.":
+        "Complète la revue, le volume, le numéro, les pages, l’éditeur et l’ISSN/ISBN\nmanquants avant l’exportation vers EndNote. Envoie le DOI de chaque article\nou, à défaut, son titre et son premier auteur. Le PDF n’est jamais envoyé.",
+    "Página": "Page",
+    "Página do PDF": "Page du PDF",
+    "Páginas": "Pages",
+    "Reanalisar a pasta": "Réanalyser le dossier",
+    "Resultados da pesquisa": "Résultats de la recherche",
+    "Se um artigo estiver no grupo errado, selecione-o e use «Seleção › Mover para o grupo».":
+        "Si un article est dans le mauvais groupe, sélectionnez-le et utilisez « Sélection › Déplacer vers le groupe ».",
+    "Seleção": "Sélection",
+    "Sem ligação ao CrossRef.": "Pas de connexion à CrossRef.",
+    "Sem ligação ao CrossRef: {n} artigo não foi consultado. Tente de novo mais tarde.":
+        "Pas de connexion à CrossRef : {n} article n’a pas été consulté. Réessayez plus tard.",
+    "Sem ligação ao CrossRef: {n} artigos não foram consultados. Tente de novo mais tarde.":
+        "Pas de connexion à CrossRef : {n} articles n’ont pas été consultés. Réessayez plus tard.",
+    "Símbolos": "Symboles",
+    "Teclado": "Clavier",
+    "Tem etiquetas.": "A des étiquettes.",
+    "Tem uma nota ou, na coluna «Metadados», correções à mão.":
+        "A une note ou, dans la colonne « Métadonnées », des corrections manuelles.",
+    "Tentar de novo": "Réessayer",
+    "Um artigo pode pertencer a vários temas.": "Un article peut appartenir à plusieurs thèmes.",
+    "Voltar ao grupo automático": "Revenir au groupe automatique",
+    "Volume": "Volume",
+    "danificado": "endommagé",
+    "não encontrado": "introuvable",
+    "protegido": "protégé",
+    "revisto ✓": "vérifié ✓",
+    "{n} artigo ficou com metadados estimados a partir do PDF.":
+        "{n} article a des métadonnées estimées à partir du PDF.",
+    "{n} artigo marcado como revisto.": "{n} article marqué comme vérifié.",
+    "{n} artigo passou para «{group}».": "{n} article déplacé vers « {group} ».",
+    "{n} artigo voltou ao grupo automático.": "{n} article est revenu à son groupe automatique.",
+    "{n} artigos ficaram com metadados estimados a partir dos PDFs.":
+        "{n} articles ont des métadonnées estimées à partir des PDF.",
+    "{n} artigos marcados como revistos.": "{n} articles marqués comme vérifiés.",
+    "{n} artigos passaram para «{group}».": "{n} articles déplacés vers « {group} ».",
+    "{n} artigos voltaram ao grupo automático.": "{n} articles sont revenus à leur groupe automatique.",
+    "⇄ mudado de grupo à mão": "⇄ changé de groupe à la main",
+    "ⓘ  Ajuda": "ⓘ  Aide",
+    "Metadados estimados a partir do PDF e confirmados por si.":
+        "Métadonnées estimées à partir du PDF et confirmées par vous.",
     "estimado · rever": "estimé · à vérifier",
     "Página anterior": "Page précédente",
     "Página seguinte": "Page suivante",
@@ -107,7 +224,6 @@ _TEXTS: dict[str, str] = {
     "Clássico (palavras-chave)": "Classique (mots-clés)",
     "Tópicos (NMF)": "Sujets (NMF)",
     "Semântico (significado)": "Sémantique (sens)",
-    "Sem texto (precisa de OCR ou não foi lido)": "Sans texte (OCR nécessaire ou lecture impossible)",
     "Grupo {n}": "Groupe {n}",
     "Termos característicos: {terms}": "Termes caractéristiques : {terms}",
     "Abrir em janela própria": "Ouvrir dans sa propre fenêtre",
@@ -212,7 +328,6 @@ _TEXTS: dict[str, str] = {
     "Exportar a referência deste artigo para um ficheiro RIS":
         "Exporter la référence de cet article dans un fichier RIS",
     "Metadados / RIS": "Métadonnées / RIS",
-    "Não foi possível abrir o PDF:\n{error}": "Impossible d’ouvrir le PDF :\n{error}",
     "Página {page} de {total}": "Page {page} sur {total}",
     "Metadados confirmados no CrossRef.": "Métadonnées confirmées dans CrossRef.",
     "Metadados corrigidos manualmente (guardados neste computador).":
@@ -257,9 +372,6 @@ _TEXTS: dict[str, str] = {
         "Le modèle sémantique n’est pas installé (réinstallez et choisissez le composant « Regroupement "
         "sémantique »).",
     "Modelo semântico não encontrado.": "Modèle sémantique introuvable.",
-    "ⓘ  Sobre": "ⓘ  À propos",
-    "Sobre a aplicação e estatísticas da IA usada no desenvolvimento (F1)":
-        "À propos de l’application et statistiques sur l’IA utilisée pour la développer (F1)",
     "Sobre — {app}": "À propos — {app}",
     "Sobre": "À propos",
     "IA no desenvolvimento": "L’IA dans le développement",
@@ -462,13 +574,8 @@ _TEXTS: dict[str, str] = {
     "A completar referências no CrossRef": "Complément des références via CrossRef",
     "Alguns pedidos falharam por falta de ligação à internet: tente de novo mais tarde.":
         "Certaines requêtes ont échoué faute de connexion internet : réessayez plus tard.",
-    "Completar referências no CrossRef (pelo DOI)": "Compléter les références via CrossRef (par DOI)",
     "Nenhuma referência precisava de dados novos do CrossRef.":
         "Aucune référence n’avait besoin de nouvelles données de CrossRef.",
-    "Preenche revista, volume, número, páginas, editora e ISSN/ISBN\nem falta, antes de exportar para o "
-    "EndNote.":
-        "Remplit la revue, le volume, le numéro, les pages, l’éditeur et l’ISSN/ISBN\nmanquants, avant "
-        "l’export vers EndNote.",
     "{n} artigo não foi encontrado (sem DOI ou título reconhecido).":
         "{n} article n’a pas été trouvé (sans DOI ni titre reconnu).",
     "{n} artigos não foram encontrados (sem DOI ou título reconhecido).":
@@ -548,8 +655,6 @@ _TEXTS: dict[str, str] = {
         "Étiquettes à ajouter à {n} article (séparées par des virgules) :",
     "Etiquetas a juntar a {n} artigos (separadas por vírgulas):":
         "Étiquettes à ajouter à {n} articles (séparées par des virgules) :",
-    "Etiquetar: juntar uma etiqueta aos artigos selecionados (Ctrl+clique para vários)":
-        "Étiqueter : ajouter une étiquette aux articles sélectionnés (Ctrl+clic pour plusieurs)",
     "Etiquetas: {tags}": "Étiquettes : {tags}",
     "As etiquetas ficam guardadas neste computador, entram na exportação RIS\n(campo Keywords) e no .md, e "
     "servem para filtrar: escreva #etiqueta\nna caixa de filtro ou clique na etiqueta na lista à esquerda.":

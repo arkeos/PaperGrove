@@ -41,6 +41,122 @@ def plural(n: int, one: str, many: str, /, **values) -> str:
 
 
 EN: dict[str, str] = {
+    # --- 0.21.0
+    "Por ler": "Not read",
+    " · {n} revisto": " · {n} reviewed",
+    " · {n} revistos": " · {n} reviewed",
+    "A mudança de grupo foi feita, mas não foi possível guardá-la em disco:\n{file}":
+        "The article changed group, but the change could not be saved to disk:\n{file}",
+    "Abrir a linha temporal": "Open the timeline",
+    "Abrir esta ajuda": "Open this help",
+    "Abrir os grafos": "Open the graphs",
+    "Abrir uma pasta": "Open a folder",
+    "Ajuda": "Help",
+    "Ajuda, atalhos e informação sobre a aplicação (F1)":
+        "Help, shortcuts and information about the application (F1)",
+    "Artigo mudado de grupo à mão.": "Article moved to another group by hand.",
+    "Artigo repetido na pasta.": "Duplicate article in the folder.",
+    "Artigos": "Articles",
+    "Artigos do grupo {name}": "Articles in group {name}",
+    "Até à versão 0.19.2 chamava-se «Organizador de Artigos».":
+        "Called “Organizador de Artigos” up to version 0.19.2.",
+    "Cancelado antes do fim.": "Cancelled before the end.",
+    "Clique num artigo para o ver. Em «Metadados / RIS» pode corrigir os dados ou marcá-los como revistos.":
+        "Click an article to see it. In “Metadata / RIS” you can correct its data or mark it as reviewed.",
+    "Com «Online» ligado (na barra de cima), o DOI de cada artigo, ou o título e o primeiro autor, são enviados ao CrossRef para obter os metadados. O PDF nunca é enviado.":
+        "With “Online” on (in the bar above), each article's DOI, or its title and first author, is sent to CrossRef to get the metadata. The PDF is never sent.",
+    "Com «Online» ligado, o DOI de cada artigo é enviado ao CrossRef; se não houver DOI, ou se não for conhecido, vão o título e o primeiro autor. Os PDFs, as notas e as etiquetas nunca são enviados.":
+        "With “Online” on, each article's DOI is sent to CrossRef; if there is no DOI, or it is not known there, the title and first author are sent. PDFs, notes and tags are never sent.",
+    "Como usar, símbolos e atalhos (F1)": "How to use, symbols and shortcuts (F1)",
+    "Compara as palavras dos artigos. Rápido; serve para começar.":
+        "Compares the words in the articles. Fast; a good place to start.",
+    "Compara o significado, mesmo entre línguas diferentes. Mais lento.":
+        "Compares meaning, even across languages. Slower.",
+    "Completar referências no CrossRef (envia o DOI ou o título)…":
+        "Complete references from CrossRef (sends the DOI or title)…",
+    "Dados estimados que confirmou.": "Estimated data that you confirmed.",
+    "Dados lidos do PDF, sem confirmação do CrossRef.": "Data read from the PDF, not confirmed by CrossRef.",
+    "Dar um nome ao grupo": "Name the group",
+    "Em «Exportar», grave as referências em RIS (EndNote), BibTeX ou CSL-JSON (Zotero, Mendeley).":
+        "In “Export”, save the references as RIS (EndNote), BibTeX or CSL-JSON (Zotero, Mendeley).",
+    "Escolha uma pasta com PDFs. Os artigos aparecem agrupados por tema, na lista da esquerda.":
+        "Choose a folder of PDFs. The articles appear grouped by topic, in the list on the left.",
+    "Escreva o número da página e carregue em Enter": "Type the page number and press Enter",
+    "Etiquetar, mudar de grupo ou marcar como revistos os artigos selecionados\n(Ctrl+clique para vários; o clique direito na tabela abre o mesmo menu)":
+        "Tag the selected articles, move them to another group or mark them as reviewed\n(Ctrl+click for several; right-clicking the table opens the same menu)",
+    "Etiquetar…": "Tag…",
+    "Fechar aviso": "Dismiss",
+    "Grupos temáticos": "Topic groups",
+    "Ir para a caixa de pesquisa": "Go to the search box",
+    "Marcar como revisto": "Mark as reviewed",
+    "Mover para o grupo": "Move to group",
+    "Muda ao reiniciar:": "Changes on restart:",
+    "Mudado para este grupo à mão.": "Moved to this group by hand.",
+    "Mudar de página na pré-visualização": "Turn pages in the preview",
+    "Método de agrupamento": "Grouping method",
+    "Métodos de agrupamento": "Grouping methods",
+    "Nenhuma referência foi completada.": "No reference was completed.",
+    "Não foi possível ler o PDF: o ficheiro está danificado ou não é um PDF.":
+        "Could not read the PDF: the file is damaged or is not a PDF.",
+    "Não foi possível ler o PDF: o ficheiro já não está na pasta.":
+        "Could not read the PDF: the file is no longer in the folder.",
+    "Não há PDFs em «{folder}». Escolha outra pasta ou copie para lá os artigos e clique em «Reanalisar».":
+        "There are no PDFs in “{folder}”. Choose another folder, or copy the articles there and click “Re-analyse”.",
+    "Nós ligados": "Linked nodes",
+    "Número": "Issue",
+    "Número de grupos": "Number of groups",
+    "O modo online está desligado. Enviar mesmo assim ao CrossRef o DOI de cada artigo (ou o título e o primeiro autor)?":
+        "Online mode is off. Send each article's DOI (or its title and first author) to CrossRef anyway?",
+    "O que sai do computador": "What leaves this computer",
+    "O tema principal do artigo é outro.": "The article's main topic is another one.",
+    "Onde procurar": "Where to search",
+    "Os metadados estimados estão certos: o artigo deixa de aparecer como «estimado · rever».":
+        "The estimated metadata are correct: the article no longer shows as “estimated · review”.",
+    "PDFs digitalizados (ative o OCR e reanalise), protegidos por palavra-passe, danificados ou quase sem texto. A coluna «Metadados» indica o motivo.":
+        "Scanned PDFs (turn on OCR and re-analyse), password-protected, damaged or with almost no text. The “Metadata” column shows the reason.",
+    "Pesquisar": "Search",
+    "Preenche revista, volume, número, páginas, editora e ISSN/ISBN\nem falta, antes de exportar para o EndNote. Envia o DOI de cada artigo\nou, se não houver, o título e o primeiro autor. O PDF nunca é enviado.":
+        "Fills in missing journal, volume, issue, pages, publisher and ISSN/ISBN\nbefore exporting to EndNote. Sends each article's DOI or, if there is\nnone, its title and first author. The PDF is never sent.",
+    "Página": "Page",
+    "Página do PDF": "PDF page",
+    "Páginas": "Pages",
+    "Reanalisar a pasta": "Re-analyse the folder",
+    "Resultados da pesquisa": "Search results",
+    "Se um artigo estiver no grupo errado, selecione-o e use «Seleção › Mover para o grupo».":
+        "If an article is in the wrong group, select it and use “Selection › Move to group”.",
+    "Seleção": "Selection",
+    "Sem ligação ao CrossRef.": "No connection to CrossRef.",
+    "Sem ligação ao CrossRef: {n} artigo não foi consultado. Tente de novo mais tarde.":
+        "No connection to CrossRef: {n} article was not looked up. Try again later.",
+    "Sem ligação ao CrossRef: {n} artigos não foram consultados. Tente de novo mais tarde.":
+        "No connection to CrossRef: {n} articles were not looked up. Try again later.",
+    "Símbolos": "Symbols",
+    "Teclado": "Keyboard",
+    "Tem etiquetas.": "Has tags.",
+    "Tem uma nota ou, na coluna «Metadados», correções à mão.":
+        "Has a note or, in the “Metadata” column, manual corrections.",
+    "Tentar de novo": "Try again",
+    "Um artigo pode pertencer a vários temas.": "An article can belong to several topics.",
+    "Voltar ao grupo automático": "Back to the automatic group",
+    "Volume": "Volume",
+    "danificado": "damaged",
+    "não encontrado": "not found",
+    "protegido": "protected",
+    "revisto ✓": "reviewed ✓",
+    "{n} artigo ficou com metadados estimados a partir do PDF.":
+        "{n} article has metadata estimated from the PDF.",
+    "{n} artigo marcado como revisto.": "{n} article marked as reviewed.",
+    "{n} artigo passou para «{group}».": "{n} article moved to “{group}”.",
+    "{n} artigo voltou ao grupo automático.": "{n} article went back to its automatic group.",
+    "{n} artigos ficaram com metadados estimados a partir dos PDFs.":
+        "{n} articles have metadata estimated from the PDFs.",
+    "{n} artigos marcados como revistos.": "{n} articles marked as reviewed.",
+    "{n} artigos passaram para «{group}».": "{n} articles moved to “{group}”.",
+    "{n} artigos voltaram ao grupo automático.": "{n} articles went back to their automatic groups.",
+    "⇄ mudado de grupo à mão": "⇄ moved by hand",
+    "ⓘ  Ajuda": "ⓘ  Help",
+    "Metadados estimados a partir do PDF e confirmados por si.":
+        "Metadata estimated from the PDF and confirmed by you.",
     # --- 0.18.0
     "estimado · rever": "estimated · review",
     "Página anterior": "Previous page",
@@ -136,7 +252,6 @@ EN: dict[str, str] = {
     "Clássico (palavras-chave)": "Classic (keywords)",
     "Tópicos (NMF)": "Topics (NMF)",
     "Semântico (significado)": "Semantic (meaning)",
-    "Sem texto (precisa de OCR ou não foi lido)": "No text (needs OCR or could not be read)",
     "Grupo {n}": "Group {n}",
     # --- painel de tema
     "Termos característicos: {terms}": "Characteristic terms: {terms}",
@@ -245,7 +360,6 @@ EN: dict[str, str] = {
     "Exportar RIS…": "Export RIS…",
     "Exportar a referência deste artigo para um ficheiro RIS": "Export this article's reference to a RIS file",
     "Metadados / RIS": "Metadata / RIS",
-    "Não foi possível abrir o PDF:\n{error}": "Could not open the PDF:\n{error}",
     "Página {page} de {total}": "Page {page} of {total}",
     "Metadados confirmados no CrossRef.": "Metadata confirmed on CrossRef.",
     "Metadados corrigidos manualmente (guardados neste computador).":
@@ -291,9 +405,6 @@ EN: dict[str, str] = {
         "The semantic model is not installed (reinstall and choose the “Semantic grouping” component).",
     "Modelo semântico não encontrado.": "Semantic model not found.",
     # --- janela «Sobre» e estatísticas da IA
-    "ⓘ  Sobre": "ⓘ  About",
-    "Sobre a aplicação e estatísticas da IA usada no desenvolvimento (F1)":
-        "About the application and statistics on the AI used to develop it (F1)",
     "Sobre — {app}": "About — {app}",
     "Sobre": "About",
     "IA no desenvolvimento": "AI in development",
@@ -486,10 +597,7 @@ EN: dict[str, str] = {
     "A completar referências no CrossRef": "Completing references from CrossRef",
     "Alguns pedidos falharam por falta de ligação à internet: tente de novo mais tarde.":
         "Some requests failed because there is no internet connection: try again later.",
-    "Completar referências no CrossRef (pelo DOI)": "Complete references from CrossRef (by DOI)",
     "Nenhuma referência precisava de dados novos do CrossRef.": "No reference needed new data from CrossRef.",
-    "Preenche revista, volume, número, páginas, editora e ISSN/ISBN\nem falta, antes de exportar para o EndNote.":
-        "Fills in missing journal, volume, issue, pages, publisher and ISSN/ISBN\nbefore exporting to EndNote.",
     "{n} artigo não foi encontrado (sem DOI ou título reconhecido).":
         "{n} article was not found (no DOI or recognised title).",
     "{n} artigos não foram encontrados (sem DOI ou título reconhecido).":
@@ -567,8 +675,6 @@ EN: dict[str, str] = {
     "Etiquetas": "Tags",
     "Etiquetas a juntar a {n} artigo (separadas por vírgulas):": "Tags to add to {n} article (comma-separated):",
     "Etiquetas a juntar a {n} artigos (separadas por vírgulas):": "Tags to add to {n} articles (comma-separated):",
-    "Etiquetar: juntar uma etiqueta aos artigos selecionados (Ctrl+clique para vários)":
-        "Tag: add a tag to the selected articles (Ctrl+click for several)",
     "Etiquetas: {tags}": "Tags: {tags}",
     "As etiquetas ficam guardadas neste computador, entram na exportação RIS\n(campo Keywords) e no .md, e "
     "servem para filtrar: escreva #etiqueta\nna caixa de filtro ou clique na etiqueta na lista à esquerda.":

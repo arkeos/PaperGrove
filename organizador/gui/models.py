@@ -20,7 +20,8 @@ _fold = lru_cache(maxsize=20000)(fold)  # o filtro volta a ler os mesmos textos 
 
 def source_label(source: str) -> str:
     """Origem dos metadados, em palavras de quem usa (e não «heurística»)."""
-    return {"crossref": "CrossRef ✓", "manual": tr("manual ✎")}.get(source, tr("estimado · rever"))
+    return {"crossref": "CrossRef ✓", "manual": tr("manual ✎"),
+            "revisto": tr("revisto ✓")}.get(source, tr("estimado · rever"))
 
 
 def _authors_short(article: Article) -> str:
@@ -60,7 +61,7 @@ class ArticleTableModel(QAbstractTableModel):
             return art
         if role == Qt.DisplayRole:
             if col == 0:
-                marks = ("↪ " if id(art) in self.secondary else "") + ("⧉ " if art.duplicates else "")
+                marks = ("⇄ " if art.auto_cluster is not None else "") + ("↪ " if id(art) in self.secondary else "") + ("⧉ " if art.duplicates else "")
                 tags = ("   🏷 " + ", ".join(art.tags)) if art.tags else ""
                 return marks + art.display_title + ("  ✎" if art.note else "") + tags
             if col == 1:
@@ -71,13 +72,16 @@ class ArticleTableModel(QAbstractTableModel):
                 return m.journal
             if col == 4:
                 if art.error:
-                    return tr("erro")
+                    return {"protected": tr("protegido"), "damaged": tr("danificado"),
+                            "missing": tr("não encontrado")}.get(art.error_kind, tr("erro"))
                 if art.needs_ocr:
                     return tr("sem texto")
                 label = source_label(m.source)
                 return label + (" · OCR" if art.ocr_used else "")
         if role == Qt.ToolTipRole:
-            parts = [art.path.name]
+            parts = [art.display_title, art.path.name]  # o título pode estar cortado na coluna
+            if art.auto_cluster is not None:
+                parts.append(tr("Mudado para este grupo à mão."))
             if id(art) in self.secondary:
                 parts.append(tr("Também pertence a este tópico (não é o tema principal do artigo)."))
             if art.error:

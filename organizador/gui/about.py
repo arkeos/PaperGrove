@@ -131,6 +131,7 @@ def licence_html() -> str:
 def about_html() -> str:
     return CSS + "".join([
         f"<h2>{_e(tr(APP_NAME))}</h2><p class='muted'>" + tr("Versão {v}", v=_e(__version__)) + "</p>",
+        "<p class='muted'>" + tr("Até à versão 0.19.2 chamava-se «Organizador de Artigos».") + "</p>",
         "<p>" + tr("Organiza coleções de artigos científicos em PDF por tema, permite rever os metadados e "
                    "exporta referências RIS para o EndNote, Zotero ou Mendeley.") + "</p>",
         "<p>" + tr("Desenvolvida com a ajuda de IA (Claude Code, da Anthropic): veja o separador ao lado.") + "</p>",

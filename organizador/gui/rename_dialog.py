@@ -46,6 +46,7 @@ class RenameDialog(QDialog):
         form.addRow("", fields)
 
         self.tree = QTreeWidget()
+        self.tree.setAccessibleName(tr("Renomear PDFs"))
         self.tree.setHeaderLabels([tr("Nome atual"), tr("Nome novo")])
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)

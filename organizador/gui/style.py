@@ -24,6 +24,7 @@ QSpinBox {{ padding-right: 18px; }}
 QSpinBox::up-button, QSpinBox::down-button {{ border: none; width: 16px; background: transparent; }}
 QSpinBox::up-arrow {{ image: url("{_ASSETS}/up.png"); width: 9px; height: 9px; }}
 QSpinBox::down-arrow {{ image: url("{_ASSETS}/down.png"); width: 9px; height: 9px; }}
+QSpinBox#page {{ padding-right: 6px; }}
 QSpinBox QLineEdit {{ border: none; padding: 0; background: transparent; }}
 QToolBar QToolButton {{ padding: 5px 9px; border: 1px solid transparent; border-radius: 6px; }}
 QToolBar QToolButton:focus {{ border-color: {ACCENT}; }}
@@ -46,13 +47,19 @@ QPushButton#primary:hover {{ background: #1c47a6; }}
 QPushButton#primary:disabled {{ background: #a9b8dc; border-color: #a9b8dc; }}
 QPushButton#results {{ text-align: left; margin: 6px 6px 0 6px; }}
 QPushButton#results:checked {{ background: #e5ecfb; color: #13306e; border-color: {ACCENT}; }}
-QListWidget#groups {{ background: #ffffff; border: none; border-right: 1px solid #e1e4ea; padding: 6px; }}
-QListWidget#groups::item {{ padding: 10px; border-radius: 8px; margin: 2px 0; }}
+QListWidget#groups {{ background: #ffffff; border: none; border-right: 1px solid #e1e4ea; border-radius: 0; padding: 6px; outline: 0; }}
+QListWidget#groups::item {{ padding: 10px; border: 1px solid transparent; border-radius: 8px; margin: 2px 0; }}
 QListWidget#groups::item:selected {{ background: #e5ecfb; color: #13306e; }}
+QListWidget#groups::item:selected:focus {{ border-color: {ACCENT}; }}
 QListWidget#groups::item:hover:!selected {{ background: #f1f3f7; }}
 QTabWidget::pane {{ border: none; }}
 QTabBar::tab {{ padding: 8px 14px; background: transparent; border: none; color: #5b6475; max-width: 320px; }}
 QTabBar::tab:selected {{ color: {ACCENT}; border-bottom: 2px solid {ACCENT}; font-weight: 600; }}
+QTreeView, QListWidget {{ background: #ffffff; alternate-background-color: #f9fafc; border: 1px solid #e1e4ea;
+             border-radius: 8px; selection-background-color: #dfe8fb; selection-color: #13306e; }}
+QTreeView::item {{ padding: 3px 0; }}
+QTreeView::item:selected {{ background: #dfe8fb; color: #13306e; }}
+QTreeView:focus, QListWidget:focus, QTableView:focus {{ border-color: {ACCENT}; }}
 QTableView {{ background: #ffffff; alternate-background-color: #f9fafc; border: 1px solid #e1e4ea; border-radius: 8px;
               selection-background-color: #dfe8fb; selection-color: #13306e; }}
 QHeaderView::section {{ background: #ffffff; border: none; border-bottom: 1px solid #e1e4ea; padding: 6px; font-weight: 600; color: #5b6475; }}
@@ -61,6 +68,16 @@ QLabel#hint {{ color: {MUTED}; }}
 QLabel#welcome {{ color: #3a4150; }}
 QLabel#placeholder {{ color: {MUTED}; }}
 QScrollArea {{ border: none; }}
+QScrollBar:vertical {{ background: transparent; width: 12px; margin: 0; }}
+QScrollBar:horizontal {{ background: transparent; height: 12px; margin: 0; }}
+QScrollBar::handle {{ background: {BORDER}; border-radius: 4px; margin: 2px; }}
+QScrollBar::handle:vertical {{ min-height: 28px; }}
+QScrollBar::handle:horizontal {{ min-width: 28px; }}
+QScrollBar::handle:hover {{ background: #5b6475; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QWidget#banner {{ background: #fff4d6; border-bottom: 1px solid #d9a514; }}
+QWidget#banner QLabel {{ background: transparent; color: #4a3800; }}
 QProgressBar {{ border: none; background: #e1e4ea; border-radius: 3px; height: 6px; }}
 QProgressBar::chunk {{ background: {ACCENT}; border-radius: 3px; }}
 QSplitter::handle {{ background: #e1e4ea; width: 1px; }}

@@ -18,6 +18,7 @@ from .duplicates import find_duplicates
 from .extract import apply_ocr, extract_article, find_pdfs
 from .i18n import tr
 from .models import Article, Cluster
+from .moves import apply_moves
 from .ocr import find_tessdata, ocr_pdf
 from .semantic import shared_embedder
 from .store import LocalStore
@@ -77,7 +78,9 @@ class CompletionReport:
     updated: list[Article] = field(default_factory=list)  # artigos que ganharam dados
     fields_filled: int = 0
     not_found: int = 0  # sem DOI nem título reconhecido no CrossRef
+    unreached: int = 0  # não consultados: a ligação falhou
     offline: bool = False  # houve pedidos que falharam por falta de rede
+    cancelled: bool = False
 
 
 def complete_article(article: Article, client: CrossRefClient, store: LocalStore | None = None,
@@ -85,7 +88,7 @@ def complete_article(article: Article, client: CrossRefClient, store: LocalStore
     """Completa os metadados de um artigo com o CrossRef.
 
     - metadados estimados (heurística): passam a ser os do CrossRef, como na análise online;
-    - metadados do CrossRef ou corrigidos à mão: só se preenchem os campos vazios, e as
+    - metadados do CrossRef, revistos ou corrigidos à mão: só se preenchem os campos vazios, e as
       correções manuais assim completadas ficam guardadas.
 
     Devolve os campos preenchidos, ou ``None`` se o artigo não foi encontrado.
@@ -103,7 +106,7 @@ def complete_article(article: Article, client: CrossRefClient, store: LocalStore
         article.auto_metadata = copy.deepcopy(article.metadata)
         return filled
     filled = fill_missing(meta, online)
-    if filled and meta.source == "manual":
+    if filled and meta.source in ("manual", "revisto"):
         if store is not None and article.key:
             store.save_edit(article.key, meta, article.path)
     elif filled and article.auto_metadata is not None:
@@ -112,21 +115,37 @@ def complete_article(article: Article, client: CrossRefClient, store: LocalStore
 
 
 def complete_references(articles: list[Article], client: CrossRefClient, store: LocalStore | None = None,
-                        refresh: bool = False, progress: Progress | None = None) -> CompletionReport:
-    """Completa no CrossRef os metadados em falta de vários artigos (ação «Completar referências»)."""
+                        refresh: bool = False, progress: Progress | None = None,
+                        cancelled: Callable[[], bool] = lambda: False) -> CompletionReport:
+    """Completa no CrossRef os metadados em falta de vários artigos (ação «Completar referências»).
+
+    Se ``cancelled()`` passar a ser verdade, os pedidos em curso acabam e os outros não chegam a ser feitos.
+    """
     report = progress or (lambda *_: None)
     todo = [a for a in articles if not a.error and (a.metadata.doi or a.metadata.title)]
     result = CompletionReport()
     errors_before = client.network_errors
+
+    def complete(article: Article) -> tuple[list[str] | None, bool]:
+        client.thread.offline = False
+        filled = complete_article(article, client, store, refresh)
+        return filled, client.thread.offline
+
     with _pool(4) as pool:
-        futures = [pool.submit(complete_article, a, client, store, refresh) for a in todo]
+        futures = [pool.submit(complete, a) for a in todo]
         for i, (art, fut) in enumerate(zip(todo, futures), 1):
+            if cancelled():
+                result.cancelled = True
+                if fut.cancel():
+                    continue
             try:
-                filled = fut.result()
+                filled, unreached = fut.result()
             except Exception:  # um registo estranho não pode perder o resultado dos outros
-                filled = None
+                filled, unreached = None, False
             report(i, len(todo), tr("A completar referências no CrossRef"))
-            if filled is None:
+            if filled is None and unreached:
+                result.unreached += 1
+            elif filled is None:
                 result.not_found += 1
             elif filled:
                 result.updated.append(art)
@@ -172,7 +191,7 @@ def run_ocr(articles: list[Article], store: LocalStore, language: str, tessdata:
             try:
                 result = ocr_pdf(art.path, language, tessdata)
             except Exception:
-                continue  # o artigo fica no grupo «Sem texto»
+                continue  # o artigo fica no grupo «Por ler»
             if art.key:
                 store.save_ocr(art.key, language, result)
         apply_ocr(art, result)
@@ -232,5 +251,6 @@ def analyse_folder(
         embedder = shared_embedder()
     clusters = cluster_articles(articles, n_clusters=n_clusters, method=method, embedder=embedder,
                                 progress=lambda d, t: report(d, t, tr("A calcular o significado de cada artigo")))
+    apply_moves(clusters, store)
     apply_group_names(clusters, store)
     return articles, clusters

@@ -95,7 +95,7 @@ def test_main_window_in_french(french, pdf_folder: Path, tmp_path: Path):
     assert "articles dans" in win.statusBar().currentMessage()
     win.panels[0].table.selectRow(0)
     assert win.preview.tabs.tabText(0) == "Aperçu"
-    assert "Page 1 sur" in win.preview.page_lbl.text()
+    assert "Page 1 sur" in win.preview.page_box.text()
     win.close()
 
 
@@ -150,7 +150,7 @@ def test_main_window_in_english(english, pdf_folder: Path, tmp_path: Path):
     assert panel.model.headerData(0, Qt.Horizontal) == "Title"
     panel.table.selectRow(0)
     assert win.preview.tabs.tabText(1) == "Metadata / RIS"
-    assert "Page 1 of" in win.preview.page_lbl.text()
+    assert "Page 1 of" in win.preview.page_box.text()
     win.close()
 
 

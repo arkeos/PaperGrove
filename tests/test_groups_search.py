@@ -47,7 +47,7 @@ def test_ris_per_group(pdf_folder: Path, tmp_path: Path):
     clusters[0].label = 'Clima: "oceano"/mar?'
     out = tmp_path / "ris"
     written = write_ris_per_group(clusters, out)
-    # O grupo «Sem texto» só tem o PDF corrompido: não gera ficheiro.
+    # O grupo «Por ler» só tem o PDF corrompido: não gera ficheiro.
     assert len(written) == len([c for c in clusters if c.label != NO_TEXT_LABEL])
     assert sum(n for _, n in written) == 12
     names = sorted(p.name for p, _ in written)

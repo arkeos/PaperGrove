@@ -164,7 +164,7 @@ def test_complete_offline_is_reported(tmp_path: Path):
     art = Article(path=tmp_path / "x.pdf", metadata=Metadata(title="Um título suficientemente longo", doi="10.1234/abc"))
     client = CrossRefClient(None, session=FakeSession({}, offline=True))
     report = complete_references([art], client)
-    assert report.offline and report.not_found == 1 and art.metadata.source == "heurística"
+    assert report.offline and report.unreached == 1 and report.not_found == 0 and art.metadata.source == "heurística"
     # Sem rede nada fica em cache: com rede, volta a perguntar.
     client.session = FakeSession({"10.1234/abc": {**JOURNAL, "DOI": "10.1234/abc"}})
     assert complete_article(art, client) and art.metadata.source == "crossref"

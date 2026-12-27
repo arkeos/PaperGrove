@@ -28,7 +28,7 @@ class Metadata:
     isbn: str = ""
     language: str = ""  # código ISO, ex. "en"
     date: str = ""  # data completa de publicação, "AAAA/MM/DD"
-    source: str = "heurística"  # "crossref", "heurística" ou "manual"
+    source: str = "heurística"  # "crossref", "heurística", "manual" ou "revisto" (estimado e confirmado)
 
 
 @dataclass
@@ -43,8 +43,10 @@ class Article:
     key: str = ""  # impressão digital do ficheiro (ver store.file_key)
     auto_metadata: Metadata | None = None  # metadados antes das correções manuais
     error: str = ""
+    error_kind: str = ""  # "protected", "damaged" ou "missing", quando se sabe
     top_terms: list[str] = field(default_factory=list)
     cluster: int = -1
+    auto_cluster: "Cluster | None" = field(default=None, repr=False, compare=False)  # grupo da análise, se foi mudado à mão
     note: str = ""  # nota pessoal do investigador (guardada em notas.json)
     tags: list[str] = field(default_factory=list)  # etiquetas do investigador (etiquetas.json)
     duplicate_reason: str = ""  # preenchido quando o artigo tem duplicados na pasta

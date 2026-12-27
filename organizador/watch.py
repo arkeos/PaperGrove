@@ -21,6 +21,7 @@ from .duplicates import find_duplicates
 from .extract import extract_article, find_pdfs
 from .i18n import tr
 from .models import Article, Cluster
+from .moves import apply_moves
 from .stopwords import STOP_WORDS
 
 
@@ -43,8 +44,8 @@ def _usable(article: Article) -> bool:
 class Placement:
     article: Article
     cluster: Cluster
-    score: float  # semelhança (0..1) com o grupo escolhido; 0 para «Sem texto»
-    created: bool = False  # True se foi preciso criar o grupo (ex.: «Sem texto» ou pasta vazia)
+    score: float  # semelhança (0..1) com o grupo escolhido; 0 para «Por ler»
+    created: bool = False  # True se foi preciso criar o grupo (ex.: «Por ler» ou pasta vazia)
 
 
 def assign_to_groups(new: list[Article], clusters: list[Cluster]) -> list[Placement]:
@@ -151,8 +152,16 @@ def analyse_new(paths: list[Path], store, online: bool = False, client=None, ocr
     return articles
 
 
-def add_new_articles(new: list[Article], articles: list[Article], clusters: list[Cluster]) -> list[Placement]:
-    """Junta os artigos novos à análise, procura duplicados de novo e coloca-os nos grupos."""
+def add_new_articles(new: list[Article], articles: list[Article], clusters: list[Cluster],
+                     store=None) -> list[Placement]:
+    """Junta os artigos novos à análise, procura duplicados de novo e coloca-os nos grupos.
+
+    Com ``store``, um PDF que já tinha sido mudado de grupo à mão volta para o grupo escolhido.
+    """
     articles.extend(new)
     find_duplicates(articles)
-    return assign_to_groups(new, clusters)
+    placements = assign_to_groups(new, clusters)
+    if store is not None and apply_moves(clusters, store, only=new):
+        for p in placements:
+            p.cluster = clusters[p.article.cluster]
+    return placements
