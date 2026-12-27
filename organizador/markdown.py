@@ -27,6 +27,7 @@ from .extract import _join_spans, span_text
 from .i18n import tr
 from .models import Article, Cluster
 from .ris import safe_filename
+from .writing import is_arabic_page, join_han, rebuild_lines
 
 GroupOf = Callable[[Article], str]
 Progress = Callable[[int, int, str], bool | None]  # devolve False para cancelar
@@ -81,6 +82,10 @@ def _lines_of(page: "fitz.Page") -> list[dict]:
     out = []
     height = page.rect.height or 1
     data = page.get_text("rawdict")
+    if is_arabic_page(page.get_text()):
+        return [{"block": ln["block"], "text": ln["text"], "size": round(ln["size"], 1), "bold": ln["bold"],
+                 "chars": len(ln["text"]), "top": ln["bbox"][1] / height, "bottom": ln["bbox"][3] / height}
+                for ln in rebuild_lines(data)]
     blocks = [b for b in data.get("blocks", []) if b.get("lines")]
     for b_no, block in enumerate(reading_order(blocks, page.rect.width or 1, height)):
         for line in block.get("lines", []):
@@ -113,7 +118,7 @@ def _clean_paragraph(lines: list[str]) -> str:
             text = text[:-1] + line  # «classi-» + «fication»
         else:
             text += " " + line
-    return re.sub(r"\s+", " ", text).strip()
+    return join_han(re.sub(r"\s+", " ", text)).strip()
 
 
 def _escape(text: str) -> str:
@@ -130,7 +135,7 @@ def _inert(text: str) -> str:
 
 
 def _simple(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "", text.lower())
+    return re.sub(r"[\W_]+", "", text.lower())
 
 
 def pdf_to_markdown_body(path: Path, max_pages: int | None = None, title: str = "") -> str:

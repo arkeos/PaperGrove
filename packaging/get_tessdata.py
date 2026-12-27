@@ -2,7 +2,7 @@
 
 Uso, a partir da raiz do repositório:   python packaging/get_tessdata.py
 
-Ficam em ``tessdata/`` (~11 MB no total) e são incluídos no instalador pelo PyInstaller.
+Ficam em ``tessdata/`` (~15 MB no total) e são incluídos no instalador pelo PyInstaller.
 O motor de OCR (Tesseract) já vem dentro do PyMuPDF; só faltam estes ficheiros.
 """
 
@@ -21,6 +21,8 @@ LANGS = {
     "spa": "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464",
     "fra": "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca",
     "deu": "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d",
+    "chi_sim": "a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730",
+    "ara": "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729",
 }
 BASE = f"https://github.com/tesseract-ocr/tessdata_fast/raw/{COMMIT}/"
 DEST = Path(__file__).resolve().parent.parent / "tessdata"

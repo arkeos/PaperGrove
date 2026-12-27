@@ -35,7 +35,7 @@ MIN_PREFIX_CHARS = 30
 
 
 def _norm_title(title: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", fold(title)).strip()
+    return re.sub(r"[\W_]+", " ", fold(title)).strip()
 
 
 def _norm_doi(doi: str) -> str:

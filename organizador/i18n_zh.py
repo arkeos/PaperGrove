@@ -283,6 +283,8 @@ ZH: dict[str, str] = {
     "Espanhol + Inglês": "西班牙语 + 英语",
     "Francês + Inglês": "法语 + 英语",
     "Alemão + Inglês": "德语 + 英语",
+    "Chinês + Inglês": "中文 + 英语",
+    "Árabe + Inglês": "阿拉伯语 + 英语",
     "PDF protegido por palavra-passe": "PDF 受密码保护",
     "Não foi possível ler o PDF: {error}": "无法读取 PDF：{error}",
     "Faltam as bibliotecas onnxruntime/tokenizers.": "缺少 onnxruntime/tokenizers 库。",

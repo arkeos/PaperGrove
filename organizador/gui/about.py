@@ -145,6 +145,7 @@ def about_html() -> str:
         "<tr><td>tessdata_fast " + tr("(idiomas do OCR)") + "</td><td>Apache 2.0</td></tr>",
         "<tr><td>multilingual-e5-small " + tr("(modelo semântico)") + "</td><td>MIT</td></tr>",
         "<tr><td>ONNX Runtime, Hugging Face tokenizers</td><td>MIT / Apache 2.0</td></tr>",
+        "<tr><td>rjieba / jieba-rs</td><td>MIT</td></tr>",
         "<tr><td>CrossRef REST API</td><td>" + tr("metadados bibliográficos (online)") + "</td></tr>",
         "</table>",
     ])

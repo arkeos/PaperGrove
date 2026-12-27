@@ -83,8 +83,8 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
    volta a ser analisado, mesmo que tenha mudado de nome ou de pasta (cada PDF é
    identificado pelo conteúdo). O botão *Repor* apaga a correção e volta aos metadados automáticos.
 9. **OCR de PDFs digitalizados**, sem internet: o motor Tesseract já vem dentro do PyMuPDF
-   e o instalador inclui os ficheiros de idioma (português, inglês, espanhol, francês e
-   alemão, ~11 MB). São lidas as primeiras 4 páginas de cada PDF sem texto; o resultado
+   e o instalador inclui os ficheiros de idioma (português, inglês, espanhol, francês,
+   alemão, chinês simplificado e árabe, ~15 MB). São lidas as primeiras 4 páginas de cada PDF sem texto; o resultado
    fica em cache (`%LOCALAPPDATA%\OrganizadorArtigos\ocr\`), por isso só demora na primeira
    análise. O idioma escolhe-se na barra de ferramentas.
 
@@ -248,6 +248,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
 | `organizador/crossref.py` | Consulta ao CrossRef por DOI ou título, com cache; completar campos em falta |
 | `organizador/clustering.py` | Os três métodos de agrupamento e os rótulos dos grupos |
 | `organizador/semantic.py` | Embeddings multilingues offline (onnxruntime + tokenizers) |
+| `organizador/writing.py`, `native_fields.py` | Artigos em chinês e árabe: separação das palavras, linhas árabes, resumo e autores |
 | `organizador/ocr.py` | OCR offline das primeiras páginas de PDFs digitalizados |
 | `organizador/store.py` | Correções de metadados, notas, nomes de grupos e cache de OCR guardados entre sessões |
 | `organizador/moves.py` | Artigos mudados de grupo à mão, repostos depois de cada análise |
@@ -282,11 +283,10 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
   metadados do PDF, que muitas vezes estão vazios. Podem acrescentar-se à mão no separador
   *Metadados / RIS*. Dois investigadores com o mesmo apelido e a mesma inicial, escritos só
   com iniciais, ficam juntos.
-- **Artigos escritos em chinês ou árabe:** a interface está nessas línguas, mas a leitura dos artigos
-  ainda não. Não há OCR nem reconhecimento do resumo e das palavras-chave, e o chinês, que se escreve
-  sem espaços, dá grupos com frases inteiras no nome (métodos *Clássico* e *Tópicos*) e a pesquisa só
-  encontra uma palavra chinesa no início de uma frase. O método
-  *Semântico* usa um modelo multilingue.
+- **Artigos escritos em chinês ou árabe:** o título, os autores, o resumo, as palavras-chave, os grupos, a
+  pesquisa e o OCR funcionam nas duas línguas (só chinês simplificado no OCR). Quando o artigo traz também o
+  resumo em inglês, a app usa o da língua do artigo. Alguns PDFs árabes antigos têm as letras mal codificadas
+  e uma ou outra palavra sai trocada. Em PDFs digitalizados, confirme o título e os autores.
 
 ## Como citar
 
@@ -306,5 +306,5 @@ partilhar a aplicação; quem distribuir uma versão alterada, ou a disponibiliz
 rede, tem de publicar o código dessa versão com a mesma licença. É fornecida sem garantias.
 
 Os componentes de terceiros mantêm as suas licenças: PyMuPDF / MuPDF (AGPL v3), PySide6 / Qt
-(LGPL v3), scikit-learn e NumPy (BSD), ONNX Runtime (MIT), tokenizers e tessdata_fast (Apache 2.0)
+(LGPL v3), scikit-learn e NumPy (BSD), ONNX Runtime e rjieba (MIT), tokenizers e tessdata_fast (Apache 2.0)
 e multilingual-e5-small (MIT).

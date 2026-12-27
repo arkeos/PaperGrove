@@ -365,6 +365,8 @@ _TEXTS: dict[str, str] = {
     "Espanhol + Inglês": "Espagnol + anglais",
     "Francês + Inglês": "Français + anglais",
     "Alemão + Inglês": "Allemand + anglais",
+    "Chinês + Inglês": "Chinois + anglais",
+    "Árabe + Inglês": "Arabe + anglais",
     "PDF protegido por palavra-passe": "PDF protégé par mot de passe",
     "Não foi possível ler o PDF: {error}": "Impossible de lire le PDF : {error}",
     "Faltam as bibliotecas onnxruntime/tokenizers.": "Les bibliothèques onnxruntime/tokenizers sont absentes.",

@@ -29,6 +29,7 @@ from ..crossref import fill_missing, normalize_doi
 from ..extract import read_error
 from ..i18n import heading, is_rtl, tr
 from ..models import Article, Metadata
+from ..search import find_on_page
 from ..store import LocalStore, parse_tags
 from .plain import plain_label
 
@@ -420,8 +421,8 @@ class PreviewPanel(QWidget):
             painter = QPainter(img)
             color = QColor(255, 200, 0, 110)
             for term in self.highlights:
-                for r in page.search_for(term):
-                    painter.fillRect(QRectF(r.x0 * scale, r.y0 * scale, r.width * scale, r.height * scale), color)
+                for x0, y0, x1, y1 in find_on_page(page, term):
+                    painter.fillRect(QRectF(x0 * scale, y0 * scale, (x1 - x0) * scale, (y1 - y0) * scale), color)
             painter.end()
         self.view.show_image(img)
 

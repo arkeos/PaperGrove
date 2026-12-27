@@ -435,6 +435,8 @@ EN: dict[str, str] = {
     "Espanhol + Inglês": "Spanish + English",
     "Francês + Inglês": "French + English",
     "Alemão + Inglês": "German + English",
+    "Chinês + Inglês": "Chinese + English",
+    "Árabe + Inglês": "Arabic + English",
     "PDF protegido por palavra-passe": "Password-protected PDF",
     "Não foi possível ler o PDF: {error}": "Could not read the PDF: {error}",
     "Faltam as bibliotecas onnxruntime/tokenizers.": "The onnxruntime/tokenizers libraries are missing.",

@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from .models import Article
+from .writing import ARABIC_LETTERS, ARABIC_MARKS, ARABIC_RE, HAN, join_han, plain_arabic, rebuild_lines
 
 SNIPPET_CONTEXT = 50
 MAX_PAGES_PER_ARTICLE = 5
@@ -26,6 +27,7 @@ _SPACE_RE = re.compile(r"\s+")
 
 @lru_cache(maxsize=4096)
 def _fold_char(ch: str) -> str:
+    ch = "ه" if ch == "ة" else ARABIC_LETTERS.get(ch, ch)  # «دراسه» e «دراسة» escrevem-se das duas formas
     base = unicodedata.normalize("NFD", ch)[0].lower()
     return base[0] if base else ch
 
@@ -38,11 +40,14 @@ def fold(text: str) -> str:
 
 
 def clean_page(text: str) -> str:
+    text = join_han(ARABIC_MARKS.sub("", text))
     return _SPACE_RE.sub(" ", _HYPHEN_RE.sub(r"\1\2", text)).strip()
 
 
 _TOKEN_RE = re.compile(r'(-?)"([^"]*)"?|(\S+)')
 _OR_WORDS = {"ou", "or", "|"}
+_HAN_START = re.compile(f"[{HAN}]")
+_ARABIC_PREFIX = "[وف]?(?:[بكل]?ال|لل|[بكل])?"
 
 
 @dataclass
@@ -75,8 +80,8 @@ def parse(query: str) -> Query:
             continue
         negative = bool(minus) or (bool(word) and word.startswith("-") and len(word) > 1)
         raw = phrase if phrase or minus else word.lstrip("-") if negative else word
-        term = fold(_SPACE_RE.sub(" ", raw).strip().strip("*"))
-        if not term or (not phrase and len(term) < 2):
+        term = fold(_SPACE_RE.sub(" ", ARABIC_MARKS.sub("", plain_arabic(join_han(raw)))).strip().strip("*"))
+        if not term or (not phrase and len(term) < 2 and not _HAN_START.match(term)):
             join_next = False
             continue
         if negative:
@@ -100,8 +105,10 @@ def parse_query(query: str) -> list[str]:
 @lru_cache(maxsize=512)
 def _term_re(term: str) -> re.Pattern:
     # O termo tem de começar no início de uma palavra: «clima» encontra «climáticas»,
-    # mas «rat» não encontra «generation».
-    return re.compile(r"(?<!\w)" + re.escape(term).replace(r"\ ", r"\s+"))
+    # mas «rat» não encontra «generation». O chinês não separa as palavras: procura-se em todo o lado.
+    # Em árabe, o artigo e as partículas vêm colados: «مناخ» encontra «المناخ» e «والمناخ».
+    start = "" if _HAN_START.match(term) else rf"(?<!\w)(?:{_ARABIC_PREFIX})?" if ARABIC_RE.match(term) else r"(?<!\w)"
+    return re.compile(start + re.escape(term).replace(r"\ ", r"\s+"))
 
 
 def count_term(norm: str, term: str) -> int:
@@ -115,9 +122,18 @@ def highlight_terms(query: str) -> list[str]:
         if minus or (word and (word.startswith("-") or word.lower() in _OR_WORDS)):
             continue
         t = (phrase or word).strip().strip("*")
-        if (phrase and t) or len(t) >= 2:
+        if (phrase and t) or len(t) >= 2 or _HAN_START.match(t):
             terms.append(t)
     return terms
+
+
+def find_on_page(page, term: str) -> list[tuple[float, float, float, float]]:
+    """Retângulos a destacar na página. Em árabe o PDF pode ter as letras noutra ordem: marca-se a linha."""
+    rects = [(r.x0, r.y0, r.x1, r.y1) for r in page.search_for(term)]
+    if rects or not ARABIC_RE.search(term):
+        return rects
+    wanted = _term_re(fold(ARABIC_MARKS.sub("", plain_arabic(term))))
+    return [ln["bbox"] for ln in rebuild_lines(page.get_text("rawdict")) if wanted.search(fold(clean_page(ln["text"])))]
 
 
 NOTE_PAGE = -1  # PageHit.page de um resultado encontrado na nota pessoal

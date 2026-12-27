@@ -149,7 +149,7 @@ def split_name(name: str) -> tuple[str, str]:
 
 def _surname_key(last: str) -> str:
     words = [w for w in strip_accents(last).lower().replace("’", "'").split() if w not in _PARTICLES]
-    return re.sub(r"[^a-z'\- ]", "", " ".join(words)).strip()
+    return re.sub(r"[^\w'\- ]|[\d_]", "", " ".join(words)).strip()
 
 
 def _given_names(first: str) -> list[str]:
@@ -162,7 +162,7 @@ def _given_names(first: str) -> list[str]:
 
 
 def _initial(first: str) -> str:
-    m = re.search(r"[A-Za-zÀ-ÿ]", strip_accents(first))
+    m = re.search(r"[^\W\d_]", strip_accents(first))
     return m.group(0).lower() if m else ""
 
 

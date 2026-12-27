@@ -314,6 +314,8 @@ AR: dict[str, str] = {
     "Espanhol + Inglês": "الإسبانية + الإنجليزية",
     "Francês + Inglês": "الفرنسية + الإنجليزية",
     "Alemão + Inglês": "الألمانية + الإنجليزية",
+    "Chinês + Inglês": "الصينية + الإنجليزية",
+    "Árabe + Inglês": "العربية + الإنجليزية",
     "PDF protegido por palavra-passe": "ملف PDF محمي بكلمة مرور",
     "Não foi possível ler o PDF: {error}": "تعذّرت قراءة ملف PDF\u200f: {error}",
     "Faltam as bibliotecas onnxruntime/tokenizers.": "مكتبتا onnxruntime وtokenizers غير موجودتين.",
