@@ -7,7 +7,7 @@
   #define AppVersion "0.9.0"
 #endif
 #define AppExe "PaperGrove.exe"
-#define AppURL "https://github.com/arkeos/organizador-de-artigos"
+#define AppURL "https://github.com/arkeos/PaperGrove"
 
 [Setup]
 ; O AppId não muda: é ele que faz a instalação atualizar o «Organizador de Artigos» (nome até à 0.19.2).

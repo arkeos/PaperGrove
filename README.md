@@ -4,7 +4,7 @@ Aplicação para Windows que ajuda investigadores a organizar coleções de arti
 por tema, mostra uma pré-visualização de cada um e exporta as referências em RIS, BibTeX ou
 CSL-JSON para o EndNote, o Zotero ou o Mendeley.
 
-**[Descarregar o instalador](https://github.com/arkeos/organizador-de-artigos/releases)** ·
+**[Descarregar o instalador](https://github.com/arkeos/PaperGrove/releases)** ·
 [O que faz](#o-que-faz) · [Instalar](#instalar) · [Desenvolvimento](#desenvolvimento) ·
 [Limitações](#limitações-conhecidas) · [Como citar](#como-citar) · [Licença](#licença)
 
@@ -200,7 +200,7 @@ num grupo à parte, «Por ler», com o motivo na coluna *Metadados*, em vez de i
 ## Instalar
 
 Descarregar `PaperGrove-Setup-x.y.z.exe` das
-[Releases](https://github.com/arkeos/organizador-de-artigos/releases) do repositório e executar.
+[Releases](https://github.com/arkeos/PaperGrove/releases) do repositório e executar.
 Requer o Windows 10 ou 11 de 64 bits. As versões marcadas como *Pre-release* são de teste.
 O instalador não tem assinatura digital, por isso o Windows pode mostrar um aviso do SmartScreen.
 O instalador não pede privilégios de administrador. Opcionalmente, acrescenta
@@ -282,7 +282,7 @@ coluna da direita, mostra a referência em APA e em BibTeX.
 
 ## Problemas e sugestões
 
-Podem ser comunicados em [Issues](https://github.com/arkeos/organizador-de-artigos/issues). As
+Podem ser comunicados em [Issues](https://github.com/arkeos/PaperGrove/issues). As
 Issues são públicas: não anexe PDFs com direitos de autor nem dados pessoais.
 
 ## Licença
