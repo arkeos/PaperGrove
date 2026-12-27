@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton, QT
 from ..i18n import plural, tr
 from ..models import Article
 from ..search import NOTE_PAGE, ArticleHit, Query
+from .bidi import bidi_view
 from .plain import plain_label, plain_tooltip
 
 ROLE = Qt.UserRole + 1
@@ -30,6 +31,7 @@ class SearchResultsPanel(QWidget):
         self.hint.setObjectName("hint")
         self.hint.setWordWrap(True)
         self.tree = QTreeWidget()
+        bidi_view(self.tree)
         self.tree.setColumnCount(3)
         self.tree.setAccessibleName(tr("Resultados da pesquisa"))
         self.tree.setHeaderLabels([tr("Artigo / página"), tr("Grupo"), tr("Ocorrências")])

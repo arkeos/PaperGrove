@@ -41,7 +41,7 @@ from PySide6.QtWidgets import (
 from .. import APP_NAME, DATA_ID, __version__
 from ..clustering import METHODS
 from ..duplicates import find_duplicates
-from ..i18n import LANGUAGES, language, plural, set_language, tr
+from ..i18n import LANGUAGES, heading, language, plural, set_language, tr
 from ..models import Article, Cluster
 from ..moves import is_unread, move_articles
 from ..ocr import find_tessdata, language_choices
@@ -57,6 +57,7 @@ from .about import AboutDialog
 from .duplicates_dialog import DuplicatesDialog
 from .graph_view import GraphWindow
 from .help import HelpDialog
+from .bidi import bidi_view, select_row
 from .plain import plain_label, plain_tooltip
 from .timeline_view import TimelineWindow
 from .updates import UpdateController
@@ -177,7 +178,7 @@ class ThemePanel(QWidget):
         super().__init__(parent)
         self.cluster = cluster
         self.groups = groups if groups is not None else [cluster]  # a lista viva da janela principal
-        self.header = header = plain_label(cluster.label)
+        self.header = header = plain_label(heading(cluster.label))
         header.setObjectName("panelTitle")
         header.setWordWrap(True)
         terms = plain_label(
@@ -234,6 +235,7 @@ class ThemePanel(QWidget):
         self.proxy = ArticleFilterModel(self)
         self.proxy.setSourceModel(self.model)
         self.table = QTableView()
+        bidi_view(self.table)
         self.table.setWordWrap(False)  # senão, o título é cortado na palavra e sobra espaço
         self.table.setModel(self.proxy)
         self.table.setSortingEnabled(True)
@@ -653,6 +655,7 @@ class MainWindow(QMainWindow):
 
     def _build_body(self) -> None:
         self.groups = QListWidget()
+        bidi_view(self.groups)
         self.groups.setObjectName("groups")
         self.groups.setMinimumWidth(220)
         self.groups.setAccessibleName(tr("Grupos temáticos"))
@@ -664,6 +667,7 @@ class MainWindow(QMainWindow):
         self.groups.itemDoubleClicked.connect(lambda item: self.rename_group(self.panels[self.groups.row(item)]))
         self.groups.setToolTip(tr("Duplo clique para renomear o grupo"))
         self.tag_list = QListWidget()
+        bidi_view(self.tag_list)
         self.tag_list.setObjectName("groups")
         self.tag_list.setAccessibleName(tr("Etiquetas"))
         self.tag_list.setToolTip(tr("Clique numa etiqueta para ver só os artigos com ela (de novo para limpar)"))
@@ -1241,7 +1245,7 @@ class MainWindow(QMainWindow):
                 self.tabs.setCurrentWidget(panel)
             index = panel.proxy.mapFromSource(panel.model.index(row, 0))
             if index.isValid():
-                panel.table.selectRow(index.row())
+                select_row(panel.table, index.row())
                 panel.table.scrollTo(index)
             else:  # escondido pelo filtro, que se mantém
                 self.preview.set_article(panel.model.articles[row])
@@ -1286,7 +1290,7 @@ class MainWindow(QMainWindow):
         keys = {a.key for a in c.all_articles if a.key}
         if not self.store.save_group_name(keys, c.label if c.renamed else ""):
             QMessageBox.warning(self, tr(APP_NAME), tr("Não foi possível guardar o nome do grupo em disco."))
-        panel.header.setText(c.label)
+        panel.header.setText(heading(c.label))
         panel.table.setAccessibleName(tr("Artigos do grupo {name}", name=c.label))
         idx = self.tabs.indexOf(panel)
         if idx >= 0:
@@ -1594,7 +1598,7 @@ class MainWindow(QMainWindow):
                 if not index.isValid() and self.search_mode.currentData() == "meta":
                     self.search.clear()  # o filtro escondia o artigo
                     index = panel.proxy.mapFromSource(model.index(row, 0))
-                panel.table.selectRow(index.row())
+                select_row(panel.table, index.row())
                 panel.table.scrollTo(index)
                 break
         self.preview.set_article(article)

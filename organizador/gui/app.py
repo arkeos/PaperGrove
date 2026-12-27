@@ -10,9 +10,9 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from .. import APP_NAME, DATA_ID, __version__
-from ..i18n import DEFAULT, language, set_language, tr
+from ..i18n import DEFAULT, is_rtl, language, set_language, tr
 from .main_window import MainWindow
-from .style import STYLESHEET
+from .style import stylesheet
 
 ICON = Path(__file__).resolve().parent.parent / "assets" / "icon.png"
 
@@ -32,7 +32,7 @@ def _install_qt_translations(app: QApplication, lang: str) -> None:
     path = QLibraryInfo.path(QLibraryInfo.TranslationsPath)
     translator = QTranslator(app)
     # O Qt só traz português do Brasil; nos botões padrão (Sim, Não, Cancelar) é igual.
-    names = ["qtbase_pt_PT", "qtbase_pt", "qtbase_pt_BR"] if lang == "pt" else [f"qtbase_{lang}"]
+    names = {"pt": ["qtbase_pt_PT", "qtbase_pt", "qtbase_pt_BR"], "zh": ["qtbase_zh_CN"]}.get(lang, [f"qtbase_{lang}"])
     if any(translator.load(name, path) for name in names):
         app.installTranslator(translator)
         app._qt_translator = translator  # manter a referência
@@ -50,12 +50,14 @@ def main(argv: list[str] | None = None) -> int:
     lang = QSettings(DATA_ID, DATA_ID).value("language", DEFAULT)
     set_language(lang)
     _install_qt_translations(app, language())
+    # Em árabe, toda a janela fica espelhada (grupos à direita, pré-visualização à esquerda).
+    app.setLayoutDirection(Qt.RightToLeft if is_rtl() else Qt.LeftToRight)
     app.setApplicationDisplayName(tr(APP_NAME))
     if hasattr(app.styleHints(), "setColorScheme"):  # Qt >= 6.8
         # O tema é claro: com o Windows em modo escuro, o Qt misturava-lhe cores escuras.
         app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setStyle("Fusion")
-    app.setStyleSheet(STYLESHEET)
+    app.setStyleSheet(stylesheet(is_rtl()))
     window = MainWindow()
     window.show()
     # «Organizar com o PaperGrove» no menu de contexto das pastas passa a pasta aqui.

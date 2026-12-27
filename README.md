@@ -12,11 +12,18 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
 
 > **English:** Windows app that helps researchers organise folders of PDF articles. It groups them
 > by topic, previews each one and exports references as RIS, BibTeX or CSL-JSON (EndNote, Zotero,
-> Mendeley). The interface is available in Portuguese, English and French.
+> Mendeley). The interface is available in Portuguese, English, French, Simplified Chinese and Arabic.
 >
 > **Français :** application Windows qui aide les chercheurs à organiser leurs articles PDF. Elle
 > les regroupe par thème, affiche un aperçu de chacun et exporte les références en RIS, BibTeX ou
-> CSL-JSON (EndNote, Zotero, Mendeley). Interface en portugais, anglais et français.
+> CSL-JSON (EndNote, Zotero, Mendeley). Interface en portugais, anglais, français, chinois
+> simplifié et arabe.
+>
+> **中文：** 帮助研究人员整理 PDF 文章的 Windows 应用。按主题分组、预览每篇文章，并将参考文献导出为 RIS、
+> BibTeX 或 CSL-JSON（EndNote、Zotero、Mendeley）。界面支持简体中文。
+>
+> **العربية:** تطبيق لنظام Windows يساعد الباحثين على تنظيم مقالات PDF حسب الموضوع ومعاينتها وتصدير المراجع
+> بصيغة RIS أو BibTeX أو CSL-JSON (EndNote وZotero وMendeley). الواجهة متاحة بالعربية.
 
 ## O que faz
 
@@ -97,9 +104,9 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
     *Exportar resultados…* exporta os artigos encontrados. Nos PDFs digitalizados pesquisa o texto do OCR (primeiras páginas) e não
     há destaque na imagem.
 
-13. **Idioma da aplicação:** português europeu (por omissão), inglês ou francês, na caixa 🌐 à direita
-    da barra de ferramentas. A escolha fica guardada e aplica-se ao reiniciar (a app oferece-se
-    para reiniciar logo, com a mesma pasta). O instalador também está nas três línguas e define o
+13. **Idioma da aplicação:** português europeu (por omissão), inglês, francês, chinês simplificado ou
+    árabe, na caixa 🌐 à direita da barra de ferramentas. Em árabe, a janela fica da direita para a esquerda. A escolha fica guardada e aplica-se ao reiniciar (a app oferece-se
+    para reiniciar logo, com a mesma pasta). O instalador também está nas cinco línguas e define o
     idioma inicial da app conforme a língua escolhida na instalação.
 
 14. **Ajuda** (botão *ⓘ Ajuda* ou F1): por onde começar, métodos, símbolos e atalhos.
@@ -248,7 +255,8 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
 | `organizador/gui/help.py` | Janela «Ajuda»: primeiros passos, métodos, símbolos e atalhos |
 | `organizador/gui/about.py` | Janela «Sobre» e estatísticas da IA no desenvolvimento |
 | `organizador/i18n.py` | Idioma da interface: `tr()` e a tradução inglesa de todos os textos |
-| `organizador/i18n_fr.py` | Tradução francesa da interface |
+| `organizador/i18n_fr.py`, `i18n_zh.py`, `i18n_ar.py` | Traduções francesa, chinesa e árabe da interface |
+| `organizador/gui/bidi.py` | Janela da direita para a esquerda (árabe): listas, tabelas e páginas HTML |
 | `organizador/markdown.py` | Conversão de artigos para Markdown |
 | `organizador/ris.py` | Escrita de ficheiros RIS |
 | `organizador/rename.py` | Nomes de ficheiro a partir dos metadados (padrão, Windows, sem colisões) e desfazer |
@@ -274,6 +282,11 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
   metadados do PDF, que muitas vezes estão vazios. Podem acrescentar-se à mão no separador
   *Metadados / RIS*. Dois investigadores com o mesmo apelido e a mesma inicial, escritos só
   com iniciais, ficam juntos.
+- **Artigos escritos em chinês ou árabe:** a interface está nessas línguas, mas a leitura dos artigos
+  ainda não. Não há OCR nem reconhecimento do resumo e das palavras-chave, e o chinês, que se escreve
+  sem espaços, dá grupos com frases inteiras no nome (métodos *Clássico* e *Tópicos*) e a pesquisa só
+  encontra uma palavra chinesa no início de uma frase. O método
+  *Semântico* usa um modelo multilingue.
 
 ## Como citar
 

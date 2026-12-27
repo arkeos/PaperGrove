@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from .. import APP_NAME
 from ..i18n import plural, tr
 from ..models import Article
+from .bidi import bidi_view
 from .plain import plain_label, plain_tooltip
 from .style import MUTED
 from ..rename import DEFAULT_PATTERN, PRESETS, RenamePlan, plan_renames, unknown_fields
@@ -46,6 +47,7 @@ class RenameDialog(QDialog):
         form.addRow("", fields)
 
         self.tree = QTreeWidget()
+        bidi_view(self.tree)
         self.tree.setAccessibleName(tr("Renomear PDFs"))
         self.tree.setHeaderLabels([tr("Nome atual"), tr("Nome novo")])
         self.tree.setRootIsDecorated(False)

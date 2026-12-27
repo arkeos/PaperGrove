@@ -1,16 +1,19 @@
-"""Idioma da interface: português europeu (por omissão), inglês e francês.
+"""Idioma da interface: português europeu (por omissão), inglês, francês, chinês simplificado e árabe.
 
 Os textos são escritos em português no código e passam por ``tr()``; as traduções
-estão nos dicionários ``EN`` (aqui) e ``FR`` (``i18n_fr``); a chave é o texto português, com
-``{campos}`` para valores.
+estão nos dicionários ``EN`` (aqui), ``FR`` (``i18n_fr``), ``ZH`` (``i18n_zh``) e ``AR``
+(``i18n_ar``); a chave é o texto português, com ``{campos}`` para valores.
 Um texto sem tradução aparece em português, nunca dá erro.
 """
 
 from __future__ import annotations
 
+from .i18n_ar import AR
 from .i18n_fr import FR
+from .i18n_zh import ZH
 
-LANGUAGES = {"pt": "Português", "en": "English", "fr": "Français"}
+LANGUAGES = {"pt": "Português", "en": "English", "fr": "Français", "zh": "简体中文", "ar": "العربية"}
+RTL_LANGUAGES = {"ar"}  # escrevem-se da direita para a esquerda
 DEFAULT = "pt"
 
 _language = DEFAULT
@@ -25,9 +28,43 @@ def language() -> str:
     return _language
 
 
+def is_rtl() -> bool:
+    """O idioma ativo escreve-se da direita para a esquerda?"""
+    return _language in RTL_LANGUAGES
+
+
+# Controlos Unicode de texto bidirecional: isolam um trecho do que está à volta.
+_LRI, _FSI, _PDI = "\u2066", "\u2068", "\u2069"
+
+
+def isolate(text: str) -> str:
+    """Num idioma da direita para a esquerda, mantém a ordem certa de um texto vindo de fora.
+
+    Sem isto, a pontuação de um título, de um caminho ou de um DOI em letras latinas salta para
+    o outro lado da frase árabe. Só para mostrar no ecrã: não usar em nomes de ficheiros nem no
+    que se exporta.
+    """
+    return f"{_FSI}{text}{_PDI}" if text and is_rtl() else text
+
+
+def heading(text: str) -> str:
+    """Texto vindo de fora sozinho numa etiqueta: em árabe, encosta à direita mesmo que seja inglês."""
+    return f"\u200f{isolate(text)}" if text and is_rtl() else text
+
+
+def ltr(text: str) -> str:
+    """Trecho que se lê sempre da esquerda para a direita («0.1 → 0.2», «+120», «3 / 10»)."""
+    return f"{_LRI}{text}{_PDI}" if is_rtl() else text
+
+
 def tr(text: str, /, **values) -> str:
     """Traduz ``text`` para o idioma ativo e preenche os ``{campos}``."""
     text = _TRANSLATIONS.get(_language, {}).get(text, text)
+    if is_rtl():
+        # Os números ficam como estão («Grupo 3» também dá nome a ficheiros); o nome da app vai para o
+        # título da janela, que é o Windows a desenhar.
+        values = {k: v if isinstance(v, (int, float)) or k == "app" else isolate(str(v))
+                  for k, v in values.items()}
     return text.format(**values) if values else text
 
 
@@ -821,4 +858,4 @@ EN: dict[str, str] = {
     "Opções da análise": "Analysis options",
 }
 
-_TRANSLATIONS = {"en": EN, "fr": FR}
+_TRANSLATIONS = {"en": EN, "fr": FR, "zh": ZH, "ar": AR}

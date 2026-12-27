@@ -25,6 +25,7 @@ from ..duplicates import DUPLICATES_FOLDER, is_extra_copy, keeper, move_to_dupli
 from ..i18n import plural, tr
 from ..models import Article
 from .models import source_label
+from .bidi import bidi_view
 from .plain import plain_tooltip
 
 
@@ -65,6 +66,7 @@ class DuplicatesDialog(QDialog):
         intro.setWordWrap(True)
 
         self.tree = QTreeWidget()
+        bidi_view(self.tree)
         self.tree.setAccessibleName(tr("Artigos duplicados"))
         self.tree.setHeaderLabels([tr("Artigo / ficheiro"), tr("Pasta"), tr("Págs."), tr("Tamanho"), tr("Metadados"),
                                    tr("Manter")])

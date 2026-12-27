@@ -1,4 +1,4 @@
-"""Idioma da interface: todos os textos marcados têm tradução em inglês e em francês."""
+"""Idioma da interface: todos os textos marcados têm tradução em todas as línguas."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def _marked_strings():
                         pass
 
 
-TRANSLATIONS = pytest.mark.parametrize("texts", [i18n.EN, i18n.FR], ids=["en", "fr"])
+TRANSLATIONS = pytest.mark.parametrize("texts", [i18n.EN, i18n.FR, i18n.ZH, i18n.AR], ids=["en", "fr", "zh", "ar"])
 
 
 @TRANSLATIONS
@@ -35,9 +35,17 @@ def test_every_marked_string_is_translated(texts):
     assert not missing, "\n".join(f"{f}: {s!r}" for f, s in missing)
 
 
-def test_french_covers_the_same_texts_as_english():
+@TRANSLATIONS
+def test_every_language_covers_the_same_texts_as_english(texts):
     # Inclui os textos que chegam a tr() por variáveis (métodos, idiomas do OCR…).
-    assert set(i18n.FR) == set(i18n.EN)
+    assert set(texts) == set(i18n.EN)
+
+
+@TRANSLATIONS
+def test_spaces_at_the_ends_are_kept(texts):
+    # « · {n} com nota» junta-se a outros textos: sem o espaço, as palavras ficavam coladas.
+    for pt, other in texts.items():
+        assert pt.startswith(" ") == other.startswith(" ") and pt.endswith(" ") == other.endswith(" "), pt
 
 
 @TRANSLATIONS
@@ -89,7 +97,7 @@ def test_main_window_in_french(french, pdf_folder: Path, tmp_path: Path):
     store = LocalStore(tmp_path / "d")
     win = MainWindow(store=store)
     assert win.open_act.text() == "📂  Ouvrir un dossier…"
-    assert [win.lang_combo.itemData(i) for i in range(win.lang_combo.count())] == ["pt", "en", "fr"]
+    assert [win.lang_combo.itemData(i) for i in range(win.lang_combo.count())] == list(i18n.LANGUAGES)
     assert win.lang_combo.currentData() == "fr"
     win._on_finished(*analyse_folder(pdf_folder, online=False, store=store))
     assert "articles dans" in win.statusBar().currentMessage()
@@ -103,14 +111,15 @@ def test_qt_dialogs_have_a_translation_in_every_language():
     pytest.importorskip("PySide6.QtWidgets")
     from PySide6.QtCore import QLibraryInfo
     folder = Path(QLibraryInfo.path(QLibraryInfo.TranslationsPath))
-    assert (folder / "qtbase_fr.qm").exists() and (folder / "qtbase_pt_BR.qm").exists()
+    for name in ("fr", "pt_BR", "zh_CN", "ar"):
+        assert (folder / f"qtbase_{name}.qm").exists(), name
 
 
 def test_installer_has_every_language():
     iss = (SRC.parent / "packaging" / "installer.iss").read_text(encoding="utf-8")
     messages = {lang: {line.split(".", 1)[1].split("=")[0] for line in iss.splitlines() if line.startswith(lang + ".")}
-                for lang in ("portuguese", "english", "french")}
-    assert messages["portuguese"] and messages["portuguese"] == messages["english"] == messages["french"]
+                for lang in ("portuguese", "english", "french", "chinese", "arabic")}
+    assert messages["portuguese"] and all(m == messages["portuguese"] for m in messages.values())
     for code in i18n.LANGUAGES:
         assert f".AppLanguageCode={code}\n" in iss
 
@@ -154,7 +163,8 @@ def test_main_window_in_english(english, pdf_folder: Path, tmp_path: Path):
     win.close()
 
 
-@pytest.mark.parametrize("file, name", [("i18n.py", "EN"), ("i18n_fr.py", "_TEXTS")])
+@pytest.mark.parametrize("file, name", [("i18n.py", "EN"), ("i18n_fr.py", "_TEXTS"),
+                                        ("i18n_zh.py", "ZH"), ("i18n_ar.py", "AR")])
 def test_no_duplicate_keys(file, name):
     src = (SRC / file).read_text(encoding="utf-8")
     tree = ast.parse(src)
