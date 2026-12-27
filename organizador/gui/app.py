@@ -9,7 +9,7 @@ from PySide6.QtCore import QLibraryInfo, QSettings, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from .. import APP_NAME, __version__
+from .. import APP_NAME, DATA_ID, __version__
 from ..i18n import DEFAULT, language, set_language, tr
 from .main_window import MainWindow
 from .style import STYLESHEET
@@ -22,7 +22,7 @@ def _set_windows_app_id() -> None:
     if sys.platform == "win32":
         try:
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("OrganizadorArtigos.App")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PaperGrove.App")
         except Exception:
             pass
 
@@ -44,10 +44,10 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication(argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
-    app.setOrganizationName("OrganizadorArtigos")
+    app.setOrganizationName(DATA_ID)
     if ICON.exists():
         app.setWindowIcon(QIcon(str(ICON)))
-    lang = QSettings("OrganizadorArtigos", "OrganizadorArtigos").value("language", DEFAULT)
+    lang = QSettings(DATA_ID, DATA_ID).value("language", DEFAULT)
     set_language(lang)
     _install_qt_translations(app, language())
     app.setApplicationDisplayName(tr(APP_NAME))
@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setStyleSheet(STYLESHEET)
     window = MainWindow()
     window.show()
-    # «Organizar com o Organizador de Artigos» no menu de contexto das pastas passa a pasta aqui.
+    # «Organizar com o PaperGrove» no menu de contexto das pastas passa a pasta aqui.
     folders = [Path(a) for a in argv[1:] if not a.startswith("-") and Path(a).is_dir()]
     if folders:
         window.open_folder(folders[0])

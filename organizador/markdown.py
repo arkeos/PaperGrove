@@ -223,7 +223,7 @@ def article_to_markdown(article: Article, group: str = "", full_text: bool = Tru
         "type": m.ris_type,
         "metadata_source": m.source,
         "pdf": article.path.as_posix(),
-        "exported_by": f"Organizador de Artigos {__version__}",
+        "exported_by": f"PaperGrove {__version__}",
     })
     parts = [front, "", f"# {_inert(m.title or article.path.stem)}", ""]
     facts = []

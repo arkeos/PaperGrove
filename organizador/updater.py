@@ -1,7 +1,7 @@
 """Atualizações automáticas a partir das versões publicadas no GitHub (Releases).
 
 O fluxo é: perguntar ao GitHub qual a versão mais recente → se for mais nova do que a instalada,
-descarregar o instalador (``OrganizadorArtigos-Setup-x.y.z.exe``) para uma pasta temporária,
+descarregar o instalador (``PaperGrove-Setup-x.y.z.exe``) para uma pasta temporária,
 confirmar o tamanho e o SHA-256 quando o GitHub os indica, e correr o instalador em modo silencioso.
 
 O endereço pode ser mudado com a variável de ambiente ``ORGANIZADOR_UPDATE_URL`` (útil para testes
@@ -26,6 +26,7 @@ from . import __version__
 REPOSITORY = "arkeos/organizador-de-artigos"
 # Só contam as versões com etiqueta «organizador-v…» (pode haver outras publicações no repositório).
 DEFAULT_URL = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=30"
+# Mantém o nome antigo: é o que as versões já instaladas procuram.
 TAG_PREFIX = "organizador-v"
 CHECK_INTERVAL_HOURS = 24
 
@@ -94,7 +95,7 @@ def check_for_update(current: str = __version__, url: str | None = None, timeout
     try:
         r = http.get(url or update_url(), timeout=timeout,
                      headers={"Accept": "application/vnd.github+json",
-                              "User-Agent": f"OrganizadorArtigos/{__version__}"})
+                              "User-Agent": f"PaperGrove/{__version__}"})
     except requests.RequestException as exc:
         raise UpdateError(str(exc)) from exc
     if r.status_code == 404:
@@ -122,13 +123,13 @@ def download(info: UpdateInfo, folder: Path, progress: Callable[[int, int], bool
     """Descarrega o instalador e confirma-o. ``progress`` devolve False para cancelar."""
     http = session or requests
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / (info.asset_name or f"OrganizadorArtigos-Setup-{info.version}.exe")
+    target = folder / (info.asset_name or f"PaperGrove-Setup-{info.version}.exe")
     partial = target.with_suffix(".part")
     digest = hashlib.sha256()
     done = 0
     try:
         with http.get(info.download_url, stream=True, timeout=timeout,
-                      headers={"User-Agent": f"OrganizadorArtigos/{__version__}"}) as r:
+                      headers={"User-Agent": f"PaperGrove/{__version__}"}) as r:
             if r.status_code != 200:
                 raise UpdateError(f"HTTP {r.status_code}")
             total = info.size or int(r.headers.get("Content-Length") or 0)

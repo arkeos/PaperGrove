@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Gera dist/OrganizadorArtigos/ (modo "onedir": arranque rápido, ideal para o instalador).
+# Gera dist/PaperGrove/ (modo "onedir": arranque rápido, ideal para o instalador).
 # Uso (a partir da raiz do repositório):
 #   python packaging/get_tessdata.py        (ficheiros de idioma do OCR)
 #   python packaging/get_model.py           (modelo semântico; o instalador copia-o à parte)
@@ -50,13 +50,13 @@ try:
         ffi=FixedFileInfo(filevers=nums, prodvers=nums),
         kids=[
             StringFileInfo([StringTable("081604B0", [
-                StringStruct("CompanyName", "Organizador de Artigos"),
-                StringStruct("FileDescription", "Organizador de Artigos"),
+                StringStruct("CompanyName", "PaperGrove"),
+                StringStruct("FileDescription", "PaperGrove"),
                 StringStruct("FileVersion", VERSION),
-                StringStruct("InternalName", "OrganizadorArtigos"),
+                StringStruct("InternalName", "PaperGrove"),
                 StringStruct("LegalCopyright", f"{COPYRIGHT}. GNU AGPL v3"),
-                StringStruct("OriginalFilename", "OrganizadorArtigos.exe"),
-                StringStruct("ProductName", "Organizador de Artigos"),
+                StringStruct("OriginalFilename", "PaperGrove.exe"),
+                StringStruct("ProductName", "PaperGrove"),
                 StringStruct("ProductVersion", VERSION),
             ])]),
             VarFileInfo([VarStruct("Translation", [0x0816, 1200])]),
@@ -70,10 +70,10 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="OrganizadorArtigos",
+    name="PaperGrove",
     console=False,
     icon=str(ROOT / "packaging" / "icon.ico"),
     version=version_info,
     upx=False,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="OrganizadorArtigos", upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name="PaperGrove", upx=False)

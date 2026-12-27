@@ -139,7 +139,7 @@ def test_main_window_in_english(english, pdf_folder: Path, tmp_path: Path):
 
     store = LocalStore(tmp_path / "d")
     win = MainWindow(store=store)
-    assert win.windowTitle().startswith("Organizador de Artigos")  # o nome é uma marca
+    assert win.windowTitle().startswith("PaperGrove")  # o nome é uma marca
     assert win.open_act.text() == "📂  Open folder…"
     assert win.method_combo.itemText(0) == "Classic (keywords)"
     assert win.lang_combo.currentData() == "en"

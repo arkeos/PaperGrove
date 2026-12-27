@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_NAME
+from .. import APP_NAME, DATA_ID
 from ..i18n import plural, tr
 from ..models import Article, Cluster
 from ..timeline import PERIODS, Timeline, build_timeline, write_csv
@@ -351,7 +351,7 @@ class TimelineWindow(QWidget):
         super().__init__(parent, Qt.Window)
         self.setWindowTitle(tr("Linha temporal — {app}", app=tr(APP_NAME)))
         self.resize(1250, 720)
-        self.settings = QSettings("OrganizadorArtigos", "OrganizadorArtigos")
+        self.settings = QSettings(DATA_ID, DATA_ID)
         self.articles, self.clusters, self.folder = articles, clusters, folder
         self.timeline: Timeline | None = None
 
