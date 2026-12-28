@@ -1,4 +1,4 @@
-name: PaperGrove (Windows)
+name: PaperGrove (Windows e Ubuntu)
 
 on:
   push:
@@ -95,3 +95,60 @@ jobs:
               --title "PaperGrove $version (teste)" \
               --notes "Instalador de teste gerado a partir de $GITHUB_REF_NAME ($GITHUB_SHA)."
           fi
+
+  # Depois do Windows, porque é esse trabalho que cria (ou recria) a Release onde o .deb é guardado.
+  linux:
+    needs: build
+    runs-on: ubuntu-22.04  # a versão mais antiga suportada: o que aqui se compila corre nas seguintes
+    permissions:
+      contents: write  # guardar o pacote nas Releases
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependências
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libgl1 libxcb-cursor0 libxkbcommon-x11-0 desktop-file-utils fonts-ubuntu
+          python -m pip install -r requirements-dev.txt
+      - name: Ficheiros de idioma do OCR, modelo semântico e estatísticas
+        run: |
+          python packaging/get_tessdata.py
+          python packaging/get_model.py
+          python packaging/dev_stats.py --github ${{ github.repository }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Testes
+        run: python -m pytest -q -rs
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - name: Pacote .deb (PyInstaller)
+        run: |
+          pyinstaller packaging/organizador.spec --noconfirm
+          for f in "rjieba*.so" "chi_sim.traineddata" "ara.traineddata"; do
+            find dist -name "$f" | grep . || { echo "Falta $f no executável"; exit 1; }
+          done
+          desktop-file-validate packaging/linux/papergrove.desktop
+          PYTHON=python bash packaging/linux/build_deb.sh
+          ls -lh dist/deb
+      - name: Instalar, abrir e desinstalar num Ubuntu limpo (22.04, 24.04 e 26.04)
+        run: |
+          python packaging/linux/make_test_pdfs.py "$RUNNER_TEMP/pdfs"
+          for version in 22.04 24.04 26.04; do
+            docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/pdfs:/pdfs:ro" "ubuntu:$version" \
+              bash -c 'bash /src/packaging/linux/test_deb.sh /src/dist/deb/*.deb /pdfs'
+          done
+      - name: Guardar o pacote nas Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(python -c "import organizador; print(organizador.__version__)")
+          tag="teste-v$version"
+          if [[ "$GITHUB_REF" == refs/tags/organizador-v* ]]; then tag="$GITHUB_REF_NAME"; fi
+          gh release upload "$tag" dist/deb/*.deb --clobber

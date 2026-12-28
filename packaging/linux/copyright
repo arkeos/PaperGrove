@@ -1,0 +1,13 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: PaperGrove
+Source: https://github.com/arkeos/PaperGrove
+
+Files: *
+Copyright: 2026 António Jorge Costa
+License: AGPL-3.0-only
+ The full text of the licence is in /usr/share/doc/papergrove/LICENSE.
+Comment:
+ Includes third-party components under their own licences: PyMuPDF / MuPDF
+ (AGPL v3), PySide6 / Qt (LGPL v3), scikit-learn and NumPy (BSD), ONNX Runtime
+ and rjieba (MIT), tokenizers and tessdata_fast (Apache 2.0) and
+ multilingual-e5-small (MIT).

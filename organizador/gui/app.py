@@ -5,12 +5,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, QSettings, Qt, QTranslator
+from PySide6.QtCore import QLibraryInfo, QLocale, QSettings, Qt, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from .. import APP_NAME, DATA_ID, __version__
-from ..i18n import DEFAULT, is_rtl, language, set_language, tr
+from .. import APP_NAME, DATA_ID, __version__, linux
+from ..i18n import DEFAULT, LANGUAGES, is_rtl, language, set_language, tr
 from .main_window import MainWindow
 from .style import stylesheet
 
@@ -38,17 +38,28 @@ def _install_qt_translations(app: QApplication, lang: str) -> None:
         app._qt_translator = translator  # manter a referência
 
 
+def _initial_language() -> str:
+    saved = QSettings(DATA_ID, DATA_ID).value("language")
+    if saved:
+        return saved
+    if linux.is_linux():  # no Windows, é o instalador que grava o idioma escolhido
+        return linux.first_language(QLocale.system().uiLanguages(), LANGUAGES)
+    return DEFAULT
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
     _set_windows_app_id()
+    linux.restore_library_path()
+    if linux.is_linux():
+        QApplication.setDesktopFileName(linux.DESKTOP_ID)
     app = QApplication(argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
     app.setOrganizationName(DATA_ID)
     if ICON.exists():
         app.setWindowIcon(QIcon(str(ICON)))
-    lang = QSettings(DATA_ID, DATA_ID).value("language", DEFAULT)
-    set_language(lang)
+    set_language(_initial_language())
     _install_qt_translations(app, language())
     # Em árabe, toda a janela fica espelhada (grupos à direita, pré-visualização à esquerda).
     app.setLayoutDirection(Qt.RightToLeft if is_rtl() else Qt.LeftToRight)

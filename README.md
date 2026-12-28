@@ -1,6 +1,6 @@
 # PaperGrove
 
-Aplicação para Windows que ajuda investigadores a organizar coleções de artigos em PDF: agrupa-os
+Aplicação para Windows e Ubuntu que ajuda investigadores a organizar coleções de artigos em PDF: agrupa-os
 por tema, mostra uma pré-visualização de cada um e exporta as referências em RIS, BibTeX ou
 CSL-JSON para o EndNote, o Zotero ou o Mendeley.
 
@@ -10,19 +10,19 @@ CSL-JSON para o EndNote, o Zotero ou o Mendeley.
 
 ![Janela principal: grupos temáticos à esquerda, artigos do grupo ao centro e pré-visualização à direita](docs/screenshot.png)
 
-> **English:** Windows app that helps researchers organise folders of PDF articles. It groups them
+> **English:** Windows and Ubuntu app that helps researchers organise folders of PDF articles. It groups them
 > by topic, previews each one and exports references as RIS, BibTeX or CSL-JSON (EndNote, Zotero,
 > Mendeley). The interface is available in Portuguese, English, French, Simplified Chinese and Arabic.
 >
-> **Français :** application Windows qui aide les chercheurs à organiser leurs articles PDF. Elle
+> **Français :** application Windows et Ubuntu qui aide les chercheurs à organiser leurs articles PDF. Elle
 > les regroupe par thème, affiche un aperçu de chacun et exporte les références en RIS, BibTeX ou
 > CSL-JSON (EndNote, Zotero, Mendeley). Interface en portugais, anglais, français, chinois
 > simplifié et arabe.
 >
-> **中文：** 帮助研究人员整理 PDF 文章的 Windows 应用。按主题分组、预览每篇文章，并将参考文献导出为 RIS、
+> **中文：** 帮助研究人员整理 PDF 文章的 Windows 和 Ubuntu 应用。按主题分组、预览每篇文章，并将参考文献导出为 RIS、
 > BibTeX 或 CSL-JSON（EndNote、Zotero、Mendeley）。界面支持简体中文。
 >
-> **العربية:** تطبيق لنظام Windows يساعد الباحثين على تنظيم مقالات PDF حسب الموضوع ومعاينتها وتصدير المراجع
+> **العربية:** تطبيق لنظامي Windows وUbuntu يساعد الباحثين على تنظيم مقالات PDF حسب الموضوع ومعاينتها وتصدير المراجع
 > بصيغة RIS أو BibTeX أو CSL-JSON (EndNote وZotero وMendeley). الواجهة متاحة بالعربية.
 
 ## O que faz
@@ -206,6 +206,8 @@ num grupo à parte, «Por ler», com o motivo na coluna *Metadados*, em vez de i
 
 ## Instalar
 
+### Windows
+
 Descarregar `PaperGrove-Setup-x.y.z.exe` das
 [Releases](https://github.com/arkeos/PaperGrove/releases) do repositório e executar.
 Requer o Windows 10 ou 11 de 64 bits. As versões marcadas como *Pre-release* são de teste.
@@ -216,6 +218,25 @@ O instalador não pede privilégios de administrador. Opcionalmente, acrescenta
 Até à versão 0.19.2 a aplicação chamava-se **Organizador de Artigos**. O instalador do PaperGrove
 atualiza essa versão e troca os atalhos. As notas, correções, etiquetas e definições mantêm-se: a
 pasta de dados continua a ser `%LOCALAPPDATA%\OrganizadorArtigos`.
+
+### Ubuntu
+
+Requer o Ubuntu 22.04 ou mais recente, de 64 bits (Intel/AMD). Descarregar
+`papergrove_x.y.z_amd64.deb` das [Releases](https://github.com/arkeos/PaperGrove/releases) e, no
+terminal, dentro da pasta das transferências:
+
+```bash
+sudo apt install ./papergrove_x.y.z_amd64.deb     # instalar ou atualizar
+sudo apt remove papergrove                         # desinstalar
+```
+
+A aplicação aparece no menu como **PaperGrove** e abre no idioma do sistema (ou em inglês). Para
+organizar uma pasta a partir do gestor de ficheiros: clique direito › *Abrir com…* › *PaperGrove*. O
+pacote traz tudo o que o instalador do Windows tem, incluindo o OCR e o agrupamento semântico. Quando
+há uma versão nova, a aplicação avisa e abre a página de transferência; a instalação é feita à mão.
+
+No Ubuntu, as notas, correções e etiquetas ficam em `~/.local/share/OrganizadorArtigos` (a pasta que
+neste documento aparece como `%LOCALAPPDATA%\OrganizadorArtigos`) e mantêm-se ao desinstalar.
 
 ## Desenvolvimento
 
@@ -239,6 +260,17 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 
 O resultado fica em `dist\installer\`. O mesmo processo corre automaticamente no GitHub
 Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repositório.
+
+### Gerar o pacote para Ubuntu
+
+No Ubuntu 22.04 (o pacote só corre em versões iguais ou mais recentes do que a de quem o compila):
+
+```bash
+pyinstaller packaging/organizador.spec --noconfirm
+bash packaging/linux/build_deb.sh                  # resultado em dist/deb/
+```
+
+`packaging/linux/test_deb.sh` instala o pacote num Ubuntu limpo, abre a aplicação e desinstala-a.
 
 ## Estrutura
 
@@ -269,7 +301,8 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
 | `organizador/updater.py` | Procura, descarga e verificação de versões novas (GitHub Releases) |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |
 | `organizador/gui/` | Interface PySide6: janela principal, janelas temáticas, pré-visualização |
-| `packaging/` | PyInstaller, Inno Setup, script de build, ícone (`make_icon.py`) e `get_tessdata.py` |
+| `organizador/linux.py` | O que é próprio do Linux: pasta de dados, idioma inicial, ambiente dos programas abertos |
+| `packaging/` | PyInstaller, Inno Setup, pacote .deb (`linux/`), script de build, ícone (`make_icon.py`) e `get_tessdata.py` |
 
 ## Limitações conhecidas
 

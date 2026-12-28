@@ -118,7 +118,13 @@ def _release(tag, content=b"", digest=True, name=None):
                         "digest": "sha256:" + hashlib.sha256(content).hexdigest() if digest else None}]}
 
 
-def test_check_for_update_picks_newest_app_release():
+@pytest.fixture
+def on_windows(monkeypatch):
+    """As publicações destes testes só têm o instalador do Windows."""
+    monkeypatch.setattr(updater.linux, "is_linux", lambda: False)
+
+
+def test_check_for_update_picks_newest_app_release(on_windows):
     releases = [_release("tema-sobrio-v9.0"), _release("organizador-v0.9.0"), _release("organizador-v0.8.5"),
                 _release("organizador-v0.1.0")]
     info = updater.check_for_update("0.8.0", url="x", session=_Session(_Response(data=releases)))
@@ -130,7 +136,7 @@ def test_check_for_update_picks_newest_app_release():
         updater.check_for_update("0.8.0", url="x", session=_Session(_Response(status=500)))
 
 
-def test_download_verifies_checksum(tmp_path: Path):
+def test_download_verifies_checksum(on_windows, tmp_path: Path):
     content = b"MZ" + os.urandom(200_000)
     info = updater.release_to_info(_release("organizador-v0.9.0", content))
     seen = []
