@@ -37,6 +37,10 @@ a = Analysis(
     excludes=EXCLUDES,
     noarchive=False,
 )
+# Conjuntos de dados de exemplo e de teste do scikit-learn: a aplicação não os usa e o Windows App
+# Certification Kit assinala os ficheiros comprimidos (.gz) dentro do pacote.
+a.datas = [d for d in a.datas
+           if not d[0].replace("\\", "/").startswith(("sklearn/datasets/data/", "sklearn/datasets/tests/"))]
 pyz = PYZ(a.pure)
 
 # Informação de versão visível em Propriedades › Detalhes do .exe (só no Windows).
