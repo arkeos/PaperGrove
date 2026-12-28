@@ -1,5 +1,6 @@
-# Instala o pacote da Store com um certificado de teste, abre a aplicação e confirma que os dados do
+﻿# Instala o pacote da Store com um certificado de teste, abre a aplicação e confirma que os dados do
 # investigador sobrevivem à desinstalação. Corre no GitHub Actions.
+# Guardado com BOM: sem ele, o Windows PowerShell lê mal os acentos.
 # ATENÇÃO: instala um certificado e a aplicação; não usar num computador de trabalho.
 param([Parameter(Mandatory)][string]$Package)
 $ErrorActionPreference = "Stop"
@@ -16,7 +17,7 @@ Copy-Item $Package $signed -Force
 $cert = New-SelfSignedCertificate -Type Custom -Subject $publisher -KeyUsage DigitalSignature `
     -CertStoreLocation "Cert:\CurrentUser\My" `
     -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
-Export-Certificate $cert -FilePath "$env:TEMP\teste.cer" | Out-Null
+Export-Certificate -Cert $cert -FilePath "$env:TEMP\teste.cer" | Out-Null
 Import-Certificate "$env:TEMP\teste.cer" -CertStoreLocation "Cert:\LocalMachine\TrustedPeople" | Out-Null
 $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" |
     Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1).FullName
