@@ -8,6 +8,7 @@ Cria:
   packaging/icon.ico                 ícone do executável e do instalador (16–256 px)
   packaging/wizard-large*.bmp        imagem lateral do assistente de instalação
   packaging/wizard-small*.bmp        imagem do canto superior do assistente
+  packaging/msix/Assets/*.png        ícones do pacote da Microsoft Store
 
 Desenho: três folhas (artigos) em leque sobre um quadrado azul, cada uma com uma
 etiqueta colorida, que representa os grupos temáticos.
@@ -105,6 +106,26 @@ def draw_controls(assets: Path) -> None:
             draw_glyph(points, color, 14 * scale).save(assets / f"{name}{suffix}.png")
 
 
+def draw_msix_assets(icon: Image.Image, folder: Path) -> None:
+    """Ícones do pacote da Store. O nome diz ao Windows quando usar cada um (escala do ecrã ou tamanho)."""
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def save(name: str, side: int, ratio: float = 1.0) -> None:
+        inner = round(side * ratio)
+        img = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        img.alpha_composite(icon.resize((inner, inner), Image.LANCZOS), ((side - inner) // 2,) * 2)
+        img.save(folder / f"{name}.png", optimize=True)
+
+    for scale in (100, 125, 150, 200, 400):
+        save(f"StoreLogo.scale-{scale}", round(50 * scale / 100))
+        save(f"Square44x44Logo.scale-{scale}", round(44 * scale / 100))
+        save(f"Square150x150Logo.scale-{scale}", round(150 * scale / 100), 0.66)
+    for side in (16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256):
+        # «unplated»: sem o quadrado de cor que o Windows põe por trás, na barra de tarefas clara e escura.
+        for form in ("", "_altform-unplated", "_altform-lightunplated"):
+            save(f"Square44x44Logo.targetsize-{side}{form}", side)
+
+
 def main() -> None:
     icon = draw_icon()
     sheets = draw_sheets()
@@ -112,6 +133,7 @@ def main() -> None:
     assets.mkdir(parents=True, exist_ok=True)
     icon.resize((256, 256), Image.LANCZOS).save(assets / "icon.png", optimize=True)
     draw_controls(assets)
+    draw_msix_assets(icon, ROOT / "packaging" / "msix" / "Assets")
     icon.save(ROOT / "packaging" / "icon.ico",
               sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)])
 
