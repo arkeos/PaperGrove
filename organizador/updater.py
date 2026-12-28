@@ -21,7 +21,7 @@ from typing import Callable
 
 import requests
 
-from . import __version__
+from . import __version__, linux
 
 # Até à 0.21.0 era «organizador-de-artigos»: o GitHub reencaminha esse endereço para as versões já
 # instaladas, desde que não se crie outro repositório com o nome antigo.
@@ -66,14 +66,22 @@ def is_newer(candidate: str, current: str = __version__) -> bool:
     return a + (0,) * (n - len(a)) > b + (0,) * (n - len(b))
 
 
+def is_installer(name: str) -> bool:
+    """É o ficheiro para este sistema? (``PaperGrove-Setup-x.y.z.exe`` ou ``papergrove_x.y.z_amd64.deb``)"""
+    name = name.lower()
+    if linux.is_linux():
+        return name.startswith("papergrove") and name.endswith(".deb")
+    return name.endswith(".exe") and "setup" in name
+
+
 def release_to_info(data: dict) -> UpdateInfo | None:
-    """Converte a resposta do GitHub; None se não houver instalador para Windows."""
+    """Converte a resposta do GitHub; None se não houver instalador para este sistema."""
     if not isinstance(data, dict) or data.get("draft") or data.get("prerelease"):
         return None
     version = ".".join(map(str, parse_version(data.get("tag_name") or data.get("name") or "")))
     for asset in data.get("assets") or []:
         name = asset.get("name", "")
-        if name.lower().endswith(".exe") and "setup" in name.lower():
+        if is_installer(name):
             digest = asset.get("digest") or ""
             return UpdateInfo(
                 version=version,

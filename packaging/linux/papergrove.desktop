@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=PaperGrove
+GenericName=PDF article organiser
+GenericName[pt]=Organizador de artigos em PDF
+GenericName[fr]=Organisateur d’articles PDF
+GenericName[zh_CN]=PDF 文章整理工具
+GenericName[ar]=منظّم مقالات PDF
+Comment=Group PDF articles by topic and export references
+Comment[pt]=Agrupa artigos em PDF por tema e exporta referências
+Comment[fr]=Regroupe les articles PDF par thème et exporte les références
+Comment[zh_CN]=按主题对 PDF 文章分组并导出参考文献
+Comment[ar]=تجميع مقالات PDF حسب الموضوع وتصدير المراجع
+Exec=papergrove %f
+Icon=papergrove
+Terminal=false
+Categories=Office;
+Keywords=PDF;RIS;BibTeX;EndNote;Zotero;Mendeley;references;artigos;
+MimeType=inode/directory;
+StartupWMClass=papergrove

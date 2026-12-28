@@ -6,6 +6,7 @@
 #   pyinstaller packaging/organizador.spec --noconfirm
 
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
@@ -37,6 +38,13 @@ a = Analysis(
     excludes=EXCLUDES,
     noarchive=False,
 )
+
+if sys.platform.startswith("linux"):
+    # As bibliotecas do sistema (GTK, glib, OpenSSL, libstdc++…) ficam de fora: são dependências do
+    # pacote .deb, recebem as atualizações de segurança do Ubuntu e não chocam com as do computador
+    # onde a app é instalada (com uma libstdc++ antiga, os controladores gráficos novos não carregam).
+    a.binaries = [b for b in a.binaries if not re.match(r"(/usr)?/lib/", str(b[1]))]
+
 pyz = PYZ(a.pure)
 
 # Informação de versão visível em Propriedades › Detalhes do .exe (só no Windows).
