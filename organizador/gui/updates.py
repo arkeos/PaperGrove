@@ -14,16 +14,18 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog, QPushButton
 
 from .. import APP_NAME, __version__
-from .. import updater
+from .. import msstore, updater
 from ..i18n import tr
 
 
 def can_self_install() -> bool:
     """Só a app instalada (Windows, PyInstaller) pode correr o instalador novo."""
-    return sys.platform == "win32" and getattr(sys, "frozen", False)
+    return sys.platform == "win32" and getattr(sys, "frozen", False) and not msstore.is_store_app()
 
 
 def auto_check_allowed() -> bool:
+    if msstore.is_store_app():  # as atualizações vêm da Microsoft Store
+        return False
     # Em desenvolvimento e nos testes não se vai à rede, a não ser que se peça explicitamente.
     return getattr(sys, "frozen", False) or bool(os.environ.get("ORGANIZADOR_UPDATE_URL"))
 

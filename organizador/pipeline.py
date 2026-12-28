@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import DATA_ID
+from . import DATA_ID, msstore
 from .clustering import cluster_articles
 
 from .crossref import CrossRefClient, fill_missing, merge, normalize_doi, shared_client
@@ -40,7 +40,8 @@ def _pool(workers: int):
 
 def default_cache_dir() -> Path:
     base = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    return Path(base) / DATA_ID
+    folder = Path(base) / DATA_ID
+    return msstore.data_dir(folder) if msstore.is_store_app() else folder
 
 
 def default_client() -> CrossRefClient:

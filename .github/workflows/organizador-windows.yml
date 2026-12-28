@@ -67,6 +67,27 @@ jobs:
           $new = (Get-ChildItem dist\installer\*.exe).FullName
           $old = (Get-ChildItem "$env:RUNNER_TEMP\anterior\*.exe").FullName
           .\packaging\test_upgrade.ps1 -Old $old -New $new
+      - name: Pacote para a Microsoft Store (MSIX)
+        shell: pwsh
+        run: |
+          $version = (python -c "import organizador; print(organizador.__version__)").Trim()
+          .\packaging\msix\build_msix.ps1 -AppVersion $version
+      # No Windows PowerShell: o módulo Appx não carrega bem no pwsh.
+      - name: Instalar, abrir e desinstalar o pacote da Store
+        shell: powershell
+        run: .\packaging\msix\test_msix.ps1 -Package (Get-ChildItem dist\msix\*.msix).FullName
+      - name: Windows App Certification Kit (os testes que a Store faz)
+        shell: powershell
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          & $kit reset
+          & $kit test -appxpackagepath "$env:TEMP\PaperGrove-assinado.msix" -reportoutputpath "$env:TEMP\wack.xml"
+          ([xml](Get-Content "$env:TEMP\wack.xml" -Raw)).SelectNodes("//TEST") | ForEach-Object {
+            "$($_.RESULT.InnerText)  $($_.NAME)"
+            if ($_.RESULT.InnerText -ne "PASS") { $_.MESSAGES.MESSAGE | Select-Object -First 8 | ForEach-Object { "    $($_.TEXT)" } }
+          }
       # O instalador (~200 MB) vai para as Releases do repositório, públicas como ele, e não para os
       # artefactos do Actions, que têm um limite de espaço pequeno partilhado por toda a conta.
       #  - envio normal: pré-lançamento «teste-vX.Y.Z», substituído a cada build da mesma versão. A

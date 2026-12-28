@@ -240,6 +240,21 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 O resultado fica em `dist\installer\`. O mesmo processo corre automaticamente no GitHub
 Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repositório.
 
+### Pacote para a Microsoft Store
+
+`packaging\msix\build_msix.ps1` cria um pacote MSIX em `dist\msix\` com o mesmo programa. Requer o
+Windows SDK e corre também no GitHub Actions, que instala o pacote, abre a aplicação e desinstala-a.
+O pacote não vai assinado: é a Microsoft que o assina depois da certificação.
+
+- `packaging\msix\identity.json` tem a identidade do pacote. Os valores vêm do Partner Center
+  (*Product management › Product identity*) e têm de ser copiados tal como lá estão. Os que estão no
+  repositório com o nome *Teste* só servem para experimentar.
+- A Store não aceita versões começadas por 0, por isso a versão 0.24.0 é a 1.24.0.0 na Store.
+- Nesta edição, as atualizações vêm da Store, os dados ficam em `%USERPROFILE%\PaperGrove\data` (o
+  Windows apaga o que um pacote guarda em `AppData` quando é desinstalado) e não há entrada no menu de
+  clique direito das pastas. Na primeira vez copia os dados da versão do instalador, se existirem; a
+  partir daí as duas versões têm dados separados.
+
 ## Estrutura
 
 | Ficheiro | Função |
@@ -267,6 +282,7 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
 | `organizador/graphs.py` | Grafos de coautoria e de palavras-chave, junção de variantes de nomes, disposição e GraphML |
 | `organizador/timeline.py` | Linha temporal: artigos por período e grupo, termos de cada período, CSV |
 | `organizador/updater.py` | Procura, descarga e verificação de versões novas (GitHub Releases) |
+| `organizador/msstore.py` | O que muda na edição da Microsoft Store: pasta de dados, idioma inicial, atualizações |
 | `organizador/pipeline.py` | Análise completa de uma pasta (em paralelo) |
 | `organizador/gui/` | Interface PySide6: janela principal, janelas temáticas, pré-visualização |
 | `packaging/` | PyInstaller, Inno Setup, script de build, ícone (`make_icon.py`) e `get_tessdata.py` |
@@ -292,6 +308,10 @@ Actions (`.github/workflows/organizador-windows.yml`) em cada envio para o repos
 
 Os dados de citação estão em [`CITATION.cff`](CITATION.cff). No GitHub, *Cite this repository*, na
 coluna da direita, mostra a referência em APA e em BibTeX.
+
+## Privacidade
+
+O que a aplicação lê, guarda e envia está na [política de privacidade](PRIVACY.md).
 
 ## Problemas e sugestões
 

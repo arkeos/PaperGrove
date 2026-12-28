@@ -38,7 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_NAME, DATA_ID, __version__
+from .. import APP_NAME, DATA_ID, __version__, msstore
 from ..clustering import METHODS
 from ..duplicates import find_duplicates
 from ..i18n import LANGUAGES, heading, language, plural, set_language, tr
@@ -604,6 +604,9 @@ class MainWindow(QMainWindow):
         self.check_updates_act = help_menu.addAction(tr("Procurar atualizações…"), lambda: self.updates.check())
         self.auto_updates_act = help_menu.addAction(tr("Procurar atualizações automaticamente"))
         self.auto_updates_act.setCheckable(True)
+        if msstore.is_store_app():  # as atualizações vêm da Microsoft Store
+            self.check_updates_act.setVisible(False)
+            self.auto_updates_act.setVisible(False)
         self.about_btn.setMenu(help_menu)
         self.about_btn.setPopupMode(QToolButton.InstantPopup)
         tb2.addWidget(self.about_btn)
