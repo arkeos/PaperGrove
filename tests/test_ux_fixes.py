@@ -131,6 +131,9 @@ def real_look(app):
         ids = [QFontDatabase.addApplicationFont(str(fonts / f)) for f in ("segoeui.ttf", "seguisb.ttf")]
         assert ids[0] >= 0
         app.setFont(QFont(QFontDatabase.applicationFontFamilies(ids[0])[0], 9))
+    elif "Ubuntu" in QFontDatabase.families():
+        # O tipo de letra do ambiente de trabalho do Ubuntu; um servidor só tem o DejaVu, bem mais largo.
+        app.setFont(QFont("Ubuntu"))
     app.setStyle("Fusion")
     app.setStyleSheet(STYLESHEET)
     yield
